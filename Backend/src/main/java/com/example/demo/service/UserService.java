@@ -34,6 +34,7 @@ public class UserService {
 
 
 
+    @Transactional
     public void addUser(UserDTO request) {
         Resident resident = new Resident();
         resident.setFullName(request.getFullName());
@@ -49,6 +50,7 @@ public class UserService {
         user.setPassword(passwordEncoder.encode(request.getPassword()));
         userRepository.save(user);
     }
+    @Transactional
     public void addUser(ManualUserDTO request) {
         Resident resident = new Resident();
         resident.setFullName(request.getFullName());

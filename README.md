@@ -12,6 +12,8 @@ Cung cấp một ứng dụng quản lý tài khoản, căn hộ, cư dân và h
 
 Development Baseline v0.1.0 là mốc đề xuất cho repo phát triển riêng tư. Đã có bằng chứng smoke test cho login admin, quyền truy cập cơ bản, các API danh sách, Dashboard và logout. Xem [baseline và phạm vi đã xác minh](docs/project/development-baseline.md).
 
+DATABASE-02 FINAL AUDIT bàn giao schema V3, Entity, Repository và dữ liệu demo cho bốn module. Xem [ERD](docs/design/erd-to-be.md), [từ điển dữ liệu vật lý](docs/design/database-physical-inventory.md), [hợp đồng và chủ sở hữu](docs/design/database-contract.md) và [báo cáo nghiệm thu](docs/design/database-final-audit.md).
+
 ## 4. Technology stack
 
 - Backend dùng Java 17, Spring Boot 3.4.3, Maven Wrapper, Spring Security, JWT, Spring Data JPA và Hibernate.
@@ -66,6 +68,7 @@ Frontend gửi JWT trong Authorization Bearer header sau khi đăng nhập. Back
 - `SERVER_PORT` mặc định 9090. `DB_URL` mẫu là `jdbc:mysql://127.0.0.1:3307/bluemoon_db`. Điền `DB_USERNAME`, `DB_PASSWORD` và `JWT_SECRET` cho môi trường local.
 - Flyway quản lý schema. Hibernate chạy `ddl-auto=validate`. Bỏ dòng `DDL_AUTO` cũ trong `Backend/.env.local` và bỏ mọi override `SPRING_JPA_HIBERNATE_DDL_AUTO`.
 - `DEMO_SEED_APARTMENTS=true` tạo bộ mẫu cố định gồm 50 căn hộ khi bảng `apartments` trống. Mặc định tắt. Chỉ bật trên database demo và chạy một Backend trong lần khởi tạo mẫu hoặc bootstrap admin. Khi restart, bộ mẫu được bỏ qua nếu bảng đã có căn hộ, admin bootstrap bỏ qua username đã có.
+- `DEMO_SEED_BUSINESS=true` thêm fixture sau migration. Mặc định tắt. Chỉ dùng trên database demo riêng. Bộ mẫu có căn hộ 80 m², cư trú, đợt thu, một invoice nhiều bill, lượt đóng góp theo cư dân, tiện ích, chỗ đỗ và yêu cầu cư dân. Khi V2 đã có bộ mẫu, lần khởi động V3 bổ sung fixture mới theo mã ổn định. Có thể bật cả hai seed. Với bảng căn hộ trống, seed cũ chạy trước và tổng cộng có 51 căn hộ. Admin bootstrap bật riêng ở mục 16.
 - Các biến `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME` và `MAIL_PASSWORD` cấu hình SMTP. Gửi OTP hoặc email thật cần SMTP đã xác minh. Cách chạy local cơ bản dùng tài khoản admin bootstrap, không cần gửi mail.
 - `COOKIE_SAME_SITE=lax` và `COOKIE_SECURE=false` phục vụ HTTP local. Trước production cần HTTPS, secure session cookie, CORS theo môi trường, secret store và quy trình migration riêng. Xem [checklist bảo mật](docs/security/pre-baseline-security-checklist.md).
 
@@ -99,13 +102,13 @@ Chờ service `mysql` báo healthy. Lần đầu với volume trống, image kh�
 
 ### Đồng bộ schema với Flyway
 
-Cả bốn thành viên dùng cùng bản migration và MySQL 8.4. Tham khảo [schema đang có](docs/design/erd-as-is.md) và [thiết kế mục tiêu](docs/design/erd-to-be.md). Spring Boot 3.4.3 quản lý Flyway 10.20.1, gồm module MySQL. Phiên bản Flyway này cảnh báo chưa kiểm chứng hỗ trợ MySQL 8.4. Nhóm đã kiểm tra V1 và baseline trên MySQL 8.4.13. Mỗi thay đổi schema tiếp theo dùng một migration có version mới do nhóm phân công. Giữ nguyên V1 sau khi bắt đầu áp dụng chung.
+Cả bốn thành viên dùng cùng bản migration và MySQL 8.4. Xem [schema V1](docs/design/erd-as-is.md) và [schema nghiệp vụ V3](docs/design/erd-to-be.md). Flyway 10.20.1 phát cảnh báo tương thích MySQL 8.4. Fresh install và nâng cấp V1/V2 tới V3 đã được kiểm tra trên MySQL 8.4.13. Giữ nguyên các migration đã chia sẻ và để Leader cấp version tiếp theo.
 
-**Database mới.** Tạo schema rỗng bằng Docker Compose như trên, đặt đúng `DB_URL` và khởi động Backend ở mục 13. Flyway chạy `V1__baseline_schema.sql`, sau đó Hibernate kiểm tra mapping. V1 chỉ chứa DDL. Nếu cần dữ liệu demo, bật biến seed và bootstrap admin theo mục 9 và 16.
+**Database mới.** Tạo schema rỗng bằng Docker Compose, đặt đúng `DB_URL` rồi khởi động Backend ở mục 13. Flyway chạy V1, V2 và V3 trước khi Hibernate kiểm tra mapping. V2 tự tạo tám mã loại phí. Bật fixture hoặc bootstrap admin riêng theo mục 9 và 16 khi cần.
 
 **Database hiện hữu.** Thực hiện một lần cho từng database local, với các Backend đã dừng. Giữ `baseline-on-migrate=false`. Nếu schema đã có bảng và chưa có history, Backend sẽ dừng lúc khởi động để chờ xử lý theo các bước sau.
 
-1. Kiểm tra URL, cổng, schema và history bằng MySQL. Ví dụ sau dùng container Compose mặc định. Nếu đã có `flyway_schema_history`, kiểm tra version và loại migration hiện có rồi chạy Backend theo history đó. Dừng lại nếu history hoặc schema có dấu hiệu khác với bản nhóm đang dùng.
+1. Kiểm tra URL, cổng, schema và history bằng MySQL. Ví dụ sau dùng container Compose mặc định. Nếu history hợp lệ ở V1 (`SQL` hoặc `BASELINE`) hoặc V2, thực hiện backup ở bước 2 rồi chuyển đến bước 6. Nếu schema có bảng và chưa có history, thực hiện cả sáu bước. Dừng lại nếu version/checksum hoặc cấu trúc khác bản nhóm đang dùng.
 
    ```powershell
    'SELECT DATABASE(), VERSION(); SHOW FULL TABLES;' |
@@ -174,14 +177,26 @@ Cả bốn thành viên dùng cùng bản migration và MySQL 8.4. Tham khảo [
    }
    ```
 
-6. Khởi động Backend với seed và bootstrap admin tắt trên database đang dùng. Kiểm tra startup, restart và lịch sử migration. Ở version 1, schema mới có dòng `SQL` với checksum; schema đã chuyển đổi có dòng `BASELINE`. Cả hai phải có `success=1`.
+6. Khởi động Backend với cả hai seed và bootstrap admin tắt. Flyway áp dụng migration còn thiếu đến V3. Kiểm tra startup, restart và history. V1 có thể là `SQL` với checksum hoặc `BASELINE` sau verify. V2 và V3 là `SQL` có checksum. Mỗi dòng áp dụng thành công có `success=1`. Nếu gặp lỗi migration, giữ log và backup để Leader đối chiếu trạng thái schema trước khi thử lại.
 
    ```sql
    SELECT installed_rank, version, description, type, checksum, success
    FROM flyway_schema_history ORDER BY installed_rank;
    ```
 
-Xem [kiểm thử DATABASE-01](docs/testing/database-01.md) để chạy lại hai luồng trên MySQL thử nghiệm.
+Mở MySQL Workbench bằng Standard TCP/IP, host `127.0.0.1`, port `3307`, tài khoản MySQL đã cấu hình và default schema `bluemoon_db`. Refresh mục Schemas rồi xem Tables hoặc chạy `SHOW TABLES;` và truy vấn history ở trên. Mọi thay đổi schema đi qua migration Flyway.
+
+### Đồng bộ nhánh và database thử nghiệm
+
+Sau khi V3 đã vào `main`, lưu thay đổi đang làm bằng commit hoặc stash theo quy trình nhóm. Từ nhánh nhiệm vụ, chạy `git fetch origin` và `git merge origin/main`, xử lý xung đột rồi kiểm thử schema và startup. Mỗi người đồng bộ cấu trúc database trên máy mình. Fixture demo có thể tái tạo, dữ liệu thật vẫn lưu trên từng máy.
+
+Dùng MySQL riêng khi thử migration mới hoặc chuyển sang nhánh có history khác. Ví dụ chuẩn bị một file env riêng ngoài Git, chứa `MYSQL_DATABASE=bluemoon_sandbox`, `MYSQL_USER`, `MYSQL_ROOT_PASSWORD` và `MYSQL_PASSWORD` dành cho thử nghiệm, rồi chạy lệnh sau. Cổng Workbench cho sandbox là 3317. Phiên thử dùng RAM và dữ liệu biến mất khi container dừng.
+
+```powershell
+docker run -d --name bluemoon-mysql-sandbox --tmpfs /var/lib/mysql:rw -p 127.0.0.1:3317:3306 --env-file 'D:\db-local\mysql-sandbox.env' mysql:8.4
+```
+
+Trỏ `DB_URL` của một cửa sổ PowerShell riêng tới `jdbc:mysql://127.0.0.1:3317/bluemoon_sandbox`. Nạp credential sandbox và `JWT_SECRET` vào phiên, rồi chạy `.\mvnw.cmd spring-boot:run` trong `Backend/`. Lệnh `start-local.ps1` tự nạp `Backend/.env.local`, vì vậy hãy dùng lệnh Maven trực tiếp khi thử sandbox. Xem [FINAL AUDIT](docs/design/database-final-audit.md#cách-rerun-và-bằng-chứng) cho các ca tạo mới và nâng cấp.
 
 ## 13. Khởi động Backend
 
@@ -233,7 +248,7 @@ Runner đọc credential local trong bộ nhớ. Nếu admin đang dùng mật k
 
 ## 18. Build Backend và Frontend
 
-Chạy `.\mvnw.cmd -B compile` trong `Backend/` để xác minh biên dịch với JDK 17. `.\mvnw.cmd -B package` cũng chạy test, kể cả Spring context test. Trước khi chạy packaging có test, đặt `DB_URL` tới MySQL kiểm thử riêng, nạp credential ứng dụng và `JWT_SECRET` vào process, để demo seed và bootstrap admin tắt. Schema rỗng cho phép kiểm tra luôn bước áp dụng V1.
+Chạy `.\mvnw.cmd -B compile` trong `Backend/` để xác minh biên dịch với JDK 17. `.\mvnw.cmd -B package` chạy Spring context và test ghi dữ liệu trong giao dịch rollback. Trỏ `DB_URL` tới MySQL kiểm thử riêng, nạp credential ứng dụng và `JWT_SECRET` vào phiên, rồi tắt cả hai demo seed và bootstrap admin. Schema rỗng cho phép kiểm tra trình tự V1 đến V3.
 
 Chạy `npm.cmd run build` trong `FrontEnd/`. Đầu ra là `FrontEnd/build/`.
 

@@ -1,11 +1,12 @@
 package com.example.demo.entity;
 
 import com.example.demo.enums.ResidentStatus;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import com.example.demo.enums.Role;
 import lombok.*;
 
-import java.util.List;
+import java.time.LocalDate;
 import java.util.Set;
 
 @Entity
@@ -23,10 +24,17 @@ public class Resident {
     @Column(nullable = false)
     private String fullName;
 
-    @Column(nullable = false, unique = true)
+    @Column(unique = true)
     private String email;
     private String phone;
     private Long age;
+    @JsonIgnore
+    @Column(name = "birth_date")
+    private LocalDate birthDate;
+
+    @JsonIgnore
+    @Column(name = "birth_year")
+    private Short birthYear;
     private String gender;
 
     @ElementCollection(fetch = FetchType.EAGER)

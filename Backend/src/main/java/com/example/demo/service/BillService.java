@@ -37,13 +37,13 @@ public class BillService {
     private ApartmentFeeUnitService apartmentFeeUnitService;
 
     public List<Bill> getAllBills() {
-        return billRepository.findAll();
+        return billRepository.findAllByCampaignIdIsNull();
     }
     public Bill getBillById(Long id) {
-        return billRepository.findById(id).orElse(null);
+        return billRepository.findByIdAndCampaignIdIsNull(id).orElse(null);
     }
     public Bill save(Bill bill) { return billRepository.save(bill); }
-    public void deleteBillById(Long id) { billRepository.deleteById(id); }
+    public void deleteBillById(Long id) { billRepository.deleteByIdAndCampaignIdIsNull(id); }
 
     public List<Bill> filterBills(Map<String, Object> filterParams) {
         String filterLogic = (String) filterParams.getOrDefault("filterLogic", "AND");
@@ -99,62 +99,63 @@ public class BillService {
                     .collect(Collectors.toList());
                 
                 if (!apartmentNumbersByFloors.isEmpty()) {
-                    results.addAll(billRepository.findAll().stream()
+                    results.addAll(getAllBills().stream()
                         .filter(bill -> apartmentNumbersByFloors.contains(bill.getApartmentNumber()))
                         .collect(Collectors.toList()));
                 }
             }
             
-            return new ArrayList<>(results);
+            return results.stream().filter(bill -> bill.getCampaignId() == null).toList();
         } else {
-            Specification<Bill> spec = null;
+            // Existing endpoints and payment actions operate on bills created by the legacy flow.
+            Specification<Bill> spec = (root, query, cb) -> cb.isNull(root.get("campaignId"));
             
             if (apartmentNumber != null && !apartmentNumber.isEmpty()) {
                 Specification<Bill> apartmentNumberSpec = (root, query, cb) ->
                     cb.like(cb.lower(root.get("apartmentNumber")), "%" + apartmentNumber.toLowerCase() + "%");
-                spec = spec == null ? apartmentNumberSpec : spec.and(apartmentNumberSpec);
+                spec = spec.and(apartmentNumberSpec);
             }
             
             if (description != null && !description.isEmpty()) {
                 Specification<Bill> descriptionSpec = (root, query, cb) ->
                     cb.like(cb.lower(root.get("description")), "%" + description.toLowerCase() + "%");
-                spec = spec == null ? descriptionSpec : spec.and(descriptionSpec);
+                spec = spec.and(descriptionSpec);
             }
             
             if (minAmount != null) {
                 Specification<Bill> minAmountSpec = (root, query, cb) ->
                     cb.greaterThanOrEqualTo(root.get("amount"), minAmount);
-                spec = spec == null ? minAmountSpec : spec.and(minAmountSpec);
+                spec = spec.and(minAmountSpec);
             }
             
             if (maxAmount != null) {
                 Specification<Bill> maxAmountSpec = (root, query, cb) ->
                     cb.lessThanOrEqualTo(root.get("amount"), maxAmount);
-                spec = spec == null ? maxAmountSpec : spec.and(maxAmountSpec);
+                spec = spec.and(maxAmountSpec);
             }
             
             if (billTypes != null && !billTypes.isEmpty()) {
                 Specification<Bill> billTypeSpec = (root, query, cb) ->
                     root.get("billType").in(billTypes);
-                spec = spec == null ? billTypeSpec : spec.and(billTypeSpec);
+                spec = spec.and(billTypeSpec);
             }
             
             if (fromDueDate != null) {
                 Specification<Bill> fromDueDateSpec = (root, query, cb) ->
                     cb.greaterThanOrEqualTo(root.get("dueDate"), fromDueDate);
-                spec = spec == null ? fromDueDateSpec : spec.and(fromDueDateSpec);
+                spec = spec.and(fromDueDateSpec);
             }
             
             if (toDueDate != null) {
                 Specification<Bill> toDueDateSpec = (root, query, cb) ->
                     cb.lessThanOrEqualTo(root.get("dueDate"), toDueDate);
-                spec = spec == null ? toDueDateSpec : spec.and(toDueDateSpec);
+                spec = spec.and(toDueDateSpec);
             }
             
             if (statuses != null && !statuses.isEmpty()) {
                 Specification<Bill> statusSpec = (root, query, cb) ->
                     root.get("status").in(statuses);
-                spec = spec == null ? statusSpec : spec.and(statusSpec);
+                spec = spec.and(statusSpec);
             }
             
             if (floors != null && !floors.isEmpty()) {
@@ -165,13 +166,13 @@ public class BillService {
                 if (!apartmentNumbersByFloors.isEmpty()) {
                     Specification<Bill> floorSpec = (root, query, cb) ->
                         root.get("apartmentNumber").in(apartmentNumbersByFloors);
-                    spec = spec == null ? floorSpec : spec.and(floorSpec);
+                    spec = spec.and(floorSpec);
                 } else {
                     return new ArrayList<>();
                 }
             }
             
-            return spec == null ? billRepository.findAll() : billRepository.findAll(spec);
+            return billRepository.findAll(spec);
         }
     }
 
@@ -316,7 +317,7 @@ public class BillService {
 
     @Transactional
     public void deleteBill(Long id) {
-        Bill bill = billRepository.findById(id).orElse(null);
+        Bill bill = getBillById(id);
         if (bill != null) {
             Apartment apartment = apartmentRepository.findByApartmentNumber(bill.getApartmentNumber());
             if (apartment != null) {
@@ -327,12 +328,12 @@ public class BillService {
                     apartmentRepository.save(apartment);
                 }
             }
-            billRepository.deleteById(id);
+            deleteBillById(id);
         }
     }
 
     public Set<Bill> findByIdIn(Set<Long> billIds) {
-        return billRepository.findByIdIn(billIds);
+        return billRepository.findByIdInAndCampaignIdIsNull(billIds);
     }
     public Optional<Bill> findById(Long id) {
         return billRepository.findById(id);
@@ -393,7 +394,7 @@ public class BillService {
 
     @Transactional
     public Bill regenerateQrCode(Long billId) {
-        Bill bill = billRepository.findById(billId)
+        Bill bill = billRepository.findByIdAndCampaignIdIsNull(billId)
             .orElseThrow(() -> new RuntimeException("Không tìm thấy hóa đơn"));
         
         if (bill.isPaid()) {
@@ -420,7 +421,7 @@ public class BillService {
     }
 
     public void regenerateAllQrCode() {
-        List<Bill> bills = billRepository.findAll();
+        List<Bill> bills = getAllBills();
         for (Bill bill : bills) {
             String qrCode = "https://qr.randompay.vn/";
             bill.setQrCodeUrl(qrCode);
@@ -459,7 +460,7 @@ public class BillService {
             throw new RuntimeException("Chỉ admin mới có quyền xác nhận thanh toán thủ công");
         }
         
-        Bill bill = billRepository.findById(billId)
+        Bill bill = billRepository.findByIdAndCampaignIdIsNull(billId)
             .orElseThrow(() -> new RuntimeException("Không tìm thấy hóa đơn"));
         
         if (bill.isPaid()) {

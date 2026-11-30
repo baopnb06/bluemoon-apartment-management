@@ -13,17 +13,29 @@ import org.springframework.stereotype.Repository;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 
 @Repository
 public interface BillRepository extends JpaRepository<Bill, Long>, JpaSpecificationExecutor<Bill> {
-    Set<Bill> findByIdIn(Set<Long> billIds);
+    Optional<Bill> findByCampaignIdAndHouseholdId(Long campaignId, Long householdId);
+
+    List<Bill> findByBillingInvoiceIdOrderById(Long invoiceId);
+
+    List<Bill> findAllByCampaignIdIsNull();
+
+    Optional<Bill> findByIdAndCampaignIdIsNull(Long id);
+
+    @Transactional
+    void deleteByIdAndCampaignIdIsNull(Long id);
+
+    Set<Bill> findByIdInAndCampaignIdIsNull(Set<Long> billIds);
     
     List<Bill> findByStatus(BillStatus status);
 
     List<Bill> findByPaymentReferenceCode(String referenceCode);
     
-    @Query("SELECT b FROM Bill b WHERE b.apartmentNumber = :apartmentNumber AND b.status = :status AND b.invoiceId IS NULL")
+    @Query("SELECT b FROM Bill b WHERE b.apartmentNumber = :apartmentNumber AND b.status = :status AND b.invoiceId IS NULL AND b.campaignId IS NULL")
     List<Bill> findByApartmentNumberAndStatus(@Param("apartmentNumber") String apartmentNumber, @Param("status") BillStatus status);
     
     @Query("SELECT b FROM Bill b WHERE b.apartmentNumber = :apartmentNumber AND b.billType = :billType AND b.status = :status")
@@ -64,7 +76,7 @@ public interface BillRepository extends JpaRepository<Bill, Long>, JpaSpecificat
 
     @Modifying
     @Transactional
-    @Query("UPDATE Bill b SET b.apartmentNumber = :apartmentNumber, b.billType = :billType, b.amount = :amount, b.dueDate = :dueDate, b.description = :description, b.status = :status WHERE b.id = :id")
+    @Query("UPDATE Bill b SET b.apartmentNumber = :apartmentNumber, b.billType = :billType, b.amount = :amount, b.dueDate = :dueDate, b.description = :description, b.status = :status WHERE b.id = :id AND b.campaignId IS NULL")
     void updateBill(@Param("id") Long id,
                     @Param("apartmentNumber") String apartmentNumber,
                     @Param("billType") BillType billType,
@@ -108,6 +120,6 @@ public interface BillRepository extends JpaRepository<Bill, Long>, JpaSpecificat
         @Param("toDueDate") LocalDate toDueDate
     );
     
-    @Query("SELECT b FROM Bill b WHERE b.dueDate < :dueDate AND b.status = :status")
+    @Query("SELECT b FROM Bill b WHERE b.dueDate < :dueDate AND b.status = :status AND b.campaignId IS NULL")
     List<Bill> findBillsWithDueDateApproaching(@Param("dueDate") LocalDate dueDate, @Param("status") BillStatus status);
 }
