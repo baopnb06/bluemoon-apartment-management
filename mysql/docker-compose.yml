@@ -1,0 +1,30 @@
+
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: bluemoon-mysql
+    restart: unless-stopped
+
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Required}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-bluemoon_db}
+      MYSQL_USER: ${MYSQL_USER:-bluemoon_app}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Required}
+
+    ports:
+      - "127.0.0.1:${MYSQL_PORT:-3306}:3306"
+
+    volumes:
+      - bluemoon_mysql_data:/var/lib/mysql
+
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - mysqladmin ping -h localhost --silent
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+volumes:
+  bluemoon_mysql_data:

@@ -1,0 +1,93 @@
+
+# ==============================
+# IDE & Editors
+# ==============================
+.idea/
+.vscode/
+*.iml
+*.iws
+*.ipr
+.classpath
+.project
+.settings/
+.factorypath
+
+# ==============================
+# Backend - Java / Maven
+# ==============================
+target/
+*.class
+HELP.md
+
+# ==============================
+# Frontend - React / Node.js
+# ==============================
+node_modules/
+build/
+dist/
+coverage/
+.pnp
+.pnp.js
+
+# ==============================
+# Environment & Secrets
+# ==============================
+.env
+.env.*
+!.env.example
+!.env.*.example
+
+application-local.properties
+application-local.yml
+application-local.yaml
+.envrc
+.npmrc.local
+
+*.pem
+*.key
+*.p12
+*.jks
+*.pfx
+
+# ==============================
+# Database runtime data
+# ==============================
+data/
+*.sql.gz
+*.dump
+
+# ==============================
+# Logs
+# ==============================
+*.log
+logs/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# ==============================
+# Operating System
+# ==============================
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# ==============================
+# Temporary files
+# ==============================
+*.tmp
+*.swp
+*.har
+.tmp/
+test-results/
+playwright-report/
+
+# ==============================
+# Maven Wrapper
+# ==============================
+!.mvn/wrapper/maven-wrapper.jar
+
+# ==============================
+# Original template backup
+# ==============================
+cnpm-template-main/
