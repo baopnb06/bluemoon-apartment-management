@@ -4,77 +4,67 @@ import com.example.demo.entity.Apartment;
 import com.example.demo.enums.ApartmentStatus;
 import com.example.demo.enums.ApartmentType;
 import com.example.demo.repository.ApartmentRepository;
-import jakarta.annotation.PostConstruct;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.context.annotation.Configuration;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.boot.CommandLineRunner;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Random;
 
-@Configuration
-public class ApartmentConfig {
+@Component
+@ConditionalOnProperty(name = "app.demo.seed-apartments", havingValue = "true")
+public class ApartmentConfig implements CommandLineRunner {
+    private static final Logger log = LoggerFactory.getLogger(ApartmentConfig.class);
 
-    @Autowired
-    private ApartmentRepository apartmentRepository;
+    private final ApartmentRepository apartmentRepository;
 
-    private Random random = new Random();
+    public ApartmentConfig(ApartmentRepository apartmentRepository) {
+        this.apartmentRepository = apartmentRepository;
+    }
 
-    @PostConstruct
+    @Override
     @Transactional
-    public void initApartments() {
+    public void run(String... args) {
         if (apartmentRepository.count() > 0) {
-            System.out.println("Apartments đã được khởi tạo trước đó.");
+            log.info("Demo apartment seed skipped: apartment table is populated.");
             return;
         }
 
+        // Use the same sample data whenever an empty demo database is initialized.
+        Random random = new Random(1L);
         List<Apartment> apartments = new ArrayList<>();
-
         int apartmentCounter = 1;
 
         for (int floor = 1; floor <= 10; floor++) {
-            for (int i = 1; i <= 5; i++) {
+            for (int unit = 1; unit <= 5; unit++) {
                 Apartment apartment = new Apartment();
-
-                // Format: A0001 -> A0150
-                String apartmentNumber = String.format("A%04d", apartmentCounter++);
-                apartment.setApartmentNumber(apartmentNumber);
+                apartment.setApartmentNumber(String.format(Locale.ROOT, "A%04d", apartmentCounter++));
                 apartment.setFloor(floor);
-
-                // Xác định loại căn hộ theo tầng
-                ApartmentType type;
-                double area;
-                int roomCount;
-                if (floor == 1) {
-                    type = ApartmentType.KIOT;
-                    area = 20 + random.nextInt(21); // 20–40 m²
-                    roomCount = 1;
-                } else if (floor == 15) {
-                    type = ApartmentType.PENHOUSE;
-                    area = 100 + random.nextInt(51); // 100–150 m²
-                    roomCount = 3 + random.nextInt(3); // 3–5 phòng
-                } else {
-                    type = ApartmentType.STANDARD;
-                    area = 45 + random.nextInt(46); // 45–90 m²
-                    roomCount = 2 + random.nextInt(2); // 2–3 phòng
-                }
-
-                apartment.setType(type);
-                apartment.setArea(area);
-                apartment.setRoomNumber(String.valueOf(roomCount));
-
-                // Random trạng thái
-                ApartmentStatus status = ApartmentStatus.VACANT;
-                apartment.setStatus(status);
-                System.out.println("status = " + status);
-
+                apartment.setStatus(ApartmentStatus.VACANT);
                 apartment.setBillIds(new HashSet<>());
                 apartment.setResidentIds(new HashSet<>());
+
+                if (floor == 1) {
+                    apartment.setType(ApartmentType.KIOT);
+                    apartment.setArea(20.0 + random.nextInt(21));
+                    apartment.setRoomNumber("1");
+                } else {
+                    apartment.setType(ApartmentType.STANDARD);
+                    apartment.setArea(45.0 + random.nextInt(46));
+                    apartment.setRoomNumber(String.valueOf(2 + random.nextInt(2)));
+                }
 
                 apartments.add(apartment);
             }
         }
 
         apartmentRepository.saveAll(apartments);
-        System.out.println("Đã khởi tạo 150 căn hộ!");
+        log.info("Created {} demo apartments.", apartments.size());
     }
 }
