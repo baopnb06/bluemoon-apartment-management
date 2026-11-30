@@ -64,7 +64,8 @@ Frontend gửi JWT trong Authorization Bearer header sau khi đăng nhập. Back
 Điền `Backend/.env.local` từ mẫu `Backend/.env.example`. Dùng mỗi dòng `KEY=value` và để trống dòng hoặc bắt đầu dòng chú thích bằng `#`. Launcher đọc giá trị nguyên văn, nên tránh thêm dấu nháy quanh giá trị nếu dấu nháy không thuộc giá trị.
 
 - `SERVER_PORT` mặc định 9090. `DB_URL` mẫu là `jdbc:mysql://127.0.0.1:3307/bluemoon_db`. Điền `DB_USERNAME`, `DB_PASSWORD` và `JWT_SECRET` cho môi trường local.
-- `DDL_AUTO=update` trong mẫu phục vụ khởi tạo/cập nhật schema local. Trên DB đã có schema, có thể dùng `validate` cho phiên kiểm thử như trong smoke test plan.
+- Flyway quản lý schema. Hibernate chạy `ddl-auto=validate`. Bỏ dòng `DDL_AUTO` cũ trong `Backend/.env.local` và bỏ mọi override `SPRING_JPA_HIBERNATE_DDL_AUTO`.
+- `DEMO_SEED_APARTMENTS=true` tạo bộ mẫu cố định gồm 50 căn hộ khi bảng `apartments` trống. Mặc định tắt. Chỉ bật trên database demo và chạy một Backend trong lần khởi tạo mẫu hoặc bootstrap admin. Khi restart, bộ mẫu được bỏ qua nếu bảng đã có căn hộ, admin bootstrap bỏ qua username đã có.
 - Các biến `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME` và `MAIL_PASSWORD` cấu hình SMTP. Gửi OTP hoặc email thật cần SMTP đã xác minh. Cách chạy local cơ bản dùng tài khoản admin bootstrap, không cần gửi mail.
 - `COOKIE_SAME_SITE=lax` và `COOKIE_SECURE=false` phục vụ HTTP local. Trước production cần HTTPS, secure session cookie, CORS theo môi trường, secret store và quy trình migration riêng. Xem [checklist bảo mật](docs/security/pre-baseline-security-checklist.md).
 
@@ -95,6 +96,92 @@ docker compose ps
 ```
 
 Chờ service `mysql` báo healthy. Lần đầu với volume trống, image khởi tạo schema và tài khoản từ cấu hình Compose. Các lần sau dùng dữ liệu đã lưu.
+
+### Đồng bộ schema với Flyway
+
+Cả bốn thành viên dùng cùng bản migration và MySQL 8.4. Tham khảo [schema đang có](docs/design/erd-as-is.md) và [thiết kế mục tiêu](docs/design/erd-to-be.md). Spring Boot 3.4.3 quản lý Flyway 10.20.1, gồm module MySQL. Phiên bản Flyway này cảnh báo chưa kiểm chứng hỗ trợ MySQL 8.4. Nhóm đã kiểm tra V1 và baseline trên MySQL 8.4.13. Mỗi thay đổi schema tiếp theo dùng một migration có version mới do nhóm phân công. Giữ nguyên V1 sau khi bắt đầu áp dụng chung.
+
+**Database mới.** Tạo schema rỗng bằng Docker Compose như trên, đặt đúng `DB_URL` và khởi động Backend ở mục 13. Flyway chạy `V1__baseline_schema.sql`, sau đó Hibernate kiểm tra mapping. V1 chỉ chứa DDL. Nếu cần dữ liệu demo, bật biến seed và bootstrap admin theo mục 9 và 16.
+
+**Database hiện hữu.** Thực hiện một lần cho từng database local, với các Backend đã dừng. Giữ `baseline-on-migrate=false`. Nếu schema đã có bảng và chưa có history, Backend sẽ dừng lúc khởi động để chờ xử lý theo các bước sau.
+
+1. Kiểm tra URL, cổng, schema và history bằng MySQL. Ví dụ sau dùng container Compose mặc định. Nếu đã có `flyway_schema_history`, kiểm tra version và loại migration hiện có rồi chạy Backend theo history đó. Dừng lại nếu history hoặc schema có dấu hiệu khác với bản nhóm đang dùng.
+
+   ```powershell
+   'SELECT DATABASE(), VERSION(); SHOW FULL TABLES;' |
+     docker exec -i bluemoon-mysql sh -c 'MYSQL_PWD=$MYSQL_PASSWORD exec mysql -u $MYSQL_USER bluemoon_db'
+   ```
+
+2. Backup cả schema và dữ liệu bằng `mysqldump`, kiểm tra mã thoát, lưu bản dump ngoài repo ở nơi hạn chế quyền truy cập, và kiểm tra khả năng restore trên MySQL tạm riêng. Ví dụ chọn một tên file backup mới, thay đường dẫn đích bằng thư mục đã có ngoài repo. Các lệnh dùng credential container từ lúc khởi tạo. Nếu mật khẩu đã đổi, dùng MySQL client với credential hiện hành qua prompt.
+
+   ```powershell
+   docker exec bluemoon-mysql sh -c 'MYSQL_PWD=$MYSQL_ROOT_PASSWORD exec mysqldump -u root --single-transaction --routines --events --triggers --no-tablespaces --set-gtid-purged=OFF --result-file=/tmp/bluemoon-pre-flyway.sql bluemoon_db'
+   if ($LASTEXITCODE -ne 0) { throw 'Backup thất bại' }
+   docker cp bluemoon-mysql:/tmp/bluemoon-pre-flyway.sql 'D:\db-backups\bluemoon-pre-flyway.sql'
+   if ($LASTEXITCODE -ne 0) { throw 'Sao chép backup thất bại' }
+   docker exec bluemoon-mysql rm /tmp/bluemoon-pre-flyway.sql
+   ```
+
+3. Nhờ tài khoản quản trị tạo **schema rỗng riêng** tên `bluemoon_v1_verify` với `utf8mb4` / `utf8mb4_0900_ai_ci` và cấp quyền cho application user trên schema đó. Từ `Backend/`, nhập credential app bằng prompt và chỉ chạy `flyway:migrate` vào schema đối chứng.
+
+   ```powershell
+   $db01Credential = Get-Credential -UserName 'bluemoon_app' -Message 'Tài khoản MySQL ứng dụng'
+   try {
+       $env:FLYWAY_USER = $db01Credential.UserName
+       $env:FLYWAY_PASSWORD = $db01Credential.GetNetworkCredential().Password
+       $env:FLYWAY_URL = 'jdbc:mysql://127.0.0.1:3307/bluemoon_v1_verify'
+       .\mvnw.cmd flyway:migrate '-Dflyway.target=1' '-Dflyway.locations=filesystem:src/main/resources/db/migration'
+       if ($LASTEXITCODE -ne 0) { throw 'Khởi tạo schema đối chứng thất bại' }
+   } finally {
+       Remove-Item Env:FLYWAY_PASSWORD, Env:FLYWAY_USER, Env:FLYWAY_URL -ErrorAction SilentlyContinue
+   }
+   ```
+
+4. So sánh cấu trúc hai schema. Dùng cùng client MySQL để dump DDL, loại trừ history ở schema đối chứng và bỏ bộ đếm AUTO_INCREMENT hiện thời. Kiểm tra cả charset/collation cấp schema. Nếu lệnh lỗi hoặc có khác biệt thì dừng, gửi chênh lệch cấu trúc cho Leader để thống nhất cách chuyển đổi.
+
+   ```powershell
+   $db01SchemaDefaults = @'
+   SELECT CONCAT(DEFAULT_CHARACTER_SET_NAME, '/', DEFAULT_COLLATION_NAME)
+   FROM information_schema.SCHEMATA
+   WHERE SCHEMA_NAME IN ('bluemoon_db', 'bluemoon_v1_verify');
+   '@ | docker exec -i bluemoon-mysql sh -c 'MYSQL_PWD=$MYSQL_ROOT_PASSWORD exec mysql -u root --batch --skip-column-names'
+   if ($LASTEXITCODE -ne 0) { throw 'Không đọc được charset/collation' }
+   if ($db01SchemaDefaults.Count -ne 2 -or $db01SchemaDefaults -cne 'utf8mb4/utf8mb4_0900_ai_ci') {
+       throw 'Charset/collation khác V1 hoặc thiếu schema. Dừng trước khi baseline.'
+   }
+
+   $schemaDump = 'MYSQL_PWD=$MYSQL_ROOT_PASSWORD exec mysqldump -u root --no-data --routines --events --triggers --no-tablespaces --skip-lock-tables --skip-comments --skip-add-drop-table --set-gtid-purged=OFF --ignore-table=bluemoon_v1_verify.flyway_schema_history'
+   $legacyDdl = docker exec bluemoon-mysql sh -c ($schemaDump + ' bluemoon_db')
+   if ($LASTEXITCODE -ne 0) { throw 'Không đọc được DDL hiện hữu' }
+   $referenceDdl = docker exec bluemoon-mysql sh -c ($schemaDump + ' bluemoon_v1_verify')
+   if ($LASTEXITCODE -ne 0) { throw 'Không đọc được DDL đối chứng' }
+   $legacyDdl = ($legacyDdl -replace ' AUTO_INCREMENT=\d+(?= DEFAULT CHARSET)', '') -join "`n"
+   $referenceDdl = ($referenceDdl -replace ' AUTO_INCREMENT=\d+(?= DEFAULT CHARSET)', '') -join "`n"
+   if ($legacyDdl -cne $referenceDdl) { throw 'DDL khác V1. Dừng trước khi baseline.' }
+   ```
+
+5. Sau khi kiểm tra backup, DDL và charset/collation, đặt URL đúng **database hiện hữu** ứng với `DB_URL` của Backend. Chạy lệnh đánh dấu baseline version 1. Lệnh ghi một dòng `BASELINE` trong history và giữ dữ liệu hiện hữu. Xóa biến credential Flyway khỏi process sau khi chạy.
+
+   ```powershell
+   try {
+       $env:FLYWAY_USER = $db01Credential.UserName
+       $env:FLYWAY_PASSWORD = $db01Credential.GetNetworkCredential().Password
+       $env:FLYWAY_URL = 'jdbc:mysql://127.0.0.1:3307/bluemoon_db'
+       .\mvnw.cmd flyway:baseline '-Dflyway.baselineVersion=1' '-Dflyway.baselineDescription=Verified BlueMoon schema'
+       if ($LASTEXITCODE -ne 0) { throw 'Ghi baseline thất bại' }
+   } finally {
+       Remove-Item Env:FLYWAY_PASSWORD, Env:FLYWAY_USER, Env:FLYWAY_URL -ErrorAction SilentlyContinue
+   }
+   ```
+
+6. Khởi động Backend với seed và bootstrap admin tắt trên database đang dùng. Kiểm tra startup, restart và lịch sử migration. Ở version 1, schema mới có dòng `SQL` với checksum; schema đã chuyển đổi có dòng `BASELINE`. Cả hai phải có `success=1`.
+
+   ```sql
+   SELECT installed_rank, version, description, type, checksum, success
+   FROM flyway_schema_history ORDER BY installed_rank;
+   ```
+
+Xem [kiểm thử DATABASE-01](docs/testing/database-01.md) để chạy lại hai luồng trên MySQL thử nghiệm.
 
 ## 13. Khởi động Backend
 
@@ -146,7 +233,7 @@ Runner đọc credential local trong bộ nhớ. Nếu admin đang dùng mật k
 
 ## 18. Build Backend và Frontend
 
-Chạy `.\mvnw.cmd -B compile` trong `Backend/` để xác minh biên dịch với JDK 17. `.\mvnw.cmd -B package` cũng chạy test, kể cả Spring context test. Trước khi chạy packaging có test, nạp các biến Backend vào process và chuẩn bị DB có schema với cấu hình QA chỉ đọc theo [test plan](docs/testing/smoke-test-plan.md).
+Chạy `.\mvnw.cmd -B compile` trong `Backend/` để xác minh biên dịch với JDK 17. `.\mvnw.cmd -B package` cũng chạy test, kể cả Spring context test. Trước khi chạy packaging có test, đặt `DB_URL` tới MySQL kiểm thử riêng, nạp credential ứng dụng và `JWT_SECRET` vào process, để demo seed và bootstrap admin tắt. Schema rỗng cho phép kiểm tra luôn bước áp dụng V1.
 
 Chạy `npm.cmd run build` trong `FrontEnd/`. Đầu ra là `FrontEnd/build/`.
 

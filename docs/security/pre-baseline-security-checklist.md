@@ -12,7 +12,7 @@
 ## Local development
 
 - Dùng bản sao `.env.example` theo hướng dẫn startup. Giá trị cần thiết nằm ngoài Git. Chỉ chạy dev servers với dữ liệu local và bind loopback. Database Compose đã bind loopback.
-- Giữ Docker volume hiện có. Với smoke QA và Spring Boot context test trên DB local, dùng schema đã có, JDBC session chỉ đọc, `DDL_AUTO=validate`, `ADMIN_BOOTSTRAP_ENABLED=false` và `SPRING_SQL_INIT_MODE=never`.
+- Giữ Docker volume hiện có. Với smoke QA và Spring Boot context test chỉ đọc trên DB local, dùng schema đã đồng bộ Flyway, JDBC session chỉ đọc, `ADMIN_BOOTSTRAP_ENABLED=false` và `DEMO_SEED_APARTMENTS=false`. Hibernate dùng `ddl-auto=validate` và SQL init tắt theo cấu hình ứng dụng.
 - Chỉ sử dụng profile trình duyệt tạm cho xác minh log. Bằng chứng ghi nhận trạng thái, số lượng và kiểm tra có/không. Tránh export HAR, nội dung storage hoặc raw console.
 
 ## Trước production deployment
