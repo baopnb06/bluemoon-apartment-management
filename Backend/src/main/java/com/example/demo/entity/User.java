@@ -1,6 +1,6 @@
 package com.example.demo.entity;
 
-import com.example.demo.validation.ValidPassword;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import lombok.*;
 import org.springframework.security.core.GrantedAuthority;
@@ -8,6 +8,7 @@ import org.springframework.security.core.userdetails.UserDetails;
 
 import java.util.Collection;
 import java.util.Collections;
+import java.time.LocalDateTime;
 
 
 @Entity
@@ -31,6 +32,21 @@ public class User implements UserDetails {
 
     private Long residentId;
     private String dateCreated;
+
+    @JsonIgnore
+    @Setter(AccessLevel.NONE)
+    @Column(name = "created_at", insertable = false, updatable = false)
+    private LocalDateTime createdAt;
+
+    @JsonIgnore
+    @Setter(AccessLevel.NONE)
+    @Column(name = "identity_enforced", nullable = false, insertable = false, updatable = false)
+    private Boolean identityEnforced;
+
+    @JsonIgnore
+    @Setter(AccessLevel.NONE)
+    @Column(name = "verified_resident_id", insertable = false, updatable = false)
+    private Long verifiedResidentId;
 
 
     @Override

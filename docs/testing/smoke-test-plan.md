@@ -10,7 +10,7 @@ Kiểm tra khả năng khởi động của React, Spring Boot và MySQL, luồn
 - Dùng Java 17 và Maven Wrapper. Frontend dùng Node/npm và dependency đã cài từ lockfile.
 - Kiểm tra sự hiện diện của `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `JWT_SECRET` trong cấu hình Backend, và `REACT_APP_API_BASE_URL` trong cấu hình Frontend. Chỉ ghi nhận tình trạng cấu hình. Kiểm tra Docker health và chạy `SELECT 1` với application user để xác minh MySQL.
 - Cấu hình bootstrap chỉ dùng để lấy credential hiện có khi vẫn hợp lệ. Script ưu tiên `-AdminCredential`, rồi đến biến môi trường, rồi `Backend/.env.local`. Dùng `Get-Credential` nếu mật khẩu local hiện tại khác mật khẩu bootstrap.
-- Với Backend do QA khởi động và test `contextLoads`, dùng DB đã đồng bộ Flyway theo [README](../../README.md#đồng-bộ-schema-với-flyway). Giữ `ddl-auto=validate` và SQL init tắt theo cấu hình ứng dụng. Đặt `ADMIN_BOOTSTRAP_ENABLED=false`, `DEMO_SEED_APARTMENTS=false` và thêm `sessionVariables=transaction_read_only=1` vào JDBC URL của phiên smoke test. Kiểm tra migration trên MySQL thử nghiệm riêng với quyền ghi.
+- Với Backend do QA khởi động và test `contextLoads`, dùng DB đã đồng bộ Flyway theo [README](../../README.md#đồng-bộ-schema-với-flyway). Giữ `ddl-auto=validate` và SQL init tắt theo cấu hình ứng dụng. Đặt `ADMIN_BOOTSTRAP_ENABLED=false`, `DEMO_SEED_APARTMENTS=false`, `DEMO_SEED_BUSINESS=false` và thêm `sessionVariables=transaction_read_only=1` vào JDBC URL của phiên smoke test. Test migration và `BusinessDatabaseTests` dùng MySQL thử nghiệm riêng với quyền ghi.
 
 ## Ma trận kiểm thử
 
@@ -29,7 +29,7 @@ Kiểm tra khả năng khởi động của React, Spring Boot và MySQL, luồn
 | ST-010 | Chọn **Log out**, sau đó truy cập lại Dashboard | Xóa khóa `token` trong `localStorage`, về `/auth/sign-in` và chuyển về login khi mở lại Dashboard. |
 | ST-011 | `npm.cmd run build` tại `FrontEnd` | Exit 0 và tạo `build/index.html`. Ghi lại cảnh báo hiện có. |
 | ST-012 | `.\mvnw.cmd -B clean compile` tại `Backend` | Exit 0 với JDK 17. |
-| ST-013 | Surefire chạy `DemoApplicationTests.contextLoads` với cấu hình chỉ đọc. Jest khám phá test Frontend | Context load thành công và Flyway có một dòng V1 thành công kiểu `SQL` hoặc `BASELINE`. Ghi rõ số lượng test thực tế của mỗi thành phần. |
+| ST-013 | Surefire chạy `DemoApplicationTests.contextLoads` với cấu hình chỉ đọc. Jest khám phá test Frontend | Context load thành công, Flyway có một dòng V1 thành công kiểu `SQL` hoặc `BASELINE` cùng các dòng V2 và V3 kiểu `SQL` thành công. Ghi số lượng test thực tế. |
 
 ## Cách chạy lại
 

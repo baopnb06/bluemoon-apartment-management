@@ -1,14 +1,13 @@
 package com.example.demo.entity;
 
-import com.example.demo.validation.ValidPassword;
+import com.example.demo.enums.NotificationDeliveryStatus;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import lombok.*;
-import org.springframework.security.core.GrantedAuthority;
-import org.springframework.security.core.userdetails.UserDetails;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 import java.time.LocalDateTime;
-import java.util.Collection;
-import java.util.Collections;
 
 
 @Entity
@@ -28,7 +27,8 @@ public class Notification {
     @JoinColumn(name = "resident_id", nullable = false)
     private Resident resident;
 
-    @Column(nullable = false)
+    @JdbcTypeCode(SqlTypes.LONGVARCHAR)
+    @Column(nullable = false, columnDefinition = "TEXT")
     private String message;
 
     @Column
@@ -42,4 +42,39 @@ public class Notification {
 
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;
+
+    @JsonIgnore
+    @Column(name = "bill_id")
+    private Long billId;
+
+    @JsonIgnore
+    @Column(name = "read_at")
+    private LocalDateTime readAt;
+
+    @JsonIgnore
+    @Column(name = "campaign_id")
+    private Long campaignId;
+
+    @JsonIgnore
+    @Column(length = 255)
+    private String title;
+
+    @JsonIgnore
+    @Enumerated(EnumType.STRING)
+    @JdbcTypeCode(SqlTypes.VARCHAR)
+    @Column(name = "delivery_status", length = 16)
+    private NotificationDeliveryStatus deliveryStatus;
+
+    @JsonIgnore
+    @Column(name = "sent_at")
+    private LocalDateTime sentAt;
+
+    public void setRead(boolean read) {
+        if (read && !this.read) {
+            readAt = LocalDateTime.now();
+        } else if (!read) {
+            readAt = null;
+        }
+        this.read = read;
+    }
 }

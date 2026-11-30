@@ -48,7 +48,7 @@ public class NotificationService {
     }
 
     public void markAllAsRead(Resident resident) {
-        notificationRepository.markAllAsRead(resident);
+        notificationRepository.markAllAsRead(resident, LocalDateTime.now());
     }
     
     public boolean sendNotificationToUser(Long userId, String message) {
