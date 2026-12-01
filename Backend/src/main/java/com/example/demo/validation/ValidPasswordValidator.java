@@ -18,6 +18,9 @@ public class ValidPasswordValidator implements ConstraintValidator<ValidPassword
     @SneakyThrows
     @Override
     public boolean isValid(String password, ConstraintValidatorContext context) {
+        if (password == null) {
+            return false;
+        }
         //customizing validation messages
         Properties props = new Properties();
         InputStream inputStream = getClass()

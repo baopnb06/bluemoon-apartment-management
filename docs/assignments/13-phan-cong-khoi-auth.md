@@ -31,15 +31,17 @@ Issue #5 đã có; kiểm tra tiến độ trước khi tiếp tục.
 
 ### [AUTH-02] Implement resident registration and identity verification
 
+Leader chốt dùng [email trong hồ sơ cư dân V3](team-integration-contract.md#51-auth--res-đăng-ký-hồ-sơ-định-danh) do ban quản lý khai báo. Tra email chuẩn hóa và yêu cầu đúng một hồ sơ chưa có tài khoản, kể cả legacy. OTP chỉ gửi tới địa chỉ từ DB. Mọi trường hợp hồ sơ không đủ điều kiện trả thông báo chung kèm hướng dẫn liên hệ ban quản lý. Hoàng Anh sở hữu dữ liệu hồ sơ. AUTH-02 chỉ tạo tài khoản và không ghi vào `residents`.
+
 - [ ] Đăng ký tài khoản cư dân từ danh tính đã được xác minh theo nghiệp vụ hiện tại; không cho tự gán ADMIN hoặc chiếm danh tính người khác.
 - [ ] Đọc contract V3: identity_enforced, registered_name, verified_resident_id; kiểm tra cả tài khoản legacy, không tự động gán danh tính chưa xác minh.
 - [ ] Chặn trùng username và liên kết resident; xử lý concurrent registration và lỗi constraint an toàn.
 - [ ] Mật khẩu hash bằng PasswordEncoder hiện có; DTO không trả password/hash/OTP.
-- [ ] Xác minh email/OTP nếu quy trình hiện tại yêu cầu: hết hạn, dùng một lần, giới hạn thử/gửi lại; không log OTP. Nếu SMTP chưa cấu hình, kiểm thử bằng mail giả lập và ghi rõ hạn chế; không bypass xác minh trên môi trường thật.
+- [ ] Bắt buộc OTP đăng ký gắn với hồ sơ và email, hết hạn sau 5 phút, dùng một lần, tối đa 5 lần nhập sai. Gửi lại cách ít nhất 60 giây và giới hạn tần suất tổng. Dùng mail giả lập khi test thiếu SMTP. Môi trường thật vẫn yêu cầu OTP.
 - [ ] UI đăng ký, validation và thông báo lỗi; test thành công, trùng, giả mạo, role injection, concurrent.
 - [ ] Phối hợp Hoàng Anh về nguồn resident và quy tắc xác minh; không tự sửa module nhân khẩu.
 
-Deliverable: API, UI, tests, docs/testing/auth-02.md. Depends on AUTH-01 và nguồn danh tính đã xác minh.
+Deliverable: API, UI, tests, docs/testing/auth-02.md. AUTH-01 là điều kiện trước. Nguồn danh tính đã được Leader chốt, không cần chờ RES-01. Hoàn tất bằng transaction kiểm tra lại hồ sơ, email, username và liên kết tài khoản trước khi tạo `ROLE_USER`.
 
 ### [AUTH-03] Implement account administration and role-based authorization
 

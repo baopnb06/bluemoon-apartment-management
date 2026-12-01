@@ -2,7 +2,6 @@ package com.example.demo.service;
 
 import com.example.demo.dto.ManualUserDTO;
 import com.example.demo.dto.ResidentDTO;
-import com.example.demo.dto.UserDTO;
 import com.example.demo.entity.Resident;
 import com.example.demo.entity.User;
 import com.example.demo.repository.ResidentRepository;
@@ -34,22 +33,6 @@ public class UserService {
 
 
 
-    @Transactional
-    public void addUser(UserDTO request) {
-        Resident resident = new Resident();
-        resident.setFullName(request.getFullName());
-        resident.setAge(request.getAge());
-        resident.setPhone(request.getPhone());
-        resident.setEmail(request.getEmail());
-        resident.setApartmentNumbers(request.getApartmentNumbers());
-        residentRepository.save(resident);
-
-        User user = new User();
-        user.setResidentId(resident.getId()); // Lấy ID sau khi lưu
-        user.setName(request.getName());
-        user.setPassword(passwordEncoder.encode(request.getPassword()));
-        userRepository.save(user);
-    }
     @Transactional
     public void addUser(ManualUserDTO request) {
         Resident resident = new Resident();

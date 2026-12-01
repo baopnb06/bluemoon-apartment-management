@@ -1,13 +1,16 @@
 package com.example.demo.controller;
 
-import com.example.demo.dto.UserDTO;
-import com.example.demo.service.MailService;
-import com.example.demo.service.OTPService;
-import com.example.demo.service.UserService;
+import com.example.demo.service.ResidentRegistrationService;
+import com.example.demo.validation.ValidPassword;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 
 import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
-import org.springframework.beans.factory.annotation.Autowired;
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
+import org.springframework.dao.DataAccessException;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.BindingResult;
 import org.springframework.validation.FieldError;
@@ -20,16 +23,17 @@ import java.util.Map;
 @RequestMapping("/api/auth")
 @CrossOrigin
 public class RegisterController {
-    @Autowired
-    private UserService userService;
-    @Autowired
-    private MailService mailService;
-    @Autowired
-    private OTPService otpService;
+    static final String PENDING_REGISTRATION = "pendingRegistration";
+    static final String CONTACT_MANAGEMENT = "Nếu cần bổ sung hoặc sửa email, vui lòng liên hệ ban quản lý.";
+    private final ResidentRegistrationService registration;
+
+    public RegisterController(ResidentRegistrationService registration) {
+        this.registration = registration;
+    }
 
     @PostMapping("/register")
-    public ResponseEntity<?> registerUser(@Valid @RequestBody UserDTO request, 
-                                          BindingResult result, 
+    public ResponseEntity<?> registerUser(@Valid @RequestBody RegistrationRequest request,
+                                          BindingResult result,
                                           HttpSession session) {
         if (result.hasErrors()) {
             Map<String, String> errors = new HashMap<>();
@@ -39,16 +43,31 @@ public class RegisterController {
             return ResponseEntity.badRequest().body(Map.of("errors", errors));
         }
 
-        // Lưu user vào session
-        session.setAttribute("tempUser", request);
-        session.setAttribute("email", request.getEmail());
+        session.setAttribute(PENDING_REGISTRATION, registration.begin(request.name(), request.email(), request.password()));
+        return ResponseEntity.accepted().body(Map.of("message",
+                "Nếu hồ sơ đủ điều kiện, mã OTP sẽ được gửi tới email đã khai báo. " + CONTACT_MANAGEMENT));
+    }
 
-        // Lấy SESSION ID
-        String sessionId = session.getId();
+    @ExceptionHandler(DataAccessException.class)
+    public ResponseEntity<Map<String, String>> unavailable() {
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                .body(Map.of("message", "Chưa thể đăng ký. Vui lòng thử lại sau."));
+    }
 
-        Map<String, String> response = new HashMap<>();
-        response.put("message", "User saved to session successfully!");
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record RegistrationRequest(
+            @NotBlank @Size(max = 255) String name,
+            @NotBlank @Email @Size(max = 255) String email,
+            @NotBlank @ValidPassword String password
+    ) {
+        public RegistrationRequest {
+            name = name == null ? null : name.trim();
+            email = email == null ? null : email.trim();
+        }
 
-        return ResponseEntity.ok(response);
+        @Override
+        public String toString() {
+            return "RegistrationRequest";
+        }
     }
 }

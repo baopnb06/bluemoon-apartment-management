@@ -1,18 +1,27 @@
 package com.example.demo;
 
 import com.example.demo.controller.RegisterAuthController;
+import com.example.demo.controller.RegisterController;
+import com.example.demo.repository.ResidentRepository;
+import com.example.demo.repository.UserRepository;
 import com.example.demo.security.JwtAuthenticationFilter;
 import com.example.demo.service.JwtService;
-import com.example.demo.service.OTPService;
+import com.example.demo.service.MailService;
+import com.example.demo.service.RegistrationOtpService;
+import com.example.demo.service.ResidentRegistrationService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.core.task.SyncTaskExecutor;
 import org.springframework.mock.web.MockFilterChain;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.mock.web.MockHttpSession;
-import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.validation.BeanPropertyBindingResult;
+
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
@@ -41,17 +50,27 @@ class SensitiveAuthenticationLoggingTests {
     }
 
     @Test
-    void resendingOtpDoesNotLogSessionIdOrEmail(CapturedOutput output) {
+    void resendingOtpDoesNotLogSessionIdEmailOrCode(CapturedOutput output) {
         String sessionId = "fixture-session-id";
         String email = "logging-test@example.invalid";
+        String code = "938241";
         MockHttpSession session = new MockHttpSession(null, sessionId);
-        session.setAttribute("email", email);
-        OTPService otpService = mock(OTPService.class);
-        RegisterAuthController controller = new RegisterAuthController();
-        ReflectionTestUtils.setField(controller, "otpService", otpService);
+        var request = new RegisterController.RegistrationRequest("fixture-user", email, "Fixture-Pass1!");
+        var mailService = mock(MailService.class);
+        when(mailService.generateOTP()).thenReturn(code);
+        var passwords = new BCryptPasswordEncoder(4);
+        var otpService = new RegistrationOtpService(mailService, passwords);
+        var residents = mock(ResidentRepository.class);
+        var profile = mock(ResidentRepository.RegistrationProfile.class);
+        when(profile.getId()).thenReturn(1L);
+        when(profile.getEmail()).thenReturn(email);
+        when(residents.findRegistrationProfiles(email)).thenReturn(List.of(profile));
+        var registration = new ResidentRegistrationService(residents, mock(UserRepository.class), passwords, otpService);
+        new RegisterController(registration).registerUser(request, new BeanPropertyBindingResult(request, "request"), session);
+        var controller = new RegisterAuthController(registration, new SyncTaskExecutor());
 
         assertThat(controller.resendOTP(session).getStatusCode().is2xxSuccessful()).isTrue();
-        verify(otpService).sendGmailAuthentication(email);
-        assertThat(output.getAll()).doesNotContain(sessionId, email);
+        verify(mailService).sendOTP(email, code);
+        assertThat(output.getAll()).doesNotContain(sessionId, email, code);
     }
 }

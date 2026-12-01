@@ -1,4 +1,3 @@
-/* eslint-disable */
 /*!
   _   _  ___  ____  ___ ________  _   _   _   _ ___   
  | | | |/ _ \|  _ \|_ _|__  / _ \| \ | | | | | |_ _| 
@@ -21,321 +20,108 @@
 
 */
 
-import React, { useState, useEffect } from 'react';
-import { useToast } from '@chakra-ui/react';
-import { NavLink } from 'react-router-dom';
-import { useNavigate } from 'react-router-dom'; // Thêm import này
-import { jwtDecode } from 'jwt-decode';
-import { WarningIcon } from '@chakra-ui/icons'; // Nhúng icon từ Chakra UI
-// Chakra imports
-import {
-  Box,
-  Button,
-  Checkbox,
-  Flex,
-  FormControl,
-  FormLabel,
-  Heading,
-  Icon,
-  Input,
-  InputGroup,
-  InputRightElement,
-  Text,
-  useColorModeValue,
-} from '@chakra-ui/react';
-// Custom components
-import { HSeparator } from 'components/separator/Separator';
-import DefaultAuth from 'layouts/auth/Default';
-// Assets
+import { useEffect, useState } from 'react';
+import { Button, Flex, FormControl, FormLabel, Heading, Input, Link, Stack, Text } from '@chakra-ui/react';
+import { Link as RouterLink, useLocation, useNavigate } from 'react-router-dom';
 import illustration from 'assets/img/auth/auth.png';
-import { FcGoogle } from 'react-icons/fc';
-import { MdOutlineRemoveRedEye } from 'react-icons/md';
-import { RiEyeCloseLine } from 'react-icons/ri';
+import DefaultAuth from 'layouts/auth/Default';
 
-// 🔹 Hàm kiểm tra token hết hạn
-const isTokenExpired = (token) => {
-  try {
-    const payload = JSON.parse(atob(token.split('.')[1])); // Giải mã payload từ JWT
-    return payload.exp * 1000 < Date.now(); // So sánh thời gian hết hạn với thời gian hiện tại
-  } catch (e) {
-    return true; // Token không hợp lệ => coi như hết hạn
-  }
-};
 const API_BASE_URL = process.env.REACT_APP_API_BASE_URL;
-function SignIn() {
-  // Chakra color mode
-  const navigate = useNavigate(); // 🔹 Phải khai báo useNavigate() ở đây
-  const toast = useToast(); // 🔹 Hook để hiển thị thông báo
-  const textColor = useColorModeValue('navy.700', 'white');
-  const textColorSecondary = 'gray.400';
-  const textColorDetails = useColorModeValue('navy.700', 'secondaryGray.600');
-  const textColorBrand = useColorModeValue('brand.500', 'white');
-  const brandStars = useColorModeValue('brand.500', 'brand.400');
-  const googleBg = useColorModeValue('secondaryGray.300', 'whiteAlpha.200');
-  const googleText = useColorModeValue('navy.700', 'white');
-  const googleHover = useColorModeValue(
-    { bg: 'gray.200' },
-    { bg: 'whiteAlpha.300' },
-  );
-  const googleActive = useColorModeValue(
-    { bg: 'secondaryGray.300' },
-    { bg: 'whiteAlpha.200' },
-  );
-  const [show, setShow] = React.useState(false);
-  const handleClick = () => setShow(!show);
+const RESEND_DELAY = 60_000;
 
-  const [name, setName] = useState('');
-  const [OTP, setOTP] = useState('');
+export default function VerifyRegistration() {
+  const navigate = useNavigate();
+  const { state } = useLocation();
+  const [otp, setOtp] = useState('');
   const [error, setError] = useState('');
-
-  const [otpTimer, setOtpTimer] = useState(240); // 300 giây = 5 phút
+  const [busy, setBusy] = useState(false);
+  const [requestedAt, setRequestedAt] = useState(state?.requestedAt ?? 0);
+  const [now, setNow] = useState(Date.now);
+  const secondsUntilResend = Math.max(0, Math.ceil((requestedAt + RESEND_DELAY - now) / 1000));
 
   useEffect(() => {
-    if (otpTimer <= 0) return; // Dừng khi hết thời gian
-    const interval = setInterval(() => {
-      setOtpTimer((prev) => prev - 1);
-    }, 1000);
-    return () => clearInterval(interval);
-  }, [otpTimer]);
+    if (secondsUntilResend === 0) return undefined;
+    const timer = setTimeout(() => setNow(Date.now()), 1000);
+    return () => clearTimeout(timer);
+  }, [secondsUntilResend]);
 
-  // Hàm để format thời gian thành phút:giây
-  const formatTime = (seconds) => {
-    const minutes = Math.floor(seconds / 60);
-    const secs = seconds % 60;
-    return `${minutes}:${secs < 10 ? '0' : ''}${secs}`;
-  };
-
-  const handleSend = async () => {
-    const requestBody = { otp: OTP }; // Create a JSON object containing the OTP
-  
-  
+  const verify = async (event) => {
+    event.preventDefault();
+    setError('');
+    setBusy(true);
     try {
-      const resendResponse = await fetch(`${API_BASE_URL}/api/auth/verify-otp`, {
+      const response = await fetch(`${API_BASE_URL}/api/auth/verify-otp`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        credentials: 'include', // Ensure session is sent
-        body: JSON.stringify(requestBody), // ✅ Send OTP to the server
+        credentials: 'include',
+        body: JSON.stringify({ otp }),
       });
-  
-      const resendData = await resendResponse.json();
-      
-      if (resendData.message === 'Xác thực thành công!') {
-        toast({
-          title: 'Registration Successful!',
-          status: 'success',
-          duration: 1000,
-          isClosable: true,
-        });
-  
-        localStorage.clear();
-        setTimeout(() => {
-          navigate('/auth/sign-in');
-        }, 2000);
-      }else if (resendData.message === 'Phiên đăng ký đã hết hạn!') {
-        toast({
-            title: 'Verification Failed!',
-            description: 'Session is outdated',
-            status: 'error',
-            duration: 2000,
-            isClosable: true,
-          });
-  
-        localStorage.clear();
-        setTimeout(() => {
-          navigate('/auth/sign-up');
-        }, 2000);
+      if (response.ok) {
+        navigate('/auth/sign-in', { replace: true });
+        return;
       }
-      else if (resendData.message === 'OTP không đúng. Vui lòng thử lại!!') {
-        toast({
-            title: 'Verification Failed!',
-            description: 'OTP is wrong. Please try again!',
-            status: 'error',
-            duration: 2000,
-            isClosable: true,
-          });
-  
+      const result = await response.json().catch(() => ({}));
+      if (result.code === 'REGISTRATION_SESSION_EXPIRED') {
+        navigate('/auth/sign-up', { replace: true });
+        return;
       }
-       else {
-        toast({
-          title: 'Verification Failed!',
-          description: 'Session is outdated',
-          status: 'error',
-          duration: 2000,
-          isClosable: true,
-        });
-
-          
-        localStorage.clear();
-        setTimeout(() => {
-          navigate('/auth/sign-up');
-        }, 2000);
-      }
+      setError('Could not verify registration. Check the code or contact building management.');
     } catch {
-      console.error('OTP verification request could not be completed.');
-      toast({
-        title: 'Connection Error!',
-        description: 'Please try again later.',
-        status: 'error',
-        duration: 2000,
-        isClosable: true,
-
-      });
+      setError('Could not verify registration. Try again.');
+    } finally {
+      setBusy(false);
     }
   };
-  const handleResend = async () => {
-    const resendResponse = await fetch(
-      `${API_BASE_URL}/api/auth/resend-otp`,
-      {
+
+  const resend = async () => {
+    setError('');
+    setBusy(true);
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/auth/resend-otp`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include', // Đảm bảo session được gửi đi
-      },
-    );
-    const resendData = await resendResponse.json();
-    if (resendData.message === 'OTP đã được gửi lại!') {
-      toast({
-        title: 'Registration Successful!',
-        status: 'success',
-        duration: 1000,
-        isClosable: true,
+        credentials: 'include',
       });
-      setOtpTimer(240);
+      if (!response.ok) {
+        const result = await response.json().catch(() => ({}));
+        if (result.code === 'REGISTRATION_SESSION_EXPIRED') {
+          navigate('/auth/sign-up', { replace: true });
+          return;
+        }
+        setError('Could not request a new code. Try again.');
+        return;
+      }
+      const timestamp = Date.now();
+      setRequestedAt(timestamp);
+      setNow(timestamp);
+    } catch {
+      setError('Could not request a new code. Try again.');
+    } finally {
+      setBusy(false);
     }
   };
 
   return (
     <DefaultAuth illustrationBackground={illustration} image={illustration}>
-      <Flex
-        maxW={{ base: '100%', md: 'max-content' }}
-        w="100%"
-        mx={{ base: 'auto', lg: '0px' }}
-        me="auto"
-        h="100%"
-        alignItems="start"
-        justifyContent="center"
-        mb={{ base: '30px', md: '60px' }}
-        px={{ base: '25px', md: '0px' }}
-        mt={{ base: '40px', md: '14vh' }}
-        flexDirection="column"
-      >
-        <Box me="auto">
-          <Heading color={textColor} fontSize="36px" mb="10px">
-            OTP Verification
-          </Heading>
-          <Text
-            mb="36px"
-            ms="4px"
-            color={textColorSecondary}
-            fontWeight="400"
-            fontSize="md"
-          >
-            Enter the OPT from your email to sign up!
-          </Text>
-        </Box>
-        <Flex
-          zIndex="2"
-          direction="column"
-          w={{ base: '100%', md: '420px' }}
-          maxW="100%"
-          background="transparent"
-          borderRadius="15px"
-          mx={{ base: 'auto', lg: 'unset' }}
-          me="auto"
-          mb={{ base: '20px', md: 'auto' }}
-        >
-          <FormControl>
-            <FormLabel
-              ms="4px"
-              fontSize="sm"
-              fontWeight="500"
-              color={textColor}
-              display="flex"
-            >
-              OTP Code<Text color={brandStars}>*</Text>
-            </FormLabel>
-            <InputGroup size="md">
-              <Input
-                isRequired={true}
-                fontSize="sm"
-                placeholder="Min. 6 characters"
-                mb="24px"
-                size="lg"
-                type={show ? 'text' : 'password'}
-                variant="auth"
-                value={OTP} // Thêm dòng này để liên kết state với input
-                onChange={(e) => setOTP(e.target.value)}
-              />
-              <InputRightElement display="flex" alignItems="center" mt="4px">
-                <Icon
-                  color={textColorSecondary}
-                  _hover={{ cursor: 'pointer' }}
-                  as={show ? RiEyeCloseLine : MdOutlineRemoveRedEye}
-                  onClick={handleClick}
-                />
-              </InputRightElement>
-            </InputGroup>
-            <Flex justifyContent="space-between" align="center" mb="24px">
-              <FormControl display="flex" alignItems="center">
-                <Text color="red.500" fontSize="sm" fontWeight="500">
-                  OTP expires in: {formatTime(otpTimer)}
-                </Text>
-              </FormControl>
-              <Text
-                color={textColorBrand}
-                fontSize="sm"
-                w="124px"
-                fontWeight="500"
-                as="span" // Giữ nguyên style nhưng thêm onClick
-                onClick={handleResend} // ✅ Đặt onClick đúng chỗ
-                cursor="pointer" // Thêm hiệu ứng chuột
-              >
-                Resend OTP code?
-              </Text>
-            </Flex>
-            <Button
-              fontSize="sm"
-              variant="brand"
-              fontWeight="500"
-              w="100%"
-              h="50"
-              mb="24px"
-              onClick={handleSend}
-            >
-              Submit
-            </Button>
+      <Flex width="100%" maxW="420px" mx="auto" px="4" py="12" direction="column">
+        <Heading size="lg" mb="3">Verify your registration</Heading>
+        <Text mb="6">
+          If your profile is eligible, you’ll receive a code at your registered email. Codes expire after five minutes.
+          Contact building management if you need to add or update your email.
+        </Text>
+        <Stack as="form" spacing="4" onSubmit={verify}>
+          <FormControl isRequired>
+            <FormLabel>Verification code</FormLabel>
+            <Input value={otp} onChange={(event) => setOtp(event.target.value)}
+              inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} />
           </FormControl>
-          <Flex
-            flexDirection="column"
-            justifyContent="center"
-            alignItems="start"
-            maxW="100%"
-            mt="0px"
-          >
-            <Text color={textColorDetails} fontWeight="400" fontSize="14px">
-              Not registered yet?
-              <NavLink to="/auth/sign-up">
-                <Text
-                  color={textColorBrand}
-                  as="span"
-                  ms="5px"
-                  fontWeight="500"
-                >
-                  Create an Account
-                </Text>
-              </NavLink>
-            </Text>
-          </Flex>
-          {error && (
-            <Text color="red.500" mt="10px" fontSize="md" fontWeight="bold">
-              <WarningIcon boxSize={4} color="red.500" mr={2} />{' '}
-              {/* Icon cảnh báo */}
-              {error}
-            </Text>
-          )}
-        </Flex>
+          {error && <Text role="alert" color="red.500">{error}</Text>}
+          <Button type="submit" colorScheme="brand" isDisabled={busy}>Verify and create account</Button>
+          <Button type="button" variant="outline" onClick={resend} isDisabled={busy || secondsUntilResend > 0}>
+            {secondsUntilResend > 0 ? `Resend code in ${secondsUntilResend}s` : 'Resend code'}
+          </Button>
+        </Stack>
+        <Link as={RouterLink} to="/auth/sign-up" mt="5" color="brand.500">Back to registration</Link>
       </Flex>
     </DefaultAuth>
   );
 }
-
-export default SignIn;

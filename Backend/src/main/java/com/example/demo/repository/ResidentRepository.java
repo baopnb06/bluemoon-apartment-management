@@ -2,8 +2,11 @@ package com.example.demo.repository;
 
 import com.example.demo.entity.Resident;
 import com.example.demo.enums.ResidentStatus;
+import com.example.demo.enums.Role;
 import jakarta.transaction.Transactional;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -53,6 +56,22 @@ public interface ResidentRepository extends JpaRepository<Resident, Long> {
 
     @Query("SELECT r FROM Resident r WHERE r.email = :email")
     Resident findByEmail(@Param("email") String email);
+
+    @Query("""
+            SELECT r.id AS id, r.email AS email, r.role AS role
+            FROM Resident r WHERE LOWER(TRIM(r.email)) = :email
+            """)
+    List<RegistrationProfile> findRegistrationProfiles(@Param("email") String email);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT r FROM Resident r WHERE r.id = :id")
+    Optional<Resident> lockRegistrationProfile(@Param("id") Long id);
+
+    interface RegistrationProfile {
+        Long getId();
+        String getEmail();
+        Role getRole();
+    }
 
     @Query("SELECT r FROM Resident r WHERE r.phone = :phoneNumber")
     Resident findByPhoneNumber(@Param("phoneNumber") String phoneNumber);

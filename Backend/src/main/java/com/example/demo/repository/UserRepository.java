@@ -10,6 +10,7 @@ import java.util.List;
 public interface UserRepository extends JpaRepository<User, Long> {
     User findByName(String name);
     boolean existsByName(String name);
+    boolean existsByResidentId(Long residentId);
     List<User> findByRole(String role);
     List<User> findAllByResidentIdIn(List<Long> residentIds);
     List<User> findByActivation(Boolean activation);
