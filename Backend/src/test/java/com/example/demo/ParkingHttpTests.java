@@ -73,11 +73,12 @@ class ParkingHttpTests {
         otherHome = household("H2", null);
         car = vehicle(home, "V1", "CAR", TODAY.minusDays(20), null, null);
         otherCar = vehicle(otherHome, "V2", "CAR", TODAY.minusDays(20), null, null);
-        admin = jwt.generateToken("veh02-admin-test", "ROLE_ADMIN");
+        admin = accountToken("ADMIN");
     }
 
     @AfterEach
     void cleanup() {
+        jdbc.update("DELETE FROM users WHERE name IN (?, ?)", prefix + "-ADMIN", prefix + "-USER");
         for (long id : households) {
             jdbc.update("DELETE FROM parking_rentals WHERE household_id=?", id);
             jdbc.update("DELETE FROM vehicles WHERE household_id=?", id);
@@ -306,7 +307,7 @@ class ParkingHttpTests {
     void protectsAllEndpointsAndSupportsExistingCors() {
         long lot = createLot("A", "CAR", "AVAILABLE");
         long rental = reserve(lot, car, home, TODAY, null);
-        String resident = jwt.generateToken("veh02-resident-test", "ROLE_USER");
+        String resident = accountToken("USER");
         for (String token : new String[]{null, "invalid", resident}) {
             for (String url : List.of(LOTS, LOTS + "/" + lot, RENTALS, RENTALS + "/" + rental,
                     RENTALS + "/eligible-vehicles?householdId=" + home + "&startsOn=" + TODAY)) {
@@ -449,5 +450,12 @@ class ParkingHttpTests {
         } finally {
             executor.shutdownNow();
         }
+    }
+
+    private String accountToken(String role) {
+        String username = prefix + "-" + role;
+        jdbc.update("INSERT INTO users (name, password, role, activation) VALUES (?, ?, ?, 1)",
+                username, "fixture-not-used-for-login", role);
+        return jwt.generateToken(username, "ROLE_" + role);
     }
 }

@@ -1,42 +1,24 @@
-import { useEffect } from "react";
-import { useNavigate } from "react-router-dom";
-import { useToast } from "@chakra-ui/react";
+import { Navigate } from 'react-router-dom';
+import { jwtDecode } from 'jwt-decode';
+import { useEffect, useState } from 'react';
 
-const AuthGuard = ({ children }) => {
-  const navigate = useNavigate();
-  const toast = useToast();
-
+export default function AuthGuard({ children, requiredRole }) {
+  const [now, setNow] = useState(Date.now);
   useEffect(() => {
-    const checkAuth = () => {
-      const token = localStorage.getItem("token");
-      if (!token || isTokenExpired(token)) {
-        toast({
-          title: "Your login session is outdated!",
-          description: "Please login again!",
-          status: "warning",
-          duration: 3000,
-          isClosable: true,
-        });
-        navigate("/auth/sign-in", { replace: true });
-      }
-    };
+    const timer = setInterval(() => setNow(Date.now()), 60_000);
+    return () => clearInterval(timer);
+  }, []);
 
-    checkAuth();
-    const interval = setInterval(checkAuth, 60000); // Kiểm tra mỗi phút
-    return () => clearInterval(interval); // Cleanup khi unmount
-  }, [navigate, toast]);
-
-  return children;
-};
-
-export default AuthGuard;
-
-// 🔹 Hàm kiểm tra token hết hạn
-const isTokenExpired = (token) => {
   try {
-    const payload = JSON.parse(atob(token.split(".")[1])); // Giải mã payload từ JWT
-    return payload.exp * 1000 < Date.now(); // So sánh thời gian hết hạn với thời gian hiện tại
-  } catch (e) {
-    return true; // Token không hợp lệ => coi như hết hạn
+    const token = jwtDecode(localStorage.getItem('token'));
+    if (typeof token.exp !== 'number' || token.exp * 1000 <= Math.max(now, Date.now())) {
+      return <Navigate to="/auth/sign-in" replace />;
+    }
+    if (requiredRole && token.role !== requiredRole) {
+      return <Navigate to="/user/profile" replace />;
+    }
+    return children;
+  } catch {
+    return <Navigate to="/auth/sign-in" replace />;
   }
-};
+}

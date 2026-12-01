@@ -3,6 +3,7 @@ package com.example.demo;
 import com.example.demo.controller.AuthController;
 import com.example.demo.exception.GlobalExceptionHandler;
 import com.example.demo.security.JwtAuthenticationFilter;
+import com.example.demo.repository.UserRepository;
 import com.example.demo.service.JwtService;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
@@ -32,6 +33,7 @@ import java.util.Base64;
 import java.util.Date;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
 import static org.springframework.http.MediaType.APPLICATION_JSON;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -109,7 +111,7 @@ class LoginHttpTests {
                 .expiration(Date.from(Instant.now().minusSeconds(60)))
                 .signWith(Keys.hmacShaKeyFor(signingKey), Jwts.SIG.HS256)
                 .compact();
-        var filter = new JwtAuthenticationFilter(jwtService);
+        var filter = new JwtAuthenticationFilter(jwtService, mock(UserRepository.class));
 
         try {
             for (String token : new String[] {"invalid-token", expiredToken}) {

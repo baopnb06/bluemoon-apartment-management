@@ -1,7 +1,7 @@
-import { Box, SimpleGrid, Button, useDisclosure } from "@chakra-ui/react";
+import { Box, SimpleGrid, Text } from "@chakra-ui/react";
 import UserTable from "./UserTable";
-import UserFilterModal from "./FilterModal"; // Import modal filter
-import { useEffect, useState, useCallback, useRef } from "react";
+import { useEffect, useState, useCallback } from "react";
+import { useNavigate } from "react-router-dom";
 import axios from "axios";
 import { columnsDataColumns } from "./ColumnsData";
 
@@ -9,14 +9,14 @@ const API_BASE_URL = process.env.REACT_APP_API_BASE_URL;
 
 export default function Settings() {
   const [tableComplaintData, setTableComplaintData] = useState([]);
-  const pollingIntervalRef = useRef(null);
-  const { isOpen: isFilterOpen, onOpen: onFilterOpen, onClose: onFilterClose } = useDisclosure();
+  const [error, setError] = useState("");
+  const navigate = useNavigate();
 
   const fetchComplaintData = useCallback(async () => {
     try {
       const token = localStorage.getItem("token");
       if (!token) {
-        console.error("Token not found");
+        navigate("/auth/sign-in", { replace: true });
         return;
       }
 
@@ -27,24 +27,29 @@ export default function Settings() {
       });
 
       setTableComplaintData(response.data.data || response.data);
-    } catch {
-      console.error("Could not retrieve the user list.");
+      setError("");
+    } catch (requestError) {
+      setTableComplaintData([]);
+      if (requestError.response?.status === 401) {
+        localStorage.removeItem("token");
+        navigate("/auth/sign-in", { replace: true });
+      } else {
+        setError(requestError.response?.status === 403
+          ? "You do not have access to account administration."
+          : "Could not load the account list.");
+      }
     }
-  }, []);
-
-  const handleFilterSuccess = (newData) => {
-    setTableComplaintData(newData);
-  };
+  }, [navigate]);
 
   useEffect(() => {
     fetchComplaintData();
 
-    pollingIntervalRef.current = setInterval(() => {
+    const pollingInterval = setInterval(() => {
       fetchComplaintData();
     }, 1000000);
 
     return () => {
-      clearInterval(pollingIntervalRef.current);
+      clearInterval(pollingInterval);
     };
   }, [fetchComplaintData]);
 
@@ -55,17 +60,14 @@ export default function Settings() {
         columns={{ sm: 1, md: 1 }}
         spacing={{ base: "20px", xl: "20px" }}
       >
-        <UserTable
-          columnsConfig={columnsDataColumns}
-          tableData={tableComplaintData}
-          refreshData={fetchComplaintData}
-        />
+        {error ? <Text role="alert">{error}</Text> : (
+          <UserTable
+            columnsConfig={columnsDataColumns}
+            tableData={tableComplaintData}
+            refreshData={fetchComplaintData}
+          />
+        )}
       </SimpleGrid>
-      <UserFilterModal
-        isOpen={isFilterOpen}
-        onClose={onFilterClose}
-        onFilterSuccess={handleFilterSuccess}
-      />
     </Box>
   );
 }

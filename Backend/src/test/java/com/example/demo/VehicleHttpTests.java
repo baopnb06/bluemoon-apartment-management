@@ -70,11 +70,12 @@ class VehicleHttpTests {
         otherHome = household("B", TODAY.minusYears(1), TODAY.plusDays(30));
         member = membership(home, TODAY.minusMonths(1), TODAY.plusDays(10));
         otherMember = membership(otherHome, TODAY.minusMonths(1), TODAY.plusDays(20));
-        admin = jwt.generateToken("veh01-test-admin", "ROLE_ADMIN");
+        admin = accountToken("ADMIN");
     }
 
     @AfterEach
     void cleanup() {
+        jdbc.update("DELETE FROM users WHERE name IN (?, ?)", prefix + "-ADMIN", prefix + "-USER");
         for (long house : households) {
             jdbc.update("DELETE FROM parking_rentals WHERE household_id = ?", house);
             jdbc.update("DELETE FROM vehicles WHERE household_id = ?", house);
@@ -268,7 +269,7 @@ class VehicleHttpTests {
 
     @Test
     void requiresAdminOnReadsWritesAndLookupsAndReturnsMissingVehicle() {
-        String user = jwt.generateToken("veh01-test-resident", "ROLE_USER");
+        String user = accountToken("USER");
         var request = registration(prefix, home, TODAY, null);
         for (String token : new String[] {null, "invalid", user}) {
             assertThat(call(GET, "", null, token).getStatusCode()).isEqualTo(FORBIDDEN);
@@ -366,5 +367,12 @@ class VehicleHttpTests {
             return statement;
         }, keyHolder);
         return keyHolder.getKey().longValue();
+    }
+
+    private String accountToken(String role) {
+        String username = prefix + "-" + role;
+        jdbc.update("INSERT INTO users (name, password, role, activation) VALUES (?, ?, ?, 1)",
+                username, "fixture-not-used-for-login", role);
+        return jwt.generateToken(username, "ROLE_" + role);
     }
 }

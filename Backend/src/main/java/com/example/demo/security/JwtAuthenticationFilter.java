@@ -6,13 +6,14 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
-import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.web.filter.OncePerRequestFilter;
 import org.springframework.stereotype.Component;
 
 import com.example.demo.service.JwtService;
+import com.example.demo.repository.UserRepository;
+import io.jsonwebtoken.JwtException;
 
 import org.springframework.lang.NonNull; 
 
@@ -23,9 +24,11 @@ import java.util.Collections;
 public class JwtAuthenticationFilter extends OncePerRequestFilter { 
 
     private final JwtService jwtService;
+    private final UserRepository users;
 
-    public JwtAuthenticationFilter(JwtService jwtService) {
+    public JwtAuthenticationFilter(JwtService jwtService, UserRepository users) {
         this.jwtService = jwtService;
+        this.users = users;
     }
 
     @Override
@@ -36,21 +39,26 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
         String token = request.getHeader("Authorization");
 
-        if (token != null && token.startsWith("Bearer ")) {
+        if (token != null && token.startsWith("Bearer ")
+                && SecurityContextHolder.getContext().getAuthentication() == null) {
             token = token.substring(7); 
 
             try {
                 String username = jwtService.extractUsername(token);
                 String role = jwtService.extractRole(token);
 
-                if (username != null && role != null && SecurityContextHolder.getContext().getAuthentication() == null) {
-                    User user = new User(username, "", Collections.singleton(new SimpleGrantedAuthority(role)));
+                var principals = username == null ? Collections.<AccountPrincipal>emptyList()
+                        : users.findAccountPrincipals(username);
+                if (principals.size() == 1 && principals.get(0).active()
+                        && ("ROLE_ADMIN".equals(role) || "ROLE_USER".equals(role))
+                        && role.equals("ROLE_" + principals.get(0).role())) {
                     Authentication authentication =
-                            new UsernamePasswordAuthenticationToken(user, null, user.getAuthorities());
+                            new UsernamePasswordAuthenticationToken(principals.get(0), null,
+                                    Collections.singleton(new SimpleGrantedAuthority(role)));
 
                     SecurityContextHolder.getContext().setAuthentication(authentication);
                 }
-            } catch (Exception e) {
+            } catch (JwtException | IllegalArgumentException e) {
                 System.out.println("JWT authentication rejected.");
             }
         }

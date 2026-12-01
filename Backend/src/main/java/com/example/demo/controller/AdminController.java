@@ -1,49 +1,39 @@
 package com.example.demo.controller;
 
-import com.example.demo.entity.User;
-import com.example.demo.service.UserService;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.http.HttpStatus;
+import com.example.demo.security.AccountPrincipal;
+import com.example.demo.service.AdminAccountService;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
-import com.example.demo.entity.Resident;
-import com.example.demo.service.ResidentService;
-import com.example.demo.service.ApartmentService;
-import java.security.Principal;
+
 import java.util.List;
 import java.util.Map;
 
 @RestController
 @RequestMapping("/admin")
-@CrossOrigin// Cho phép React truy cập API
+@CrossOrigin
 public class AdminController {
-    @Autowired
-    private UserService userService;
-    
-    @Autowired
-    private ResidentService residentService;
+    private final AdminAccountService accounts;
+    private final UserController profile;
 
-    @Autowired
-    private ApartmentService apartmentService;
-
+    public AdminController(AdminAccountService accounts, UserController profile) {
+        this.accounts = accounts;
+        this.profile = profile;
+    }
 
     @GetMapping("/home")
-    public List<User> getAllUsers() {
-        return userService.allUsers();
+    public List<AdminAccountService.AccountView> getAllUsers(@AuthenticationPrincipal AccountPrincipal account) {
+        return accounts.list(account, null, null);
     }
 
     @GetMapping("/change-password")
-    public Map<String, Object> getUserId(Principal principal) {
-        User user = userService.findByName(principal.getName());
-        return Map.of("userId", user.getId());
+    public Map<String, Long> getUserId(@AuthenticationPrincipal AccountPrincipal account) {
+        return profile.getUserId(account);
     }
 
     @PostMapping("/change-password")
-    public Map<String, String> changePassword(@RequestBody Map<String, String> payload) {
-        Long userId = Long.parseLong(payload.get("userId"));
-        String oldPassword = payload.get("oldPassword");
-        String newPassword = payload.get("newPassword");
-        String result = userService.changePassword(userId, oldPassword, newPassword);
-        return Map.of("message", result);
+    public ResponseEntity<Map<String, String>> changePassword(@AuthenticationPrincipal AccountPrincipal account,
+                                                              @RequestBody UserController.PasswordChange request) {
+        return profile.changePassword(account, request);
     }
 }

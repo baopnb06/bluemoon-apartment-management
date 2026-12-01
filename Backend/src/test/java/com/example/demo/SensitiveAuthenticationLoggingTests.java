@@ -41,7 +41,7 @@ class SensitiveAuthenticationLoggingTests {
         request.addHeader("Authorization", "Bearer " + token);
         MockFilterChain chain = new MockFilterChain();
 
-        new JwtAuthenticationFilter(jwtService).doFilter(request, new MockHttpServletResponse(), chain);
+        new JwtAuthenticationFilter(jwtService, mock(UserRepository.class)).doFilter(request, new MockHttpServletResponse(), chain);
 
         assertThat(chain.getRequest()).isSameAs(request);
         assertThat(output.getAll())

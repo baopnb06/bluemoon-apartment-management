@@ -132,7 +132,7 @@ const ApartmentList = () => {
             </Text>
             <HStack spacing={2}>
               <IconButton
-                aria-label="View Residents"
+                aria-label="View your resident profile"
                 icon={<MdPeople />}
                 size="sm"
                 colorScheme="blue"

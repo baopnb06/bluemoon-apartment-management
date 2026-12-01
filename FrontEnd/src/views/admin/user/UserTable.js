@@ -146,13 +146,13 @@ const batchActivateAccounts = async (ids, toast, refreshData, tableData) => {
 
       const filteredIds = ids.filter(id => {
           const user = tableData.find(user => user.id === id);
-          return user && user.name !== 'admin';
+          return user?.canEdit;
       });
 
       if (filteredIds.length === 0) {
           toast({
               title: 'No valid users selected!',
-              description: 'Cannot activate admin account.',
+              description: 'You cannot activate the selected accounts.',
               status: 'warning',
               duration: 2000,
               isClosable: true,
@@ -195,7 +195,7 @@ const batchActivateAccounts = async (ids, toast, refreshData, tableData) => {
   }
 };
 
-const batchDeleteAccounts = async (ids, toast, refreshData, tableData) => {
+const batchDeactivateAccounts = async (ids, toast, refreshData, tableData) => {
   try {
       const token = localStorage.getItem('token');
       if (!token) {
@@ -205,13 +205,13 @@ const batchDeleteAccounts = async (ids, toast, refreshData, tableData) => {
 
       const filteredIds = ids.filter(id => {
           const user = tableData.find(user => user.id === id);
-          return user && user.name !== 'admin';
+          return user?.canEdit;
       });
 
       if (filteredIds.length === 0) {
           toast({
               title: 'No valid users selected!',
-              description: 'Cannot delete admin account.',
+              description: 'You cannot deactivate the selected accounts.',
               status: 'warning',
               duration: 2000,
               isClosable: true,
@@ -220,7 +220,7 @@ const batchDeleteAccounts = async (ids, toast, refreshData, tableData) => {
       }
 
       const response = await axios.post(
-          `${API_BASE_URL}/api/admin/users/batch/delete`,
+          `${API_BASE_URL}/api/admin/users/batch/deactivate`,
           { ids: filteredIds },
           {
               headers: {
@@ -232,8 +232,8 @@ const batchDeleteAccounts = async (ids, toast, refreshData, tableData) => {
 
       if (response.status === 200) {
           toast({
-              title: 'Accounts deleted!',
-              description: `${filteredIds.length} accounts have been successfully deleted.`,
+              title: 'Accounts deactivated!',
+              description: `${filteredIds.length} accounts have been successfully deactivated.`,
               status: 'success',
               duration: 2000,
               isClosable: true,
@@ -242,10 +242,10 @@ const batchDeleteAccounts = async (ids, toast, refreshData, tableData) => {
           return true;
       }
   } catch (error) {
-      console.error('Error batch deleting accounts.');
+      console.error('Error batch deactivating accounts.');
       toast({
-          title: 'Batch deletion failed!',
-          description: 'An error occurred while deleting the accounts.',
+          title: 'Batch deactivation failed!',
+          description: 'An error occurred while deactivating the accounts.',
           status: 'error',
           duration: 2000,
           isClosable: true,
@@ -340,10 +340,10 @@ const exportToExcel = async (toast) => {
 
 const toggleStatus = (id, accessor, setOriginalData, setData, tableData, toast) => {
   const user = tableData.find(user => user.id === id);
-  if (user && user.name === 'admin') {
+  if (user && !user.canEdit) {
       toast({
           title: 'Action blocked!',
-          description: 'Cannot modify admin account status.',
+          description: 'You cannot modify this account.',
           status: 'warning',
           duration: 2000,
           isClosable: true,
@@ -387,7 +387,7 @@ const generateColumns = (
               </Text>
           ),
           cell: ({ row }) => {
-              const isAdmin = row.original.name === 'admin';
+              const isAdmin = !row.original.canEdit;
               // Defensive check to ensure selectedRows is an array
               const safeSelectedRows = Array.isArray(selectedRows) ? selectedRows : [];
               return (
@@ -397,7 +397,7 @@ const generateColumns = (
                           if (isAdmin) {
                               toast({
                                   title: 'Selection blocked!',
-                                  description: 'Cannot select admin account.',
+                                  description: 'You cannot modify this account.',
                                   status: 'warning',
                                   duration: 2000,
                                   isClosable: true,
@@ -428,7 +428,7 @@ const generateColumns = (
               cell: (info) => {
                   const row = info.row.original;
                   const cellValue = info.getValue();
-                  const isAdmin = row.name === 'admin';
+                  const isAdmin = !row.canEdit;
 
                   if (typeof cellValue === 'boolean') {
                       return (
@@ -439,7 +439,7 @@ const generateColumns = (
                                   if (isAdmin) {
                                       toast({
                                           title: 'Action blocked!',
-                                          description: 'Cannot modify admin account status.',
+                                          description: 'You cannot modify this account.',
                                           status: 'warning',
                                           duration: 2000,
                                           isClosable: true,
@@ -485,7 +485,7 @@ const generateColumns = (
               },
           }),
       ),
-      ...columnsIcon({ setData, toast, handleEdit, handleView, formData, tableData }),
+      ...columnsIcon({ handleEdit, handleView }),
   ];
 };
 
@@ -524,9 +524,9 @@ export default function ColumnTable({ tableData, columnsConfig, refreshData }) {
       onClose: onActivateModalClose,
   } = useDisclosure();
   const {
-      isOpen: isDeleteModalOpen,
-      onOpen: onDeleteModalOpen,
-      onClose: onDeleteModalClose,
+      isOpen: isDeactivateModalOpen,
+      onOpen: onDeactivateModalOpen,
+      onClose: onDeactivateModalClose,
   } = useDisclosure();
   const {
       isOpen: isNotifyModalOpen,
@@ -551,19 +551,16 @@ export default function ColumnTable({ tableData, columnsConfig, refreshData }) {
 
   React.useEffect(() => {
       setIsLoading(true);
-      if (Array.isArray(tableData) && tableData.length > 0) {
-          setOriginalData(tableData);
-          setData(tableData);
-          setIsLoading(false);
-      } else {
-          console.warn('tableData is not an array or is empty, showing loading state');
-          setIsLoading(true);
-      }
+      setOriginalData(tableData);
+      setData(tableData);
+      setIsLoading(false);
   }, [tableData]);
 
   const handleFilterSuccess = (newData) => {
-      setOriginalData(newData);
-      setData(newData);
+      const ids = new Set(newData.map(row => row.userId));
+      const accounts = tableData.filter(account => ids.has(account.id));
+      setOriginalData(accounts);
+      setData(accounts);
       setCurrentPage(1);
       setIsLoading(false);
   };
@@ -643,6 +640,7 @@ export default function ColumnTable({ tableData, columnsConfig, refreshData }) {
   const handleSubmit = async (formData) => {
       const formattedData = {
           ...formData,
+          ...(mode === 'edit' && !newUser.canManageAdmins ? { role: undefined } : {}),
           apartmentNumbers: formData.apartmentNumbers
               ? formData.apartmentNumbers
                   .split(',')
@@ -659,16 +657,6 @@ export default function ColumnTable({ tableData, columnsConfig, refreshData }) {
               'Creation Successful!',
           );
       } else if (mode === 'edit') {
-          if (formattedData.name === 'admin') {
-              toast({
-                  title: 'Action blocked!',
-                  description: 'Cannot edit admin account.',
-                  status: 'warning',
-                  duration: 2000,
-                  isClosable: true,
-              });
-              return false;
-          }
           return await submitUserData(
               `${API_BASE_URL}/api/admin/users/edit/${idEdit}`,
               'POST',
@@ -693,8 +681,8 @@ export default function ColumnTable({ tableData, columnsConfig, refreshData }) {
                   },
               },
           );
-          const rawData = await response.text();
-          let data = JSON.parse(rawData);
+          if (!response.ok) throw new Error('Could not load account');
+          const data = await response.json();
           setNewUser({ ...data, status: data.status });
           setMode('view');
           onOpen();
@@ -723,9 +711,10 @@ export default function ColumnTable({ tableData, columnsConfig, refreshData }) {
                   },
               },
           );
+          if (!response.ok) throw new Error('Could not load account');
           const rawData = await response.json();
-          let data = rawData.resident;
-          if (data.name === 'admin') {
+          const data = rawData.resident;
+          if (!data.canEdit) {
               toast({
                   title: 'Action blocked!',
                   description: 'Cannot edit admin account.',
@@ -780,10 +769,10 @@ export default function ColumnTable({ tableData, columnsConfig, refreshData }) {
           setSelectedRows([]);
           setIsAllSelected(false);
       } else {
-          const validRows = data.filter(row => row.name !== 'admin').map(row => row.id);
+          const validRows = data.filter(row => row.canEdit).map(row => row.id);
           setSelectedRows(validRows);
           setIsAllSelected(true);
-          if (data.some(row => row.name === 'admin')) {
+          if (data.some(row => !row.canEdit)) {
               toast({
                   title: 'Selection limited!',
                   description: 'Admin account cannot be selected.',
@@ -817,25 +806,25 @@ export default function ColumnTable({ tableData, columnsConfig, refreshData }) {
       }
   };
 
-  const handleBatchDelete = async () => {
+  const handleBatchDeactivate = async () => {
       if (selectedRows.length === 0) {
           toast({
               title: 'No users selected!',
-              description: 'Please select at least one user to delete.',
+              description: 'Please select at least one user to deactivate.',
               status: 'warning',
               duration: 2000,
               isClosable: true,
           });
           return;
       }
-      onDeleteModalOpen();
+      onDeactivateModalOpen();
   };
 
-  const confirmBatchDelete = async () => {
-      const success = await batchDeleteAccounts(selectedRows, toast, refreshData, tableData);
+  const confirmBatchDeactivate = async () => {
+      const success = await batchDeactivateAccounts(selectedRows, toast, refreshData, tableData);
       if (success) {
           setSelectedRows([]);
-          onDeleteModalClose();
+          onDeactivateModalClose();
       }
   };
 
@@ -983,9 +972,9 @@ export default function ColumnTable({ tableData, columnsConfig, refreshData }) {
                       borderRadius="10px"
                       px="15px"
                       py="5px"
-                      onClick={handleBatchDelete}
+                      onClick={handleBatchDeactivate}
                   >
-                      Delete
+                      Deactivate
                   </Button>
               </Flex>
               <Box w={{ base: '100%', md: '300px' }}>
@@ -1104,6 +1093,7 @@ export default function ColumnTable({ tableData, columnsConfig, refreshData }) {
               isOpen={isOpen}
               onClose={onClose}
               userData={newUser}
+              canManageAdmins={mode === 'create' ? tableData.some(account => account.canManageAdmins) : !!newUser.canManageAdmins}
               mode={mode}
               onSubmit={handleSubmit}
               error={error}
@@ -1138,24 +1128,24 @@ export default function ColumnTable({ tableData, columnsConfig, refreshData }) {
               </ModalContent>
           </Modal>
 
-          <Modal isOpen={isDeleteModalOpen} onClose={onDeleteModalClose}>
+          <Modal isOpen={isDeactivateModalOpen} onClose={onDeactivateModalClose}>
               <ModalOverlay />
               <ModalContent>
-                  <ModalHeader>Confirm Deletion</ModalHeader>
+                  <ModalHeader>Confirm Deactivation</ModalHeader>
                   <ModalCloseButton />
                   <ModalBody>
-                      Are you sure you want to delete {selectedRows.length} users?
+                      Are you sure you want to deactivate {selectedRows.length} users?
                   </ModalBody>
                   <ModalFooter>
-                      <Button variant="ghost" mr={3} onClick={onDeleteModalClose}>
+                      <Button variant="ghost" mr={3} onClick={onDeactivateModalClose}>
                           Cancel
                       </Button>
                       <Button
                           bg="gray.700"
                           color="white"
-                          onClick={confirmBatchDelete}
+                          onClick={confirmBatchDeactivate}
                       >
-                          Delete
+                          Deactivate
                       </Button>
                   </ModalFooter>
               </ModalContent>
