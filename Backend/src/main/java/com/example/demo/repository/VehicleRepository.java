@@ -43,6 +43,20 @@ public interface VehicleRepository extends JpaRepository<Vehicle, Long> {
     @Query("select v from Vehicle v where v.id = :id")
     Optional<Vehicle> findForUpdate(long id);
 
+    @Query("""
+            select v from Vehicle v join Household h on h.id = v.householdId
+            left join Membership m on m.id = v.registeredByMembershipId and m.householdId = h.id
+            where v.householdId = :householdId and (:type is null or v.vehicleType = :type)
+              and (:plate is null or locate(:plate, v.licensePlate) > 0)
+              and v.registeredFrom <= :from and (v.registeredUntil is null or v.registeredUntil >= :until)
+              and h.startDate <= :from and (h.endDate is null or h.endDate >= :until)
+              and (v.registeredByMembershipId is null
+                or (m.startDate <= :from and (m.endDate is null or m.endDate >= :until)))
+            order by v.licensePlate, v.registeredFrom desc, v.id
+            """)
+    Page<Vehicle> eligibleForRental(long householdId, VehicleType type, String plate,
+                                    LocalDate from, LocalDate until, Pageable page);
+
     // Locking read sees current rentals even at REPEATABLE READ.
     @Query(value = """
             SELECT id FROM parking_rentals FORCE INDEX (ix_parking_rentals_vehicle_dates)
