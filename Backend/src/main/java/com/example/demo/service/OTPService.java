@@ -49,23 +49,6 @@ public class OTPService {
             .maximumSize(1000)
             .build();
 
-    public boolean sendGmailAuthentication(String email) {
-        String attemptKey = "ATTEMPT_" + email;
-        Integer attempts = attemptOtpCache.getIfPresent(attemptKey);
-        if (attempts == null) {
-            attempts = 0;
-        }
-        if (attempts != null && attempts >= 3) {
-            throw new RuntimeException("Bạn đã yêu cầu quá nhiều lần. Vui lòng thử lại sau 15 phút.");
-        }
-
-        String otp = generateOtp();
-        otpCache.put(email, passwordEncoder.encode(otp));
-        attemptOtpCache.put(email, attempts + 1);
-
-        mailService.sendOTP(email, otp);
-        return true;
-    }
     // Gửi OTP nếu username & email hợp lệ
     public boolean sendResetPasswordOTP(String username) {
 
@@ -126,14 +109,6 @@ public class OTPService {
         user.setPassword(new BCryptPasswordEncoder().encode(newPassword));
         userRepository.save(user);
 
-        return true;
-    }
-    public boolean verifyOTPByEmail(String email, String otp) {
-//        String storedOtp = redisTemplate.opsForValue().get("OTP_" + email);
-        String storedOtp = otpCache.getIfPresent(email);
-        if (storedOtp == null || !passwordEncoder.matches(otp, storedOtp)) {
-            return false; // OTP không hợp lệ
-        }
         return true;
     }
 }

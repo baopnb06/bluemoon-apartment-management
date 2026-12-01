@@ -38,7 +38,7 @@ Mũi tên biểu diễn cung cấp dữ liệu hoặc phối hợp nghiệp vụ
 
 | Cặp | Điểm giao nhau | Rủi ro | Quy tắc / nghiệm thu |
 |---|---|---|---|
-| Khôi – Hoàng Anh | AUTH-02/04 ↔ RES-01/02/04: danh tính, hồ sơ, email | Chiếm resident, trùng tài khoản, ghi đè hồ sơ | Xác minh danh tính trước liên kết; uniqueness cả legacy; cập nhật account khác cập nhật nhân khẩu; yêu cầu duyệt qua RES |
+| Khôi – Hoàng Anh | AUTH-02/04 ↔ RES-01/02/04: danh tính, hồ sơ, email | Chiếm resident, trùng tài khoản, ghi đè hồ sơ | AUTH-02 dùng hồ sơ V3 hiện có và không phụ thuộc RES-01. Kiểm tra liên kết legacy. RES quản lý dữ liệu hồ sơ và email. |
 | Khôi – Hiếu | AUTH-03/05 ↔ FEE-04/05/06: người nộp, quyền đọc, admin ghi nhận | IDOR, giả payer, token vô hiệu vẫn thu tiền | Lấy principal server-side; kiểm tra đối tượng và quyền mỗi request; test resident A không đọc bill B |
 | Khôi – Leader | AUTH-03/05 ↔ VEH/UTL: admin API | Thay security/CORS làm hỏng route, mở quyền nhầm | Giữ admin guard ở backend; regression route `/api/admin/vehicles`, parking và utility thực tế; resident bị chặn |
 | Hoàng Anh – Hiếu | RES-01/02/03 ↔ FEE-01/03/04/05: hộ, diện tích, kỳ, payer | Thu sai hộ, mất nợ khi chuyển nhà, đọc sai lịch sử | Chốt theo kỳ, snapshot, không đổi bill cũ; payer/visibility theo chính sách thời điểm; test chuyển hộ |
@@ -58,11 +58,16 @@ Mũi tên biểu diễn cung cấp dữ liệu hoặc phối hợp nghiệp vụ
 
 ### 5.1. AUTH ↔ RES: đăng ký, hồ sơ, định danh
 
-Hoàng Anh cung cấp lookup cư dân hợp lệ và thông tin ngữ cảnh cần xác minh; Khôi sở hữu tạo tài khoản, hash, JWT, OTP, kích hoạt. Không cho browser tự chọn role ADMIN hoặc chứng minh danh tính chỉ bằng biết residentId. Thống nhất luồng đăng ký có xác minh, việc tạo hồ sơ mới (nếu quy trình cho phép) phải gọi logic RES và thực hiện atomically với account; không tạo Resident trùng.
+**Quyết định AUTH-02 đã được Leader chốt.** Nguồn xác minh là `residents.email` do ban quản lý khai báo trên V3. Hoàng Anh phụ trách quản lý hồ sơ và email. AUTH-02 được triển khai trên V3 hiện có, không cần chờ RES-01.
 
-Username và liên kết resident phải được kiểm tra cả legacy; xử lý trùng concurrent bằng constraint và phản hồi an toàn. Không tự bật identity_enforced cho toàn bộ user cũ. Hoàng Anh không ghi users/password, Khôi không tự ghi thông tin nhân khẩu cần phê duyệt. RES-04 whitelist payload, xác minh người gửi thuộc ngữ cảnh, duyệt và cập nhật hồ sơ cùng transaction. Nếu email là cả kênh login/khôi phục, đổi email cần phối hợp AUTH và xác minh lại, không duyệt độc lập làm mất quyền truy cập.
+1. Tra bằng email chuẩn hóa và chỉ chấp nhận đúng một hồ sơ cư dân hợp lệ có email khớp, chưa liên kết với bất kỳ tài khoản nào, kể cả tài khoản legacy hoặc đã vô hiệu hóa. Email nhập từ trình duyệt chỉ dùng để tra. Địa chỉ nhận OTP lấy từ hồ sơ trong DB.
+2. Hồ sơ không tồn tại, thiếu email, không khớp, có nhiều kết quả hoặc đã có tài khoản đều dùng phản hồi chung và hướng dẫn liên hệ ban quản lý. AUTH-02 chỉ đọc hồ sơ, không tạo resident hoặc sửa email.
+3. OTP gắn với hồ sơ, email và mục đích đăng ký. Mã hết hạn sau 5 phút, dùng một lần và tối đa 5 lần nhập sai. Gửi lại cách ít nhất 60 giây và có giới hạn tần suất tổng. Log và phản hồi không chứa OTP. Dùng mail sender giả lập trong test khi chưa có SMTP, môi trường chạy thật vẫn yêu cầu OTP.
+4. Khi OTP hợp lệ, kiểm tra lại hồ sơ, email và tài khoản đã liên kết trong transaction. Kiểm tra cả username legacy, tạo đúng một tài khoản `ROLE_USER` liên kết `resident_id`, dựa vào `identity_enforced`, `registered_name` và `verified_resident_id` để bảo vệ ghi đồng thời. Giữ nguyên giá trị legacy và migration V1–V3.
 
-**Test:** hai đăng ký cùng resident, account legacy trùng, OTP sai/hết hạn/replay, role injection, sửa hồ sơ người khác, duyệt yêu cầu hai lần. SMTP thật chưa xác nhận; mock không đồng nghĩa gửi mail thật.
+RES-04 vẫn sở hữu luồng duyệt cập nhật hồ sơ. Khi đổi email dùng cho xác thực hoặc khôi phục mật khẩu, RES phối hợp với AUTH về quy tắc xác minh lại.
+
+Kiểm thử AUTH-02 gồm đăng ký thành công, race cùng resident và cùng username, tài khoản legacy, email đổi sau khi cấp OTP, OTP sai/hết hạn/dùng lại, giới hạn gửi và yêu cầu gửi role hoặc email nhận khác.
 
 ### 5.2. AUTH ↔ tất cả module: quyền và tài khoản vô hiệu
 
@@ -143,7 +148,8 @@ Mỗi người dùng thư mục module riêng cho DTO/controller/UI/test, tránh
 |---|---|---|---|---|
 | P0 | Interface issuance thực tế + sourceKey + mixed vehicle prices | Hiếu + Leader | 02/12, trước VEH-03 ghi bill | Chờ xác nhận |
 | P0 | Eligibility xe, ngày chốt, giá ô tô, căn trống/chuyển giữa kỳ | Leader + Hiếu + Hoàng Anh | 02/12, trước phát hành | Chờ xác nhận |
-| P0 | Lookup resident, xác minh danh tính, email và profile ownership | Khôi + Hoàng Anh | Trước AUTH-02/RES-04 | Chờ xác nhận |
+| P0 | Xác minh cư dân AUTH-02 qua email ban quản lý khai báo ở V3 | Leader, Khôi và Hoàng Anh | AUTH-02 | Đã chốt. AUTH-02 không chờ RES-01. |
+| P0 | Quyền sửa hồ sơ và xác minh lại khi đổi email | Khôi + Hoàng Anh | Trước RES-04/AUTH-04 | Chờ xác nhận |
 | P0 | Lock graph RES/VEH/FEE, kiểm tra thu hẹp khoảng | Leader + Hoàng Anh + Hiếu | Trước merge writer liên quan | Chờ xác nhận |
 | P0 | Principal, token vô hiệu, ownership dữ liệu hiện tại/lịch sử | Khôi + cả nhóm | Trước AUTH-03/FEE-05 | Chờ xác nhận |
 | P0 | Legacy PAID không ledger, invoice/payment, báo cáo refund | Hiếu + Leader | Trước FEE-04/06 | Chờ xác nhận |
