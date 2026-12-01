@@ -138,6 +138,16 @@ function SignIn() {
         body: JSON.stringify(requestBody),
       });
 
+      if (response.status === 401) {
+        setError("Invalid username or password.");
+        return;
+      }
+
+      if (!response.ok) {
+        setError("Could not sign in. Please try again later.");
+        return;
+      }
+
       // Get raw text from server
       const rawData = await response.text();
 
@@ -148,11 +158,6 @@ function SignIn() {
       } catch (jsonError) {
         // If error when parsing JSON, server may return just a token string
         data = { token: rawData };
-      }
-
-      if (!response.ok) {
-        console.warn("Login request failed (HTTP %d).", response.status);
-        throw new Error(data.message || "You provided wrong information!");
       }
 
       if (!data.token) {
