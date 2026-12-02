@@ -1,7 +1,6 @@
 package com.example.demo.service;
 
 import com.example.demo.dto.ManualUserDTO;
-import com.example.demo.dto.ResidentDTO;
 import com.example.demo.entity.Resident;
 import com.example.demo.entity.User;
 import com.example.demo.repository.ResidentRepository;
@@ -56,68 +55,6 @@ public class UserService {
 
     public User save(User user) {
         return userRepository.save(user);
-    }
-
-    public boolean activateUser(Long id) {
-        Optional<User> userOptional = userRepository.findById(id);
-        if (userOptional.isPresent()) {
-            User user = userOptional.get();
-            if (!user.isActivation()) {  // Chỉ kích hoạt nếu chưa kích hoạt
-                user.setActivation(true);
-                userRepository.save(user);
-                return true;
-            }
-        }
-        return false;
-    }
-
-    public boolean deactivateUser(Long id) {
-        Optional<User> userOptional = userRepository.findById(id);
-        if (userOptional.isPresent()) {
-            User user = userOptional.get();
-            if (user.isActivation()) {
-                user.setActivation(false);
-//                System.out.println(user);
-                userRepository.save(user);
-//                System.out.println(user);
-                return true;
-            }
-        }
-        return false;
-    }
-
-    public boolean updateUser(Long id, ResidentDTO user) {
-        Optional<User> userOptional = userRepository.findById(id);
-        if (userOptional.isPresent()) {
-            User userUpdate = userOptional.get();
-            userUpdate.setRole(user.getRole());
-
-            Resident resident = residentRepository.findById(userUpdate.getResidentId()).get();
-            apartmentService.deleteResident(resident);
-            resident.setApartmentNumbers(user.getApartmentNumbers());
-            apartmentService.updateResident(resident);
-
-            userRepository.save(userUpdate);
-            residentRepository.save(resident);
-            return true;
-        }
-        return false;
-    }
-
-
-    public boolean deleteUser(Long id) {
-        Optional<User> userOptional = userRepository.findById(id);
-        if (userOptional.isPresent()) {
-            User user = userOptional.get();
-            Resident resident = residentRepository.findById(user.getResidentId()).orElse(null);
-            if (resident == null) {
-                return false;
-            }
-            apartmentService.deleteResident(resident);
-            userRepository.delete(user);
-            return true;
-        }
-        return false;
     }
 
     public String changePassword(Long userId, String oldPassword, String newPassword) {

@@ -23,11 +23,14 @@ public class ManualUserDTO {
 
     @Size(min = 8, message = "Password must be at least 8 characters")
     @ValidPassword
+    @ToString.Exclude
     private String password;
 
+    @NotBlank(message = "Role is required")
     @Pattern(regexp = "^(ADMIN|USER)$", message = "Role must be ADMIN or USER")
     private String role;
 
+    @NotBlank(message = "Full name is required")
     private String fullName;
     private Long age;
     private String phone;

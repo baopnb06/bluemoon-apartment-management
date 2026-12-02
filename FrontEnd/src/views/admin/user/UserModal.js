@@ -22,7 +22,7 @@ import {
   import { WarningIcon } from '@chakra-ui/icons';
   import { MdCheckCircle } from 'react-icons/md';
   
-  const UserModal = ({ isOpen, onClose, mode, userData, onSubmit, error }) => {
+  const UserModal = ({ isOpen, onClose, mode, userData, canManageAdmins, onSubmit, error }) => {
     const brandStars = useColorModeValue('brand.500', 'brand.400');
     const textColor = useColorModeValue('secondaryGray.900', 'white');
     const [formData, setFormData] = React.useState({
@@ -31,7 +31,7 @@ import {
         : {}),
       ...(mode === 'edit' ? { status: 'THUONGTRU' } : {}),
       phone: '',
-      ...(mode !== 'view' ? { role: 'ADMIN' } : { status: 'THUONGTRU' }),
+      ...(mode !== 'view' ? { role: 'USER' } : { status: 'THUONGTRU' }),
       fullName: '',
       age: '',
       apartmentNumbers: '',
@@ -46,7 +46,7 @@ import {
           fullName: userData.fullName || '',
           age: userData.age || '',
           phone: userData.phone || '',
-          role: userData.role || 'ADMIN',
+          role: userData.role || 'USER',
           status: userData.status || 'THUONGTRU',
           apartmentNumbers: Array.isArray(userData.apartmentNumbers)
             ? userData.apartmentNumbers.join(',')
@@ -59,7 +59,7 @@ import {
           email: '',
           password: '',
           phone: '',
-          role: 'ADMIN',
+          role: 'USER',
           fullName: '',
           age: '',
           status: 'THUONGTRU',
@@ -84,14 +84,7 @@ import {
             formData.status !== ''
           );
         } else if (mode === 'edit') {
-          return (
-            formData.fullName.trim() !== '' &&
-            formData.age !== '' && !isNaN(formData.age) &&
-            formData.phone.trim() !== '' &&
-            formData.apartmentNumbers.trim() !== '' &&
-            formData.status !== '' &&
-            formData.role !== ''
-          );
+          return formData.role === 'USER' || formData.role === 'ADMIN';
         }
         return true;
       };
@@ -287,9 +280,9 @@ import {
                           size="lg"
                           value={formData.role}
                           onChange={handleChange}
-                          isDisabled={mode === 'view'}
+                          isDisabled={!canManageAdmins}
                         >
-                          <option value="ADMIN">ADMIN</option>
+                          {(canManageAdmins || formData.role === 'ADMIN') && <option value="ADMIN">ADMIN</option>}
                           <option value="USER">USER</option>
                         </Select>
                       </>
