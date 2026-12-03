@@ -34,6 +34,7 @@ import ForgotSignUpCentered from 'views/auth/forgotPassword';
 import VerifyForgotSignUpCentered from 'views/auth/verifyForgot';
 import AdminApartment from 'views/admin/apartment';
 import UserTable from 'views/admin/user';
+import FeeCampaignManagement from 'views/admin/feeCampaigns';
 import UserHomePage from 'views/user/homepage';
 import AdminHomePage from 'views/admin/homepage';
 // Admin routes
@@ -80,6 +81,13 @@ export const adminRoutes = [
     path: '/bill',
     icon: <Icon as={MdReceiptLong} width="20px" height="20px" color="inherit" />,
     component: <Bill />,
+  },
+  {
+    name: 'Fee Campaigns',
+    layout: '/admin',
+    path: '/fee-campaigns',
+    icon: <Icon as={MdAttachMoney} width="20px" height="20px" color="inherit" />,
+    component: <FeeCampaignManagement />,
   },
 ];
 

@@ -1,0 +1,439 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import {
+  Alert,
+  AlertDescription,
+  AlertIcon,
+  AlertTitle,
+  Badge,
+  Box,
+  Button,
+  Flex,
+  HStack,
+  Input,
+  Select,
+  Spinner,
+  Tab,
+  TabList,
+  TabPanel,
+  TabPanels,
+  Table,
+  Tabs,
+  Tbody,
+  Td,
+  Text,
+  Th,
+  Thead,
+  Tr,
+  useColorModeValue,
+  useDisclosure,
+  useToast,
+} from '@chakra-ui/react';
+import Card from 'components/card/Card';
+import {
+  extractApiError,
+  listFeeCampaigns,
+  listFeeTypes,
+  transitionFeeCampaignStatus,
+} from './feeCampaignApi';
+import FeeTypeModal from './FeeTypeModal';
+import FeeCampaignModal from './FeeCampaignModal';
+import CampaignDetailModal from './CampaignDetailModal';
+
+const STATUS_COLOR = {
+  DRAFT: 'gray',
+  OPEN: 'green',
+  CLOSED: 'blue',
+  CANCELLED: 'red',
+};
+
+const formatVnd = (value) => {
+  if (value == null) return '—';
+  return `${Number(value).toLocaleString('vi-VN')} đ`;
+};
+
+export default function FeeCampaignManagement() {
+  const toast = useToast();
+  const cardBg = useColorModeValue('white', 'navy.800');
+
+  const [feeTypes, setFeeTypes] = useState([]);
+  const [loadingTypes, setLoadingTypes] = useState(false);
+
+  const [campaigns, setCampaigns] = useState([]);
+  const [page, setPage] = useState(0);
+  const [totalPages, setTotalPages] = useState(0);
+  const [loadingCampaigns, setLoadingCampaigns] = useState(false);
+
+  const [filterMonth, setFilterMonth] = useState('');
+  const [filterTypeCode, setFilterTypeCode] = useState('');
+  const [filterStatus, setFilterStatus] = useState('');
+  const [filterKeyword, setFilterKeyword] = useState('');
+
+  const [editingFeeType, setEditingFeeType] = useState(null);
+  const [editingCampaign, setEditingCampaign] = useState(null);
+  const [detailCampaignId, setDetailCampaignId] = useState(null);
+
+  const feeTypeModal = useDisclosure();
+  const campaignModal = useDisclosure();
+  const detailModal = useDisclosure();
+
+  const loadFeeTypes = useCallback(async () => {
+    setLoadingTypes(true);
+    try {
+      const data = await listFeeTypes();
+      setFeeTypes(Array.isArray(data) ? data : []);
+    } catch (error) {
+      toast({
+        title: 'Không thể tải danh sách loại phí',
+        description: extractApiError(error),
+        status: 'error',
+        duration: 3500,
+        isClosable: true,
+      });
+    } finally {
+      setLoadingTypes(false);
+    }
+  }, [toast]);
+
+  const loadCampaigns = useCallback(async (targetPage = page) => {
+    setLoadingCampaigns(true);
+    try {
+      const params = { page: targetPage, size: 15 };
+      if (filterMonth) params.billingMonth = filterMonth;
+      if (filterTypeCode) params.feeTypeCode = filterTypeCode;
+      if (filterStatus) params.status = filterStatus;
+      if (filterKeyword.trim()) params.q = filterKeyword.trim();
+
+      const data = await listFeeCampaigns(params);
+      setCampaigns(data?.items || []);
+      setPage(data?.page || 0);
+      setTotalPages(data?.totalPages || 0);
+    } catch (error) {
+      toast({
+        title: 'Không thể tải danh sách đợt thu',
+        description: extractApiError(error),
+        status: 'error',
+        duration: 3500,
+        isClosable: true,
+      });
+    } finally {
+      setLoadingCampaigns(false);
+    }
+  }, [filterKeyword, filterMonth, filterStatus, filterTypeCode, page, toast]);
+
+  useEffect(() => {
+    loadFeeTypes();
+  }, [loadFeeTypes]);
+
+  useEffect(() => {
+    loadCampaigns(0);
+  }, [loadCampaigns]);
+
+  const handleTransitionStatus = async (campaign, nextStatus) => {
+    try {
+      await transitionFeeCampaignStatus(campaign.id, nextStatus);
+      toast({
+        title: `Đã chuyển đợt ${campaign.campaignCode} sang ${nextStatus}.`,
+        status: 'success',
+        duration: 2500,
+        isClosable: true,
+      });
+      loadCampaigns(page);
+    } catch (error) {
+      toast({
+        title: 'Không thể đổi trạng thái',
+        description: extractApiError(error),
+        status: 'error',
+        duration: 4000,
+        isClosable: true,
+      });
+    }
+  };
+
+  return (
+    <Box pt={{ base: '130px', md: '80px', xl: '80px' }}>
+      <Alert status="info" borderRadius="lg" mb={4}>
+        <AlertIcon />
+        <Box>
+          <AlertTitle>Phạm vi hiện tại (FEE-01)</AlertTitle>
+          <AlertDescription fontSize="sm">
+            Đang hỗ trợ quản lý Loại phí, Đợt thu (DRAFT/OPEN/CLOSED/CANCELLED) và xem bill đã snapshot. Chức năng Preview và Phát hành hàng loạt theo diện tích đang chờ chốt quy tắc hộ đầu tháng và căn hộ trống với Leader/Hoàng Anh.
+          </AlertDescription>
+        </Box>
+      </Alert>
+
+      <Card bg={cardBg} p={5}>
+        <Tabs colorScheme="brand" variant="enclosed">
+          <TabList>
+            <Tab fontWeight="600">Đợt thu phí (fee_campaigns)</Tab>
+            <Tab fontWeight="600">Loại phí (fee_types)</Tab>
+          </TabList>
+
+          <TabPanels>
+            <TabPanel px={0} pt={4}>
+              <Flex justify="space-between" align="center" wrap="wrap" gap={3} mb={4}>
+                <HStack spacing={3} wrap="wrap">
+                  <Input
+                    type="month"
+                    w="170px"
+                    value={filterMonth}
+                    onChange={(e) => setFilterMonth(e.target.value)}
+                  />
+                  <Select
+                    w="190px"
+                    placeholder="Tất cả loại phí"
+                    value={filterTypeCode}
+                    onChange={(e) => setFilterTypeCode(e.target.value)}
+                  >
+                    {feeTypes.map((ft) => (
+                      <option key={ft.code} value={ft.code}>
+                        {ft.code}
+                      </option>
+                    ))}
+                  </Select>
+                  <Select
+                    w="160px"
+                    placeholder="Tất cả trạng thái"
+                    value={filterStatus}
+                    onChange={(e) => setFilterStatus(e.target.value)}
+                  >
+                    <option value="DRAFT">DRAFT</option>
+                    <option value="OPEN">OPEN</option>
+                    <option value="CLOSED">CLOSED</option>
+                    <option value="CANCELLED">CANCELLED</option>
+                  </Select>
+                  <Input
+                    w="220px"
+                    placeholder="Tìm mã hoặc tên đợt..."
+                    value={filterKeyword}
+                    onChange={(e) => setFilterKeyword(e.target.value)}
+                  />
+                </HStack>
+
+                <Button
+                  colorScheme="brand"
+                  onClick={() => {
+                    setEditingCampaign(null);
+                    campaignModal.onOpen();
+                  }}
+                >
+                  + Tạo đợt thu
+                </Button>
+              </Flex>
+
+              {loadingCampaigns ? (
+                <Box py={10} textAlign="center">
+                  <Spinner />
+                </Box>
+              ) : campaigns.length === 0 ? (
+                <Text color="gray.500" py={6} textAlign="center">
+                  Chưa có đợt thu nào phù hợp bộ lọc.
+                </Text>
+              ) : (
+                <Box overflowX="auto">
+                  <Table size="sm" variant="simple">
+                    <Thead>
+                      <Tr>
+                        <Th>Mã đợt</Th>
+                        <Th>Tên đợt thu</Th>
+                        <Th>Loại phí</Th>
+                        <Th>Kỳ</Th>
+                        <Th>Hạn thu</Th>
+                        <Th isNumeric>Đơn giá</Th>
+                        <Th isNumeric>Đã phát hành</Th>
+                        <Th>Trạng thái</Th>
+                        <Th>Thao tác</Th>
+                      </Tr>
+                    </Thead>
+                    <Tbody>
+                      {campaigns.map((campaign) => (
+                        <Tr key={campaign.id}>
+                          <Td fontWeight="600">{campaign.campaignCode}</Td>
+                          <Td>{campaign.name}</Td>
+                          <Td>{campaign.feeTypeCode}</Td>
+                          <Td>{campaign.billingMonth}</Td>
+                          <Td>{campaign.dueDate || '—'}</Td>
+                          <Td isNumeric>{formatVnd(campaign.unitPrice)}</Td>
+                          <Td isNumeric>
+                            {campaign.billCount} bill ({formatVnd(campaign.totalAmountDue)})
+                          </Td>
+                          <Td>
+                            <Badge colorScheme={STATUS_COLOR[campaign.status] || 'gray'}>
+                              {campaign.status}
+                            </Badge>
+                          </Td>
+                          <Td>
+                            <HStack spacing={2}>
+                              <Button
+                                size="xs"
+                                variant="outline"
+                                onClick={() => {
+                                  setDetailCampaignId(campaign.id);
+                                  detailModal.onOpen();
+                                }}
+                              >
+                                Chi tiết
+                              </Button>
+                              {(campaign.status === 'DRAFT' || campaign.status === 'OPEN') && (
+                                <Button
+                                  size="xs"
+                                  onClick={() => {
+                                    setEditingCampaign(campaign);
+                                    campaignModal.onOpen();
+                                  }}
+                                >
+                                  Sửa
+                                </Button>
+                              )}
+                              {campaign.status === 'DRAFT' && (
+                                <>
+                                  <Button
+                                    size="xs"
+                                    colorScheme="green"
+                                    onClick={() => handleTransitionStatus(campaign, 'OPEN')}
+                                  >
+                                    Mở đợt
+                                  </Button>
+                                  <Button
+                                    size="xs"
+                                    colorScheme="red"
+                                    variant="outline"
+                                    onClick={() => handleTransitionStatus(campaign, 'CANCELLED')}
+                                  >
+                                    Hủy
+                                  </Button>
+                                </>
+                              )}
+                              {campaign.status === 'OPEN' && (
+                                <>
+                                  <Button
+                                    size="xs"
+                                    colorScheme="blue"
+                                    onClick={() => handleTransitionStatus(campaign, 'CLOSED')}
+                                  >
+                                    Đóng đợt
+                                  </Button>
+                                  {campaign.billCount === 0 && (
+                                    <Button
+                                      size="xs"
+                                      colorScheme="red"
+                                      variant="outline"
+                                      onClick={() => handleTransitionStatus(campaign, 'CANCELLED')}
+                                    >
+                                      Hủy
+                                    </Button>
+                                  )}
+                                </>
+                              )}
+                            </HStack>
+                          </Td>
+                        </Tr>
+                      ))}
+                    </Tbody>
+                  </Table>
+                </Box>
+              )}
+
+              {totalPages > 1 && (
+                <Flex justify="flex-end" align="center" gap={2} mt={4}>
+                  <Button size="sm" isDisabled={page === 0} onClick={() => loadCampaigns(page - 1)}>
+                    Trước
+                  </Button>
+                  <Text fontSize="sm">
+                    Trang {page + 1} / {totalPages}
+                  </Text>
+                  <Button size="sm" isDisabled={page + 1 >= totalPages} onClick={() => loadCampaigns(page + 1)}>
+                    Sau
+                  </Button>
+                </Flex>
+              )}
+            </TabPanel>
+
+            <TabPanel px={0} pt={4}>
+              <Flex justify="flex-end" mb={4}>
+                <Button
+                  colorScheme="brand"
+                  onClick={() => {
+                    setEditingFeeType(null);
+                    feeTypeModal.onOpen();
+                  }}
+                >
+                  + Tạo loại phí
+                </Button>
+              </Flex>
+
+              {loadingTypes ? (
+                <Box py={10} textAlign="center">
+                  <Spinner />
+                </Box>
+              ) : (
+                <Box overflowX="auto">
+                  <Table size="sm" variant="simple">
+                    <Thead>
+                      <Tr>
+                        <Th>Mã</Th>
+                        <Th>Tên loại phí</Th>
+                        <Th>Nghĩa vụ</Th>
+                        <Th>Cách tính</Th>
+                        <Th>Trạng thái</Th>
+                        <Th>Mô tả</Th>
+                        <Th>Thao tác</Th>
+                      </Tr>
+                    </Thead>
+                    <Tbody>
+                      {feeTypes.map((ft) => (
+                        <Tr key={ft.code}>
+                          <Td fontWeight="600">{ft.code}</Td>
+                          <Td>{ft.name}</Td>
+                          <Td>{ft.obligation}</Td>
+                          <Td>{ft.calculationBasis}</Td>
+                          <Td>
+                            <Badge colorScheme={ft.active ? 'green' : 'gray'}>
+                              {ft.active ? 'ACTIVE' : 'INACTIVE'}
+                            </Badge>
+                          </Td>
+                          <Td>{ft.description || '—'}</Td>
+                          <Td>
+                            <Button
+                              size="xs"
+                              onClick={() => {
+                                setEditingFeeType(ft);
+                                feeTypeModal.onOpen();
+                              }}
+                            >
+                              Sửa
+                            </Button>
+                          </Td>
+                        </Tr>
+                      ))}
+                    </Tbody>
+                  </Table>
+                </Box>
+              )}
+            </TabPanel>
+          </TabPanels>
+        </Tabs>
+      </Card>
+
+      <FeeTypeModal
+        isOpen={feeTypeModal.isOpen}
+        onClose={feeTypeModal.onClose}
+        editingFeeType={editingFeeType}
+        onSaved={loadFeeTypes}
+      />
+
+      <FeeCampaignModal
+        isOpen={campaignModal.isOpen}
+        onClose={campaignModal.onClose}
+        editingCampaign={editingCampaign}
+        feeTypes={feeTypes}
+        onSaved={() => loadCampaigns(page)}
+      />
+
+      <CampaignDetailModal
+        isOpen={detailModal.isOpen}
+        onClose={detailModal.onClose}
+        campaignId={detailCampaignId}
+      />
+    </Box>
+  );
+}

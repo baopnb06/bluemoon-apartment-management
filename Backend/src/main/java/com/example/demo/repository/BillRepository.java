@@ -3,22 +3,59 @@ package com.example.demo.repository;
 import com.example.demo.entity.Bill;
 import com.example.demo.enums.BillStatus;
 import com.example.demo.enums.BillType;
+import jakarta.persistence.LockModeType;
 import jakarta.transaction.Transactional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
 @Repository
 public interface BillRepository extends JpaRepository<Bill, Long>, JpaSpecificationExecutor<Bill> {
+    interface CampaignBillStats {
+        Long getCampaignId();
+        long getBillCount();
+        BigDecimal getTotalAmountDue();
+    }
+
     Optional<Bill> findByCampaignIdAndHouseholdId(Long campaignId, Long householdId);
+
+    Optional<Bill> findBySourceKey(String sourceKey);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT b FROM Bill b WHERE b.sourceKey = :sourceKey")
+    Optional<Bill> findLockedBySourceKey(@Param("sourceKey") String sourceKey);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT b FROM Bill b WHERE b.campaignId = :campaignId AND b.householdId = :householdId")
+    Optional<Bill> findLockedByCampaignIdAndHouseholdId(
+            @Param("campaignId") Long campaignId,
+            @Param("householdId") Long householdId
+    );
+
+    long countByCampaignId(Long campaignId);
+
+    List<Bill> findByCampaignIdOrderByIdDesc(Long campaignId);
+
+    @Query("""
+            SELECT b.campaignId AS campaignId,
+                   COUNT(b) AS billCount,
+                   COALESCE(SUM(b.amountDue), 0) AS totalAmountDue
+            FROM Bill b
+            WHERE b.campaignId IN :campaignIds
+            GROUP BY b.campaignId
+            """)
+    List<CampaignBillStats> summarizeByCampaignIds(@Param("campaignIds") Collection<Long> campaignIds);
 
     List<Bill> findByBillingInvoiceIdOrderById(Long invoiceId);
 
