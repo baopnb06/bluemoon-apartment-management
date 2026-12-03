@@ -2,7 +2,10 @@ package com.example.demo.controller;
 
 import com.example.demo.dto.FeeCampaignDtos.CreateRequest;
 import com.example.demo.dto.FeeCampaignDtos.Detail;
+import com.example.demo.dto.FeeCampaignDtos.IssueRequest;
+import com.example.demo.dto.FeeCampaignDtos.IssueResult;
 import com.example.demo.dto.FeeCampaignDtos.Listing;
+import com.example.demo.dto.FeeCampaignDtos.Preview;
 import com.example.demo.dto.FeeCampaignDtos.StatusTransitionRequest;
 import com.example.demo.dto.FeeCampaignDtos.Summary;
 import com.example.demo.dto.FeeCampaignDtos.UpdateRequest;
@@ -10,6 +13,7 @@ import com.example.demo.enums.FeeCampaignStatus;
 import com.example.demo.enums.FeeObligation;
 import com.example.demo.security.AccountPrincipal;
 import com.example.demo.service.FeeCampaignService;
+import com.example.demo.service.FeeCampaignIssuanceService;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
@@ -29,9 +33,11 @@ import java.time.YearMonth;
 @RequestMapping("/api/admin/fee-campaigns")
 public class AdminFeeCampaignController {
     private final FeeCampaignService campaigns;
+    private final FeeCampaignIssuanceService issuance;
 
-    public AdminFeeCampaignController(FeeCampaignService campaigns) {
+    public AdminFeeCampaignController(FeeCampaignService campaigns, FeeCampaignIssuanceService issuance) {
         this.campaigns = campaigns;
+        this.issuance = issuance;
     }
 
     @GetMapping
@@ -79,5 +85,15 @@ public class AdminFeeCampaignController {
             @Valid @RequestBody StatusTransitionRequest request
     ) {
         return campaigns.transitionStatus(id, request.status());
+    }
+
+    @GetMapping("/{id}/preview")
+    public Preview preview(@PathVariable long id) {
+        return issuance.preview(id);
+    }
+
+    @PostMapping("/{id}/issue")
+    public IssueResult issue(@PathVariable long id, @Valid @RequestBody IssueRequest request) {
+        return issuance.issue(id, request);
     }
 }

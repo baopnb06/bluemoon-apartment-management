@@ -90,6 +90,38 @@ public final class FeeCampaignDtos {
             List<IssuedBillItem> bills
     ) {}
 
+    public record PreviewItem(
+            @JsonSerialize(using = ToStringSerializer.class) Long householdId,
+            @JsonSerialize(using = ToStringSerializer.class) Long apartmentId,
+            String apartmentNumber,
+            BigDecimal areaM2,
+            BigDecimal unitPrice,
+            BigDecimal amountDue,
+            boolean eligible,
+            String reason,
+            String sourceKey
+    ) {}
+
+    public record Preview(
+            @JsonSerialize(using = ToStringSerializer.class) Long campaignId,
+            String billingMonth,
+            String policy,
+            List<PreviewItem> items,
+            long eligibleCount,
+            BigDecimal totalAmountDue,
+            String confirmationToken
+    ) {}
+
+    public record IssueRequest(@NotBlank String confirmationToken) {}
+
+    public record IssueResult(
+            @JsonSerialize(using = ToStringSerializer.class) Long campaignId,
+            int createdCount,
+            int existingCount,
+            BigDecimal totalAmountDue,
+            List<com.example.demo.dto.BillIssuanceDtos.IssueBillResult> results
+    ) {}
+
     public record Listing(
             List<Summary> items,
             int page,

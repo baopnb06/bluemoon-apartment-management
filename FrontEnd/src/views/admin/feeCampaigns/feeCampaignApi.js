@@ -53,3 +53,13 @@ export const transitionFeeCampaignStatus = async (id, status) => {
   const response = await api.post(`/admin/fee-campaigns/${encodeURIComponent(id)}/status`, { status });
   return response.data;
 };
+
+export const previewFeeCampaign = async (id) => {
+  const response = await api.get(`/admin/fee-campaigns/${encodeURIComponent(id)}/preview`);
+  return response.data;
+};
+
+export const issueFeeCampaign = async (id, confirmationToken) => {
+  const response = await api.post(`/admin/fee-campaigns/${encodeURIComponent(id)}/issue`, { confirmationToken });
+  return response.data;
+};

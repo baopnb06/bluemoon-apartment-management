@@ -139,6 +139,37 @@ class FeeTypeAndCampaignServiceTests {
     }
 
     @Test
+    void areaFeePricesFollowPublishedServiceAndManagementRanges() {
+        when(feeTypes.findById("SERVICE")).thenReturn(Optional.of(serviceType));
+        assertThatThrownBy(() -> campaignService.create(new CreateRequest(
+                "SERVICE", "SVC-LOW", "Service low", YearMonth.of(2026, 12),
+                LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 31), LocalDate.of(2026, 12, 20),
+                new BigDecimal("2499"), null, null), 1L))
+                .isInstanceOf(ResponseStatusException.class)
+                .satisfies(ex -> assertThat(((ResponseStatusException) ex).getStatusCode()).isEqualTo(BAD_REQUEST));
+
+        assertThatThrownBy(() -> campaignService.create(new CreateRequest(
+                "SERVICE", "SVC-HIGH", "Service high", YearMonth.of(2026, 12),
+                LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 31), LocalDate.of(2026, 12, 20),
+                new BigDecimal("16501"), null, null), 1L))
+                .isInstanceOf(ResponseStatusException.class);
+
+        FeeType management = new FeeType();
+        management.setCode("MANAGEMENT");
+        management.setName("Management fee");
+        management.setObligation(FeeObligation.MANDATORY);
+        management.setCalculationBasis(CalculationBasis.AREA);
+        management.setActive(true);
+        when(feeTypes.findById("MANAGEMENT")).thenReturn(Optional.of(management));
+        assertThatThrownBy(() -> campaignService.create(new CreateRequest(
+                "MANAGEMENT", "MGT-LOW", "Management low", YearMonth.of(2026, 12),
+                LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 31), LocalDate.of(2026, 12, 20),
+                new BigDecimal("6999"), null, null), 1L))
+                .isInstanceOf(ResponseStatusException.class)
+                .satisfies(ex -> assertThat(((ResponseStatusException) ex).getStatusCode()).isEqualTo(BAD_REQUEST));
+    }
+
+    @Test
     void openCampaignLocksPricingAndProtectsIssuedBillsOnTransition() {
         FeeCampaign openCampaign = new FeeCampaign();
         openCampaign.setId(20L);

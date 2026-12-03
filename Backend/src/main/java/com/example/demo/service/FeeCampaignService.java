@@ -144,7 +144,7 @@ public class FeeCampaignService {
         LocalDate billingMonth = request.billingMonth().atDay(1);
 
         validateDates(request.startsOn(), request.endsOn(), request.dueDate(), feeType.getObligation());
-        BigDecimal unitPrice = validateUnitPrice(request.unitPrice(), feeType.getCalculationBasis());
+        BigDecimal unitPrice = validateUnitPrice(request.unitPrice(), feeType.getCalculationBasis(), feeType.getCode());
         BigDecimal targetAmount = validateTargetAmount(request.targetAmount(), feeType.getObligation());
 
         if (campaigns.existsByCampaignCodeIgnoreCase(campaignCode)) {
@@ -203,7 +203,7 @@ public class FeeCampaignService {
             }
 
             validateDates(request.startsOn(), request.endsOn(), request.dueDate(), feeType.getObligation());
-            BigDecimal unitPrice = validateUnitPrice(request.unitPrice(), feeType.getCalculationBasis());
+            BigDecimal unitPrice = validateUnitPrice(request.unitPrice(), feeType.getCalculationBasis(), feeType.getCode());
             BigDecimal targetAmount = validateTargetAmount(request.targetAmount(), feeType.getObligation());
 
             if (campaigns.existsByCampaignCodeIgnoreCaseAndIdNot(requestedCampaignCode, id)) {
@@ -358,7 +358,7 @@ public class FeeCampaignService {
         }
     }
 
-    private static BigDecimal validateUnitPrice(BigDecimal raw, CalculationBasis basis) {
+    private static BigDecimal validateUnitPrice(BigDecimal raw, CalculationBasis basis, String feeTypeCode) {
         if (basis == CalculationBasis.AREA || basis == CalculationBasis.VEHICLE_COUNT) {
             if (raw == null) {
                 throw new ResponseStatusException(
@@ -366,7 +366,16 @@ public class FeeCampaignService {
                         "Đợt thu theo diện tích hoặc số xe phải khai báo đơn giá (unitPrice) rõ ràng."
                 );
             }
-            return normalizeVnd(raw, "unitPrice", false);
+            BigDecimal price = normalizeVnd(raw, "unitPrice", false);
+            if (basis == CalculationBasis.AREA && "SERVICE".equalsIgnoreCase(feeTypeCode)
+                    && (price.compareTo(new BigDecimal("2500")) < 0 || price.compareTo(new BigDecimal("16500")) > 0)) {
+                throw new ResponseStatusException(BAD_REQUEST, "Phí dịch vụ phải từ 2.500 đến 16.500 VND/m²/tháng.");
+            }
+            if (basis == CalculationBasis.AREA && "MANAGEMENT".equalsIgnoreCase(feeTypeCode)
+                    && price.compareTo(new BigDecimal("7000")) < 0) {
+                throw new ResponseStatusException(BAD_REQUEST, "Phí quản lý tối thiểu 7.000 VND/m²/tháng.");
+            }
+            return price;
         }
         if (raw != null) {
             throw new ResponseStatusException(

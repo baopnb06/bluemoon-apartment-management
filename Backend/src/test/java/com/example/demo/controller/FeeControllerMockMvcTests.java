@@ -7,6 +7,7 @@ import com.example.demo.enums.CalculationBasis;
 import com.example.demo.enums.FeeCampaignStatus;
 import com.example.demo.enums.FeeObligation;
 import com.example.demo.service.FeeCampaignService;
+import com.example.demo.service.FeeCampaignIssuanceService;
 import com.example.demo.service.FeeTypeService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -42,7 +43,7 @@ class FeeControllerMockMvcTests {
         mvc = MockMvcBuilders
                 .standaloneSetup(
                         new AdminFeeTypeController(feeTypeService),
-                        new AdminFeeCampaignController(campaignService)
+                        new AdminFeeCampaignController(campaignService, mock(FeeCampaignIssuanceService.class))
                 )
                 .setControllerAdvice(new FeeExceptionHandler())
                 .build();

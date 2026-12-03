@@ -38,6 +38,7 @@ import {
 import FeeTypeModal from './FeeTypeModal';
 import FeeCampaignModal from './FeeCampaignModal';
 import CampaignDetailModal from './CampaignDetailModal';
+import CampaignPreviewModal from './CampaignPreviewModal';
 
 const STATUS_COLOR = {
   DRAFT: 'gray',
@@ -71,6 +72,7 @@ export default function FeeCampaignManagement() {
   const [editingFeeType, setEditingFeeType] = useState(null);
   const [editingCampaign, setEditingCampaign] = useState(null);
   const [detailCampaignId, setDetailCampaignId] = useState(null);
+  const [previewCampaign, setPreviewCampaign] = useState(null);
 
   const feeTypeModal = useDisclosure();
   const campaignModal = useDisclosure();
@@ -156,7 +158,7 @@ export default function FeeCampaignManagement() {
         <Box>
           <AlertTitle>Phạm vi hiện tại (FEE-01)</AlertTitle>
           <AlertDescription fontSize="sm">
-            Đang hỗ trợ quản lý Loại phí, Đợt thu (DRAFT/OPEN/CLOSED/CANCELLED) và xem bill đã snapshot. Chức năng Preview và Phát hành hàng loạt theo diện tích đang chờ chốt quy tắc hộ đầu tháng và căn hộ trống với Leader/Hoàng Anh.
+            Hộ hiệu lực tại ngày đầu tháng, không prorate; căn trống không phát sinh bill. Preview hiển thị dữ liệu và lý do bị loại trước khi admin xác nhận phát hành.
           </AlertDescription>
         </Box>
       </Alert>
@@ -305,6 +307,11 @@ export default function FeeCampaignManagement() {
                               )}
                               {campaign.status === 'OPEN' && (
                                 <>
+                                  {campaign.calculationBasis === 'AREA' && (
+                                    <Button size="xs" colorScheme="brand" onClick={() => setPreviewCampaign(campaign)}>
+                                      Preview / Phát hành
+                                    </Button>
+                                  )}
                                   <Button
                                     size="xs"
                                     colorScheme="blue"
@@ -433,6 +440,13 @@ export default function FeeCampaignManagement() {
         isOpen={detailModal.isOpen}
         onClose={detailModal.onClose}
         campaignId={detailCampaignId}
+      />
+
+      <CampaignPreviewModal
+        isOpen={Boolean(previewCampaign)}
+        onClose={() => setPreviewCampaign(null)}
+        campaign={previewCampaign}
+        onIssued={() => loadCampaigns(page)}
       />
     </Box>
   );
