@@ -36,6 +36,7 @@ import VerifyForgotSignUpCentered from 'views/auth/verifyForgot';
 import AdminApartment from 'views/admin/apartment';
 import AdminVehicles from 'views/admin/vehicles';
 import AdminParking from 'views/admin/parking';
+import AdminUtilities from 'views/admin/utilities';
 import UserTable from 'views/admin/user';
 import UserHomePage from 'views/user/homepage';
 import AdminHomePage from 'views/admin/homepage';
@@ -97,6 +98,13 @@ export const adminRoutes = [
     path: '/parking',
     icon: <Icon as={MdLocalParking} width="20px" height="20px" color="inherit" />,
     component: <AdminParking />,
+  },
+  {
+    name: 'Điện, nước và Internet',
+    layout: '/admin',
+    path: '/utilities',
+    icon: <Icon as={MdElectricalServices} width="20px" height="20px" color="inherit" />,
+    component: <AdminUtilities />,
   },
 ];
 
