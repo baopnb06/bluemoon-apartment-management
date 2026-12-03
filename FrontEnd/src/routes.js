@@ -19,6 +19,7 @@ import {
   MdNotifications,
   MdExplore,
   MdLocationCity,
+  MdDirectionsCar,
 } from 'react-icons/md';
 
 // Admin, user Imports
@@ -33,6 +34,8 @@ import VerifySignUpCentered from 'views/auth/verify';
 import ForgotSignUpCentered from 'views/auth/forgotPassword';
 import VerifyForgotSignUpCentered from 'views/auth/verifyForgot';
 import AdminApartment from 'views/admin/apartment';
+import AdminVehicles from 'views/admin/vehicles';
+import AdminParking from 'views/admin/parking';
 import UserTable from 'views/admin/user';
 import UserHomePage from 'views/user/homepage';
 import AdminHomePage from 'views/admin/homepage';
@@ -80,6 +83,20 @@ export const adminRoutes = [
     path: '/bill',
     icon: <Icon as={MdReceiptLong} width="20px" height="20px" color="inherit" />,
     component: <Bill />,
+  },
+  {
+    name: 'Quản lý phương tiện',
+    layout: '/admin',
+    path: '/vehicles',
+    icon: <Icon as={MdDirectionsCar} width="20px" height="20px" color="inherit" />,
+    component: <AdminVehicles />,
+  },
+  {
+    name: 'Quản lý đỗ xe',
+    layout: '/admin',
+    path: '/parking',
+    icon: <Icon as={MdLocalParking} width="20px" height="20px" color="inherit" />,
+    component: <AdminParking />,
   },
 ];
 
