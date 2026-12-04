@@ -1,6 +1,7 @@
 package com.example.demo.repository;
 
 import com.example.demo.entity.FeeCampaign;
+import com.example.demo.enums.CalculationBasis;
 import com.example.demo.enums.FeeCampaignStatus;
 import com.example.demo.enums.FeeObligation;
 import jakarta.persistence.LockModeType;
@@ -12,15 +13,37 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
 public interface FeeCampaignRepository extends JpaRepository<FeeCampaign, Long> {
     List<FeeCampaign> findByBillingMonthAndFeeTypeCode(LocalDate billingMonth, String feeTypeCode);
 
+    List<FeeCampaign> findByBillingMonthInAndFeeTypeCodeInAndObligation(
+            Collection<LocalDate> months, Collection<String> feeTypeCodes, FeeObligation obligation);
+
+    @Query("""
+            select c.id from FeeCampaign c
+            where c.billingMonth = :month and c.feeTypeCode = :code
+              and c.obligation = :obligation and c.calculationBasis = :basis
+            """)
+    Optional<Long> findMonthlyCampaignId(@Param("month") LocalDate month, @Param("code") String code,
+                                         @Param("obligation") FeeObligation obligation,
+                                         @Param("basis") CalculationBasis basis);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT c FROM FeeCampaign c WHERE c.id = :id")
     Optional<FeeCampaign> findLockedById(@Param("id") Long id);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+            select c from FeeCampaign c
+            where c.billingMonth = :month and c.feeTypeCode in :codes and c.obligation = :obligation
+            order by c.id
+            """)
+    List<FeeCampaign> lockMonthlyCampaigns(@Param("month") LocalDate month, @Param("codes") Collection<String> codes,
+                                           @Param("obligation") FeeObligation obligation);
 
     boolean existsByCampaignCodeIgnoreCase(String campaignCode);
 

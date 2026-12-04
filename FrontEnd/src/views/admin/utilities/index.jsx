@@ -1,0 +1,243 @@
+import {
+  Badge, Box, Button, Checkbox, Flex, FormControl, FormLabel, Heading, Input, Select, SimpleGrid, Spinner,
+  Stat, StatLabel, StatNumber, Table, TableContainer, Tbody, Td, Text, Th, Thead, Tr, useToast,
+} from '@chakra-ui/react';
+import { useState } from 'react';
+import Card from 'components/card/Card';
+import api from 'services/apiConfig';
+import { ConfirmIssuance, IssuanceFeedback } from '../components/IssuanceFeedback';
+import { LoadError, Pagination } from '../parking/ParkingComponents';
+import { useParkingQuery as useQuery, withQuery } from '../parking/parkingDisplay';
+import { errorMessage } from '../vehicles/vehicleDisplay';
+import UtilityChargeDialog from './UtilityChargeDialog';
+import { businessNow, endpoint, feeTypes, formatAmount, householdLabel } from './utilityDisplay';
+
+function HouseholdTotals({ households }) {
+  const [page, setPage] = useState(0);
+  const pageSize = 20;
+  return (
+    <Box as="details" mt={3}>
+      <Box as="summary" cursor="pointer">Tổng chi theo hộ ({households.length})</Box>
+      {households.length > 0 && (
+        <>
+          <TableContainer>
+            <Table size="sm" aria-label="Tổng chi theo hộ">
+              <Thead><Tr><Th>Hộ / căn hộ</Th><Th isNumeric>Số khoản</Th><Th isNumeric>Tổng tiền</Th></Tr></Thead>
+              <Tbody>
+                {households.slice(page * pageSize, (page + 1) * pageSize).map((household) => (
+                  <Tr key={household.householdId}>
+                    <Td>{householdLabel(household)}</Td><Td isNumeric>{household.chargeCount}</Td>
+                    <Td isNumeric>{formatAmount(household.amount)}</Td>
+                  </Tr>
+                ))}
+              </Tbody>
+            </Table>
+          </TableContainer>
+          <Pagination listing={{ page, totalPages: Math.ceil(households.length / pageSize) }} onPage={setPage} />
+        </>
+      )}
+    </Box>
+  );
+}
+
+export default function AdminUtilities() {
+  const [filters, setFilters] = useState(() => ({
+    month: businessNow().slice(0, 7), householdId: '', feeTypeCode: '', issued: '', q: '',
+  }));
+  const [applied, setApplied] = useState(filters);
+  const [page, setPage] = useState(0);
+  const [editor, setEditor] = useState(null);
+  const [selectedIds, setSelectedIds] = useState([]);
+  const [confirmation, setConfirmation] = useState(null);
+  const [issuing, setIssuing] = useState(false);
+  const [feedback, setFeedback] = useState(null);
+  const toast = useToast();
+  const households = useQuery(endpoint + '/households');
+  const listing = useQuery(withQuery(endpoint, { ...applied, page }));
+  const summary = useQuery(withQuery(endpoint + '/summary', applied));
+  const selected = listing.data?.items.filter((charge) =>
+    charge.issuanceCampaignId && selectedIds.includes(charge.id)) || [];
+
+  function changeFilter({ target: { name, value } }) {
+    setFilters((current) => ({ ...current, [name]: value }));
+  }
+
+  function applyFilters(event) {
+    event.preventDefault();
+    setApplied(filters);
+    changePage(0);
+    setFeedback(null);
+  }
+
+  function changePage(nextPage) {
+    setPage(nextPage);
+    setSelectedIds([]);
+  }
+
+  function saved(message) {
+    setEditor(null);
+    changePage(0);
+    listing.reload();
+    summary.reload();
+    toast({ title: message, status: 'success', isClosable: true });
+  }
+
+  async function issue() {
+    setIssuing(true);
+    const result = { created: 0, existing: 0, rejected: 0, unknown: 0, details: [] };
+    try {
+      for (const charge of confirmation) {
+        try {
+          const { data } = await api.post(`${endpoint}/${charge.id}/issue`, {
+            campaignId: charge.issuanceCampaignId,
+            expectedAmount: charge.reportedAmount,
+          });
+          if (data.outcome === 'CREATED' && data.billId) result.created++;
+          else if (data.outcome === 'EXISTING' && data.billId) result.existing++;
+          else throw new Error('Không xác minh được khoản thu từ phản hồi.');
+        } catch (error) {
+          const status = error.response?.status;
+          if (status >= 400 && status < 500) result.rejected++;
+          else result.unknown++;
+          result.details.push(`${householdLabel(charge)} · ${feeTypes[charge.feeTypeCode]} · ${errorMessage(error)}`);
+        }
+      }
+      setFeedback(result);
+    } finally {
+      setIssuing(false);
+      setConfirmation(null);
+      setSelectedIds([]);
+      listing.reload();
+      summary.reload();
+    }
+  }
+
+  return (
+    <Box pt={{ base: '130px', md: '80px' }}>
+      <Card p={{ base: 4, md: 6 }}>
+        <Flex justify="space-between" align="center" gap={3} wrap="wrap" mb={4}>
+          <Heading as="h2" size="md">Quản lý chi phí điện, nước và Internet</Heading>
+          <Flex gap={2} wrap="wrap">
+            <Button colorScheme="blue" isDisabled={!households.data} onClick={() => setEditor({})}>Thêm khoản chi</Button>
+            <Button variant="brand" isDisabled={!selected.length || issuing}
+              onClick={() => setConfirmation(selected)} aria-describedby="utility-issuance-reason">
+              Phát hành khoản thu{selected.length ? ` (${selected.length})` : ''}
+            </Button>
+          </Flex>
+        </Flex>
+        <Text id="utility-issuance-reason" fontSize="sm" color="gray.500" mb={4}>
+          {summary.data?.issuance.reason || 'Chọn khoản chi có đợt thu đang mở trên trang này.'}
+        </Text>
+        <IssuanceFeedback result={feedback} />
+        <LoadError error={households.error} retry={households.reload} />
+        <Box as="form" onSubmit={applyFilters}>
+          <SimpleGrid columns={{ base: 1, md: 2, xl: 5 }} spacing={3}>
+            <FormControl>
+              <FormLabel htmlFor="utility-filter-month">Tháng</FormLabel>
+              <Input id="utility-filter-month" name="month" type="month" min="1000-01" max="9999-12"
+                value={filters.month} onChange={changeFilter} />
+            </FormControl>
+            <FormControl>
+              <FormLabel htmlFor="utility-filter-household">Hộ gia đình</FormLabel>
+              <Select id="utility-filter-household" name="householdId" placeholder="Tất cả"
+                value={filters.householdId} onChange={changeFilter}>
+                {households.data?.map((household) => (
+                  <option key={household.id} value={household.id}>{householdLabel(household)}</option>
+                ))}
+              </Select>
+            </FormControl>
+            <FormControl>
+              <FormLabel htmlFor="utility-filter-type">Loại phí</FormLabel>
+              <Select id="utility-filter-type" name="feeTypeCode" placeholder="Tất cả"
+                value={filters.feeTypeCode} onChange={changeFilter}>
+                {Object.entries(feeTypes).map(([code, label]) => <option key={code} value={code}>{label}</option>)}
+              </Select>
+            </FormControl>
+            <FormControl>
+              <FormLabel htmlFor="utility-filter-issued">Phát hành</FormLabel>
+              <Select id="utility-filter-issued" name="issued" placeholder="Tất cả"
+                value={filters.issued} onChange={changeFilter}>
+                <option value="false">Chưa phát hành</option>
+                <option value="true">Đã phát hành</option>
+              </Select>
+            </FormControl>
+            <FormControl>
+              <FormLabel htmlFor="utility-filter-query">Tìm kiếm</FormLabel>
+              <Input id="utility-filter-query" name="q" maxLength={120} placeholder="Hộ, căn, nhà cung cấp, mã thông báo"
+                value={filters.q} onChange={changeFilter} />
+            </FormControl>
+          </SimpleGrid>
+          <Button mt={3} size="sm" type="submit" colorScheme="blue">Áp dụng bộ lọc</Button>
+        </Box>
+        <LoadError error={summary.error} retry={summary.reload} />
+        {summary.loading && <Spinner mt={4} label="Đang tải thống kê" />}
+        {summary.data && (
+          <Box my={5}>
+            <SimpleGrid columns={{ base: 2, md: 4 }} spacing={3}>
+              <Stat><StatLabel>Tổng chi phí</StatLabel><StatNumber>{formatAmount(summary.data.totalAmount)}</StatNumber>
+                <Text fontSize="sm">{summary.data.householdCount} hộ · {summary.data.chargeCount} khoản</Text>
+              </Stat>
+              {summary.data.byType.map((type) => (
+                <Stat key={type.feeTypeCode}>
+                  <StatLabel>{feeTypes[type.feeTypeCode]}</StatLabel><StatNumber>{formatAmount(type.amount)}</StatNumber>
+                </Stat>
+              ))}
+            </SimpleGrid>
+            <HouseholdTotals households={summary.data.byHousehold} />
+          </Box>
+        )}
+        <LoadError error={listing.error} retry={listing.reload} />
+        {listing.loading && <Flex justify="center" py={8}><Spinner label="Đang tải khoản chi" /></Flex>}
+        {listing.data && (
+          <>
+            <TableContainer>
+              <Table size="sm" aria-label="Danh sách chi phí tiện ích">
+                <Thead><Tr><Th>Chọn</Th><Th>Tháng</Th><Th>Hộ / căn hộ</Th><Th>Loại</Th><Th>Thông báo</Th><Th isNumeric>Số tiền</Th>
+                  <Th>Phát hành</Th><Th>Thao tác</Th></Tr></Thead>
+                <Tbody>
+                  {listing.data.items.map((charge) => (
+                    <Tr key={charge.id}>
+                      <Td>
+                        <Checkbox aria-label={`Chọn ${feeTypes[charge.feeTypeCode]} · ${householdLabel(charge)}`}
+                          isDisabled={!charge.issuanceCampaignId || issuing}
+                          isChecked={selectedIds.includes(charge.id) && Boolean(charge.issuanceCampaignId)}
+                          onChange={({ target }) => setSelectedIds((ids) => target.checked
+                            ? [...ids, charge.id] : ids.filter((id) => id !== charge.id))} />
+                      </Td>
+                      <Td>{charge.billingMonth}</Td><Td>{householdLabel(charge)}</Td><Td>{feeTypes[charge.feeTypeCode]}</Td>
+                      <Td><Text>{charge.providerNoticeRef || '—'}</Text>
+                        <Text fontSize="xs" color="gray.500">{charge.providerName || '—'}</Text></Td>
+                      <Td isNumeric>{formatAmount(charge.reportedAmount)}</Td>
+                      <Td>
+                        <Badge colorScheme={charge.issued ? 'green' : 'gray'}>
+                          {charge.issued ? 'Đã phát hành' : 'Chưa phát hành'}
+                        </Badge>
+                        {charge.billId && <Text fontSize="xs">Khoản thu #{charge.billId}</Text>}
+                        {!charge.issued && !charge.issuanceCampaignId && <Text fontSize="xs">Chưa có đợt thu mở</Text>}
+                      </Td>
+                      <Td><Button size="sm" variant="outline" onClick={() => setEditor({ charge })}>
+                        {charge.issued ? 'Chi tiết' : 'Xem và sửa'}</Button></Td>
+                    </Tr>
+                  ))}
+                  {listing.data.items.length === 0 && <Tr><Td colSpan={8} textAlign="center" py={6}>Không tìm thấy khoản chi.</Td></Tr>}
+                </Tbody>
+              </Table>
+            </TableContainer>
+            <Pagination listing={listing.data} onPage={changePage} count />
+          </>
+        )}
+      </Card>
+      <ConfirmIssuance isOpen={Boolean(confirmation)} busy={issuing}
+        onClose={() => setConfirmation(null)} onConfirm={issue}>
+        {confirmation && (
+          <Text>
+            Phát hành {confirmation.length} khoản chi đã chọn với tổng số tiền
+            {' '}{formatAmount(confirmation.reduce((total, charge) => total + window.BigInt(charge.reportedAmount), 0n))}.
+          </Text>
+        )}
+      </ConfirmIssuance>
+      {editor && <UtilityChargeDialog charge={editor.charge} month={applied.month || businessNow().slice(0, 7)}
+        households={households.data || []} onClose={() => setEditor(null)} onSaved={saved} />}
+    </Box>
+  );
+}
