@@ -30,7 +30,8 @@ public final class UtilityDtos {
             @JsonSerialize(using = ToStringSerializer.class) BigDecimal reportedAmount,
             LocalDateTime receivedAt,
             @JsonSerialize(using = ToStringSerializer.class) Long billId,
-            boolean issued
+            boolean issued,
+            @JsonSerialize(using = ToStringSerializer.class) Long issuanceCampaignId
     ) {}
 
     public record Listing(List<Charge> items, int page, int totalPages, long totalElements) {}
@@ -50,6 +51,8 @@ public final class UtilityDtos {
     ) {}
 
     public record Issuance(boolean enabled, String reason) {}
+
+    public record IssueRequest(String campaignId, BigDecimal expectedAmount) {}
 
     public record Summary(long householdCount, long chargeCount,
                           @JsonSerialize(using = ToStringSerializer.class) BigDecimal totalAmount,

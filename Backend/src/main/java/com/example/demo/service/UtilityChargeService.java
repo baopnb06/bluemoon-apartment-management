@@ -1,5 +1,7 @@
 package com.example.demo.service;
 
+import com.example.demo.dto.BillIssuanceDtos.IssueBillCommand;
+import com.example.demo.dto.BillIssuanceDtos.IssueBillResult;
 import com.example.demo.dto.UtilityDtos.Charge;
 import com.example.demo.dto.UtilityDtos.CreateCharge;
 import com.example.demo.dto.UtilityDtos.FeeType;
@@ -7,11 +9,16 @@ import com.example.demo.dto.UtilityDtos.Filters;
 import com.example.demo.dto.UtilityDtos.HouseholdOption;
 import com.example.demo.dto.UtilityDtos.HouseholdTotal;
 import com.example.demo.dto.UtilityDtos.Issuance;
+import com.example.demo.dto.UtilityDtos.IssueRequest;
 import com.example.demo.dto.UtilityDtos.Listing;
 import com.example.demo.dto.UtilityDtos.Notice;
 import com.example.demo.dto.UtilityDtos.Summary;
 import com.example.demo.dto.UtilityDtos.TypeTotal;
 import com.example.demo.entity.UtilityCharge;
+import com.example.demo.enums.CalculationBasis;
+import com.example.demo.enums.FeeCampaignStatus;
+import com.example.demo.enums.FeeObligation;
+import com.example.demo.repository.FeeCampaignRepository;
 import com.example.demo.repository.HouseholdRepository;
 import com.example.demo.repository.UtilityChargeRepository;
 import com.example.demo.repository.UtilityChargeRepository.HouseholdTypeTotal;
@@ -31,6 +38,7 @@ import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 import java.util.regex.Pattern;
 
 import static org.springframework.http.HttpStatus.BAD_REQUEST;
@@ -41,15 +49,17 @@ import static org.springframework.http.HttpStatus.NOT_FOUND;
 public class UtilityChargeService {
     private static final Pattern BILLING_MONTH = Pattern.compile("[1-9][0-9]{3}-(0[1-9]|1[0-2])");
     private static final BigDecimal MAX_AMOUNT = new BigDecimal("999999999999999");
-    private static final Issuance ISSUANCE = new Issuance(false,
-            "Chưa thể phát hành vì dịch vụ phát hành khoản thu FEE-01 chưa có trên phiên bản này.");
-
     private final UtilityChargeRepository charges;
     private final HouseholdRepository households;
+    private final FeeCampaignRepository campaigns;
+    private final BillIssuanceService issuance;
 
-    public UtilityChargeService(UtilityChargeRepository charges, HouseholdRepository households) {
+    public UtilityChargeService(UtilityChargeRepository charges, HouseholdRepository households,
+                                FeeCampaignRepository campaigns, BillIssuanceService issuance) {
         this.charges = charges;
         this.households = households;
+        this.campaigns = campaigns;
+        this.issuance = issuance;
     }
 
     @Transactional(readOnly = true)
@@ -60,7 +70,8 @@ public class UtilityChargeService {
         }
         var rows = charges.search(criteria.month(), criteria.householdId(), criteria.feeType(), criteria.issued(),
                 criteria.query(), PageRequest.of(page, size));
-        return new Listing(rows.map(UtilityChargeService::describe).getContent(), page,
+        var availableCampaigns = openCampaigns(rows.getContent());
+        return new Listing(rows.map(row -> describe(row, availableCampaigns)).getContent(), page,
                 rows.getTotalPages(), rows.getTotalElements());
     }
 
@@ -84,7 +95,10 @@ public class UtilityChargeService {
         List<HouseholdTotal> households = byHousehold.values().stream().map(total -> new HouseholdTotal(
                 total.household.getHouseholdId(), total.household.getHouseholdCode(),
                 total.household.getApartmentNumber(), total.count, total.amount)).toList();
-        return new Summary(households.size(), overall.count, overall.amount, types, households, ISSUANCE);
+        boolean ready = charges.countReadyToIssue(criteria.month(), criteria.householdId(), criteria.feeType(),
+                criteria.issued(), criteria.query()) > 0;
+        return new Summary(households.size(), overall.count, overall.amount, types, households,
+                new Issuance(ready, ready ? null : "Không có khoản chi chưa phát hành khớp đợt thu OPEN của FEE-01."));
     }
 
     @Transactional(readOnly = true)
@@ -99,7 +113,25 @@ public class UtilityChargeService {
     @Transactional(readOnly = true)
     public Charge detail(long id) {
         checkId(id);
-        return charges.detail(id).map(UtilityChargeService::describe).orElseThrow(UtilityChargeService::missing);
+        Row row = charges.detail(id).orElseThrow(UtilityChargeService::missing);
+        return describe(row, openCampaigns(List.of(row)));
+    }
+
+    public IssueBillResult issue(long id, IssueRequest request) {
+        checkId(id);
+        long confirmedCampaign = parseId(request.campaignId());
+        var source = charges.findIssuanceSource(id).orElseThrow(UtilityChargeService::missing);
+        long campaignId = campaigns.findMonthlyCampaignId(source.getBillingMonth(), source.getFeeTypeCode(),
+                        FeeObligation.MANDATORY, CalculationBasis.PROVIDER_AMOUNT)
+                .orElseThrow(() -> new ResponseStatusException(CONFLICT, "Chưa có đợt thu phù hợp cho loại phí và kỳ này."));
+        if (confirmedCampaign != campaignId || request.expectedAmount() == null
+                || source.getReportedAmount().compareTo(request.expectedAmount()) != 0) {
+            throw new ResponseStatusException(CONFLICT, "Đợt thu hoặc số tiền đã thay đổi. Hãy tải lại khoản chi và xác nhận.");
+        }
+        // The shared service locks and rechecks the source amount before it writes the bill and bill_id.
+        return issuance.issueBill(new IssueBillCommand(campaignId, YearMonth.from(source.getBillingMonth()),
+                source.getFeeTypeCode(), source.getHouseholdId(), null, null, null, null, null,
+                source.getReportedAmount(), null, "Tiện ích " + source.getFeeTypeCode(), "UTL:" + id, id));
     }
 
     @Transactional
@@ -162,12 +194,27 @@ public class UtilityChargeService {
         charge.setReceivedAt(received);
     }
 
-    private static Charge describe(Row row) {
+    private Map<MonthlyFee, Long> openCampaigns(List<Row> rows) {
+        var draftFees = rows.stream().map(Row::getCharge).filter(charge -> charge.getBillId() == null)
+                .map(charge -> new MonthlyFee(charge.getBillingMonth(), charge.getFeeTypeCode())).distinct().toList();
+        if (draftFees.isEmpty()) return Map.of();
+        var months = draftFees.stream().map(MonthlyFee::month).distinct().toList();
+        var codes = draftFees.stream().map(MonthlyFee::code).distinct().toList();
+        return campaigns.findByBillingMonthInAndFeeTypeCodeInAndObligation(months, codes, FeeObligation.MANDATORY)
+                .stream().filter(campaign -> campaign.getCalculationBasis() == CalculationBasis.PROVIDER_AMOUNT
+                        && campaign.getStatus() == FeeCampaignStatus.OPEN)
+                .collect(Collectors.toMap(campaign -> new MonthlyFee(campaign.getBillingMonth(),
+                        campaign.getFeeTypeCode()), campaign -> campaign.getId()));
+    }
+
+    private static Charge describe(Row row, Map<MonthlyFee, Long> availableCampaigns) {
         UtilityCharge charge = row.getCharge();
+        Long campaignId = charge.getBillId() == null
+                ? availableCampaigns.get(new MonthlyFee(charge.getBillingMonth(), charge.getFeeTypeCode())) : null;
         return new Charge(charge.getId(), charge.getHouseholdId(), row.getHouseholdCode(),
                 row.getApartmentNumber(), YearMonth.from(charge.getBillingMonth()), charge.getFeeTypeCode(),
                 charge.getProviderName(), charge.getProviderNoticeRef(), charge.getReportedAmount(),
-                charge.getReceivedAt(), charge.getBillId(), charge.getBillId() != null);
+                charge.getReceivedAt(), charge.getBillId(), charge.getBillId() != null, campaignId);
     }
 
     private static Criteria criteria(Filters filters) {
@@ -241,6 +288,8 @@ public class UtilityChargeService {
     }
 
     private record Criteria(LocalDate month, Long householdId, String feeType, Boolean issued, String query) {}
+
+    private record MonthlyFee(LocalDate month, String code) {}
 
     private static final class Totals {
         private final HouseholdTypeTotal household;

@@ -1,19 +1,37 @@
 import {
-  Alert, AlertIcon, Box, Button, Flex, FormControl, FormLabel, Heading, Input,
+  Alert, AlertIcon, Badge, Box, Button, Flex, FormControl, FormLabel, Heading, Input,
   Select, SimpleGrid, Spinner, Stat, StatLabel, StatNumber, Table, TableContainer,
   Tbody, Td, Text, Th, Thead, Tr,
 } from '@chakra-ui/react';
 import { useState } from 'react';
 import Card from 'components/card/Card';
-import { businessToday } from '../vehicles/vehicleDisplay';
+import api from 'services/apiConfig';
+import { ConfirmIssuance, IssuanceFeedback } from '../components/IssuanceFeedback';
+import { businessToday, errorMessage } from '../vehicles/vehicleDisplay';
 import { LoadError, Pagination } from './ParkingComponents';
 import { useParkingQuery, withQuery } from './parkingDisplay';
 
-const feeEndpoint = '/admin/parking-fees/preview';
+const feeEndpoint = '/admin/parking-fees';
 const vnd = new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' });
 const months = Array.from({ length: 12 }, (_, index) => String(index + 1).padStart(2, '0'));
 const pageSize = 20;
 const formatMoney = (amount) => vnd.format(window.BigInt(amount));
+
+function ParkingBillAmount({ amount, bill }) {
+  return (
+    <Td isNumeric>
+      {formatMoney(amount)}
+      {bill && (
+        <Text fontSize="xs">
+          <Badge colorScheme={bill.status === 'PAID' ? 'green' : 'blue'}>
+            {bill.status === 'PAID' ? 'Đã thanh toán' : 'Đã phát hành'}
+          </Badge>
+          {' '}{formatMoney(bill.amountDue)}
+        </Text>
+      )}
+    </Td>
+  );
+}
 
 export default function ParkingFees() {
   const [period, setPeriod] = useState(() => {
@@ -24,7 +42,10 @@ export default function ParkingFees() {
   const [search, setSearch] = useState('');
   const [type, setType] = useState('');
   const [page, setPage] = useState(0);
-  const result = useParkingQuery(requestedMonth && withQuery(feeEndpoint, { month: requestedMonth }));
+  const [confirmation, setConfirmation] = useState(null);
+  const [issuing, setIssuing] = useState(false);
+  const [feedback, setFeedback] = useState(null);
+  const result = useParkingQuery(requestedMonth && withQuery(feeEndpoint + '/preview', { month: requestedMonth }));
   const preview = result.data;
   const query = search.trim().toLocaleLowerCase('vi-VN');
   const households = preview?.households.filter((row) => {
@@ -43,13 +64,32 @@ export default function ParkingFees() {
     const { name, value } = event.target;
     setPeriod((current) => ({ ...current, [name]: value }));
     setRequestedMonth('');
+    setFeedback(null);
   }
 
   function calculate(event) {
     event.preventDefault();
     setPage(0);
+    setFeedback(null);
     setRequestedMonth(`${period.year}-${period.month}`);
     result.reload();
+  }
+
+  async function issue() {
+    setIssuing(true);
+    try {
+      const { data } = await api.post(withQuery(feeEndpoint + '/issue', { month: confirmation.month }), {
+        confirmationToken: confirmation.confirmationToken,
+      });
+      setFeedback({ ...data, details: data.rejections.map((row) =>
+        `${row.householdCode} · ${row.feeTypeCode === 'CAR_PARKING' ? 'Ô tô' : 'Xe máy'} · ${row.reason}`) });
+    } catch (error) {
+      setFeedback({ error: errorMessage(error) });
+    } finally {
+      setIssuing(false);
+      setConfirmation(null);
+      result.reload();
+    }
   }
 
   return (
@@ -68,13 +108,25 @@ export default function ParkingFees() {
             value={period.year} onChange={changePeriod} />
         </FormControl>
         <Button type="submit" colorScheme="blue" isLoading={result.loading}>Tính phí</Button>
-        <Button variant="brand" isDisabled aria-describedby="parking-fee-issuance-reason">
+        <Button variant="brand" isDisabled={!preview?.issuance.enabled || issuing}
+          onClick={() => setConfirmation(preview)} aria-describedby="parking-fee-issuance-reason">
           Phát hành khoản thu
         </Button>
       </Flex>
       <Text id="parking-fee-issuance-reason" color="gray.500" fontSize="sm" mt={2}>
-        {preview?.issuance.reason || 'Phát hành khoản thu đang chờ tích hợp FEE-01.'}
+        {preview ? preview.issuance.reason : 'Tính phí cho kỳ muốn phát hành.'}
       </Text>
+      <IssuanceFeedback result={feedback} />
+      <ConfirmIssuance isOpen={Boolean(confirmation)} busy={issuing}
+        onClose={() => setConfirmation(null)} onConfirm={issue}>
+        {confirmation && (
+          <Text>
+            Xử lý phí gửi xe kỳ {confirmation.month} cho toàn bộ {confirmation.summary.householdCount} hộ
+            trong kết quả tính phí. Tổng theo preview {formatMoney(confirmation.summary.totalAmount)}.
+            {' '}Các khoản chưa đủ điều kiện sẽ bị từ chối.
+          </Text>
+        )}
+      </ConfirmIssuance>
       <LoadError error={result.error} retry={result.reload} />
       {result.loading && <Flex justify="center" py={8}><Spinner label="Đang tính phí gửi xe" /></Flex>}
       {preview && (
@@ -91,6 +143,10 @@ export default function ParkingFees() {
           <Text fontSize="sm" mb={4}>
             Đơn giá xe máy {formatMoney(preview.motorbikeRate.unitPrice)}/xe/tháng ·
             {' '}Ô tô {formatMoney(preview.carRate.unitPrice)}/xe/tháng
+          </Text>
+          <Text fontSize="sm" mb={4}>
+            Đợt thu xe máy {preview.motorbikeRate.campaignStatus || 'chưa có'} ·
+            {' '}Đợt thu ô tô {preview.carRate.campaignStatus || 'chưa có'}
           </Text>
           {preview.households.length === 0 ? (
             <Text>Không có phương tiện đủ điều kiện trong kỳ này.</Text>
@@ -122,8 +178,10 @@ export default function ParkingFees() {
                     {households.slice(page * pageSize, (page + 1) * pageSize).map((row) => (
                       <Tr key={row.householdId}>
                         <Td>{row.householdCode}</Td><Td>{row.apartmentNumber}</Td>
-                        <Td isNumeric>{row.motorbikeCount}</Td><Td isNumeric>{formatMoney(row.motorbikeAmount)}</Td>
-                        <Td isNumeric>{row.carCount}</Td><Td isNumeric>{formatMoney(row.carAmount)}</Td>
+                        <Td isNumeric>{row.motorbikeCount}</Td>
+                        <ParkingBillAmount amount={row.motorbikeAmount} bill={row.motorbikeBill} />
+                        <Td isNumeric>{row.carCount}</Td>
+                        <ParkingBillAmount amount={row.carAmount} bill={row.carBill} />
                         <Td isNumeric>{formatMoney(row.totalAmount)}</Td>
                       </Tr>
                     ))}

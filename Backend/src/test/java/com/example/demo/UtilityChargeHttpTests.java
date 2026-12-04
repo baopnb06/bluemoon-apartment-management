@@ -2,6 +2,7 @@ package com.example.demo;
 
 import com.example.demo.entity.Bill;
 import com.example.demo.entity.FeeCampaign;
+import com.example.demo.entity.UtilityCharge;
 import com.example.demo.enums.BillStatus;
 import com.example.demo.enums.BillType;
 import com.example.demo.enums.CalculationBasis;
@@ -9,15 +10,18 @@ import com.example.demo.enums.FeeCampaignStatus;
 import com.example.demo.enums.FeeObligation;
 import com.example.demo.repository.BillRepository;
 import com.example.demo.repository.FeeCampaignRepository;
+import com.example.demo.repository.UtilityChargeRepository;
 import com.example.demo.service.JwtService;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.client.TestRestTemplate;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
@@ -25,6 +29,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 
 import java.math.BigDecimal;
 import java.sql.Statement;
@@ -40,6 +45,8 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.Mockito.doAnswer;
 import static org.springframework.http.HttpMethod.DELETE;
 import static org.springframework.http.HttpMethod.GET;
 import static org.springframework.http.HttpMethod.POST;
@@ -64,13 +71,14 @@ class UtilityChargeHttpTests {
     @Autowired private JwtService jwt;
     @Autowired private BillRepository bills;
     @Autowired private FeeCampaignRepository campaigns;
+    @Autowired private EntityManager entities;
+    @MockitoSpyBean private UtilityChargeRepository charges;
 
     private final String prefix = "UT" + UUID.randomUUID().toString().substring(0, 8).toUpperCase(Locale.ROOT);
     private final List<Long> apartments = new ArrayList<>();
     private final List<Long> households = new ArrayList<>();
     private String admin;
-    private Long fixtureBill;
-    private Long fixtureCampaign;
+    private final List<Long> fixtureCampaigns = new ArrayList<>();
 
     @BeforeEach
     void setup() {
@@ -80,8 +88,8 @@ class UtilityChargeHttpTests {
     @AfterEach
     void cleanup() {
         households.forEach(id -> jdbc.update("DELETE FROM utility_charges WHERE household_id=?", id));
-        if (fixtureBill != null) bills.deleteById(fixtureBill);
-        if (fixtureCampaign != null) campaigns.deleteById(fixtureCampaign);
+        households.forEach(id -> jdbc.update("DELETE FROM bills WHERE household_id=?", id));
+        campaigns.deleteAllById(fixtureCampaigns);
         households.forEach(id -> jdbc.update("DELETE FROM households WHERE id=?", id));
         apartments.forEach(id -> jdbc.update("DELETE FROM apartments WHERE id=?", id));
         jdbc.update("DELETE FROM users WHERE name IN (?,?)", prefix + "-ADMIN", prefix + "-USER");
@@ -263,29 +271,149 @@ class UtilityChargeHttpTests {
         assertThat(call(POST, API, request(1, "WATER", "1"), resident).getStatusCode()).isEqualTo(FORBIDDEN);
         assertThat(call(PUT, API + "/1", request(1, "WATER", "1"), resident).getStatusCode()).isEqualTo(FORBIDDEN);
         assertThat(call(DELETE, API + "/1", null, resident).getStatusCode()).isEqualTo(FORBIDDEN);
+        assertThat(call(POST, API + "/1/issue", issueRequest(1, "1"), resident).getStatusCode()).isEqualTo(FORBIDDEN);
+        assertThat(call(POST, API + "/1/issue", issueRequest(1, "1"), null).getStatusCode()).isEqualTo(FORBIDDEN);
         expect(GET, API, null, OK);
     }
 
-    private long createLinkedBillFixture(long home, long charge) {
-        // Model a pre-existing V3 bill for the protection test. UTL-01 has no issuance endpoint.
+    @Test
+    void issuesElectricityWaterAndInternetUsingProviderAmountsAndProtectsLinkedCharges() throws Exception {
+        long home = household(apartment("ALL"), "ALL", MONTH, null);
+        var examples = Map.of("ELECTRICITY", "999999999999999", "WATER", "48000", "INTERNET", "0");
+        for (var example : examples.entrySet()) {
+            String code = example.getKey();
+            String amount = example.getValue();
+            long campaign = campaign(code, FeeCampaignStatus.OPEN).getId();
+            var draft = expect(POST, API, request(home, code, amount), CREATED);
+            assertThat(draft.path("issuanceCampaignId").asLong()).isEqualTo(campaign);
+            assertThat(expect(GET, API + "/summary?month=2017-06", null, OK)
+                    .path("issuance").path("enabled").asBoolean()).isTrue();
+            String path = API + "/" + draft.path("id").asText();
+            var payload = issueRequest(campaign, draft.path("reportedAmount").asText());
+            var issued = expect(POST, path + "/issue", payload, OK);
+            assertThat(issued.path("outcome").asText()).isEqualTo("CREATED");
+            assertThat(issued.path("amountDue").decimalValue()).isEqualByComparingTo(amount);
+            var linked = expect(GET, path, null, OK);
+            assertThat(linked.path("issued").asBoolean()).isTrue();
+            assertThat(linked.path("billId")).isEqualTo(issued.path("billId"));
+            assertThat(linked.path("issuanceCampaignId").isNull()).isTrue();
+            expect(PUT, path, request(home, code, "1"), CONFLICT);
+            expect(DELETE, path, null, CONFLICT);
+
+            var retry = expect(POST, path + "/issue", payload, OK);
+            assertThat(retry.path("outcome").asText()).isEqualTo("EXISTING");
+            assertThat(retry.path("billId")).isEqualTo(issued.path("billId"));
+            var bill = bills.findByCampaignIdAndHouseholdId(campaign, home).orElseThrow();
+            assertThat(bill.getCalculationBasis()).isEqualTo(CalculationBasis.PROVIDER_AMOUNT);
+            assertThat(bill.getAmountDue()).isEqualByComparingTo(amount);
+            assertThat(bill.getSourceKey()).isEqualTo("UTL:" + draft.path("id").asText());
+            assertThat(bill.getUnitPriceSnapshot()).isNull();
+            assertThat(bill.getQuantity()).isNull();
+        }
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM bills WHERE household_id=?", Long.class, home))
+                .isEqualTo(3);
+    }
+
+    @Test
+    void rejectsMissingDraftWrongAndStaleCampaignOrAmount() throws Exception {
+        long home = household(apartment("C"), "C", MONTH, null);
+        var draft = expect(POST, API, request(home, "WATER", "48000"), CREATED);
+        String path = API + "/" + draft.path("id").asText();
+        expect(POST, path + "/issue", issueRequest(1, "48000"), CONFLICT);
+        long wrong = campaign("ELECTRICITY", FeeCampaignStatus.OPEN).getId();
+        var water = campaign("WATER", FeeCampaignStatus.DRAFT);
+        expect(POST, path + "/issue", issueRequest(wrong, "48000"), CONFLICT);
+        expect(POST, path + "/issue", issueRequest(water.getId(), "48000"), CONFLICT);
+        assertThat(expect(GET, path, null, OK).path("issuanceCampaignId").isNull()).isTrue();
+        water.setStatus(FeeCampaignStatus.OPEN);
+        campaigns.saveAndFlush(water);
+        expect(PUT, path, request(home, "WATER", "49000"), OK);
+        expect(POST, path + "/issue", issueRequest(water.getId(), "48000"), CONFLICT);
+        assertThat(expect(GET, path, null, OK).path("billId").isNull()).isTrue();
+        assertThat(bills.findByCampaignIdAndHouseholdId(water.getId(), home)).isEmpty();
+    }
+
+    @Test
+    void concurrentIssueReturnsOneCreatedAndOneExistingWithTheSameBill() throws Exception {
+        long home = household(apartment("CON"), "CON", MONTH, null);
+        long campaign = campaign("INTERNET", FeeCampaignStatus.OPEN).getId();
+        var saved = expect(POST, API, request(home, "INTERNET", "78400"), CREATED);
+        String path = API + "/" + saved.path("id").asText() + "/issue";
+        var payload = issueRequest(campaign, "78400");
+        var barrier = new CyclicBarrier(2);
+        var workers = Executors.newFixedThreadPool(2);
+        try {
+            var calls = List.of(workers.submit(() -> {
+                barrier.await(10, TimeUnit.SECONDS);
+                return expect(POST, path, payload, OK);
+            }), workers.submit(() -> {
+                barrier.await(10, TimeUnit.SECONDS);
+                return expect(POST, path, payload, OK);
+            }));
+            var first = calls.get(0).get(30, TimeUnit.SECONDS);
+            var second = calls.get(1).get(30, TimeUnit.SECONDS);
+            assertThat(List.of(first.path("outcome").asText(), second.path("outcome").asText()))
+                    .containsExactlyInAnyOrder("CREATED", "EXISTING");
+            assertThat(first.path("billId")).isEqualTo(second.path("billId"));
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM bills WHERE campaign_id=?", Long.class, campaign))
+                    .isEqualTo(1);
+        } finally {
+            workers.shutdownNow();
+        }
+    }
+
+    @Test
+    void rollsBackCreatedBillAndUtilityLinkWhenLinkWriteFails() throws Exception {
+        long home = household(apartment("ROLL"), "ROLL", MONTH, null);
+        long campaign = campaign("WATER", FeeCampaignStatus.OPEN).getId();
+        var saved = expect(POST, API, request(home, "WATER", "48000"), CREATED);
+        long chargeId = saved.path("id").asLong();
+        doAnswer(call -> {
+            UtilityCharge source = call.getArgument(0);
+            entities.flush();
+            assertThat(jdbc.queryForObject("SELECT bill_id FROM utility_charges WHERE id=?", Long.class, chargeId))
+                    .isEqualTo(source.getBillId());
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM bills WHERE id=?", Long.class, source.getBillId()))
+                    .isEqualTo(1);
+            throw new DataIntegrityViolationException("INT-01 test failure after utility link flush");
+        }).when(charges).saveAndFlush(argThat(source ->
+                source != null && source.getId() == chargeId && source.getBillId() != null));
+
+        String path = API + "/" + chargeId;
+        assertThat(expect(POST, path + "/issue", issueRequest(campaign, "48000"), BAD_REQUEST)
+                .path("detail").asText()).contains("Dữ liệu khoản thu không hợp lệ");
+        assertThat(expect(GET, path, null, OK).path("billId").isNull()).isTrue();
+        assertThat(bills.findByCampaignIdAndHouseholdId(campaign, home)).isEmpty();
+    }
+
+    private static Map<String, String> issueRequest(long campaign, String amount) {
+        return Map.of("campaignId", Long.toString(campaign), "expectedAmount", amount);
+    }
+
+    private FeeCampaign campaign(String feeCode, FeeCampaignStatus status) {
         var campaign = new FeeCampaign();
-        campaign.setFeeTypeCode("WATER");
-        campaign.setCampaignCode(prefix + "W");
-        campaign.setName("Fixture water");
+        campaign.setFeeTypeCode(feeCode);
+        campaign.setCampaignCode(prefix + feeCode);
+        campaign.setName("Fixture " + feeCode);
         campaign.setBillingMonth(MONTH);
         campaign.setStartsOn(MONTH);
         campaign.setEndsOn(MONTH.plusDays(19));
         campaign.setDueDate(campaign.getEndsOn());
         campaign.setObligation(FeeObligation.MANDATORY);
         campaign.setCalculationBasis(CalculationBasis.PROVIDER_AMOUNT);
-        campaign.setStatus(FeeCampaignStatus.OPEN);
-        fixtureCampaign = campaigns.saveAndFlush(campaign).getId();
+        campaign.setStatus(status);
+        var saved = campaigns.saveAndFlush(campaign);
+        fixtureCampaigns.add(saved.getId());
+        return saved;
+    }
 
+    private long createLinkedBillFixture(long home, long charge) {
+        var campaign = campaign("WATER", FeeCampaignStatus.OPEN);
         var bill = new Bill();
         bill.setHouseholdId(home);
         bill.setApartmentNumber(prefix + "I");
         bill.setBillType(BillType.WATER);
-        bill.setCampaignId(fixtureCampaign);
+        bill.setCampaignId(campaign.getId());
         bill.setObligation(campaign.getObligation());
         bill.setCalculationBasis(campaign.getCalculationBasis());
         bill.setAmountDue(new BigDecimal("48000"));
@@ -293,7 +421,7 @@ class UtilityChargeHttpTests {
         bill.setDueDate(campaign.getDueDate());
         bill.setStatus(BillStatus.UNPAID);
         bill.setSourceKey(prefix + ":fixture:water");
-        fixtureBill = bills.saveAndFlush(bill).getId();
+        long fixtureBill = bills.saveAndFlush(bill).getId();
         jdbc.update("UPDATE utility_charges SET bill_id=? WHERE id=?", fixtureBill, charge);
         return fixtureBill;
     }

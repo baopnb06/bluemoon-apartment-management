@@ -1,7 +1,10 @@
 package com.example.demo;
 
 import com.example.demo.enums.VehicleType;
+import com.example.demo.repository.BillRepository;
+import com.example.demo.repository.FeeCampaignRepository;
 import com.example.demo.repository.ParkingRentalRepository;
+import com.example.demo.service.BillIssuanceService;
 import com.example.demo.service.JwtService;
 import com.example.demo.service.ParkingFeeService;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -14,7 +17,6 @@ import org.springframework.boot.test.web.client.TestRestTemplate;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
@@ -26,7 +28,11 @@ import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.StreamSupport;
 
 import static com.example.demo.enums.VehicleType.CAR;
@@ -36,6 +42,7 @@ import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException
 import static org.springframework.http.HttpMethod.GET;
 import static org.springframework.http.HttpMethod.POST;
 import static org.springframework.http.HttpStatus.BAD_REQUEST;
+import static org.springframework.http.HttpStatus.CONFLICT;
 import static org.springframework.http.HttpStatus.FORBIDDEN;
 import static org.springframework.http.HttpStatus.OK;
 
@@ -54,6 +61,9 @@ class ParkingFeeHttpTests {
     @Autowired private JwtService jwt;
     @Autowired private ObjectMapper json;
     @Autowired private ParkingRentalRepository rentals;
+    @Autowired private FeeCampaignRepository campaigns;
+    @Autowired private BillRepository bills;
+    @Autowired private BillIssuanceService issuance;
 
     private final String prefix = "PF" + UUID.randomUUID().toString().substring(0, 8).toUpperCase(Locale.ROOT);
     private final List<Long> apartments = new ArrayList<>();
@@ -64,12 +74,14 @@ class ParkingFeeHttpTests {
     void cleanup() {
         jdbc.update("DELETE FROM users WHERE name IN (?,?)", prefix + "-ADMIN", prefix + "-USER");
         for (long id : households) {
+            jdbc.update("DELETE FROM bills WHERE household_id=?", id);
             jdbc.update("DELETE FROM parking_rentals WHERE household_id=?", id);
             jdbc.update("DELETE FROM vehicles WHERE household_id=?", id);
             jdbc.update("DELETE FROM households WHERE id=?", id);
         }
         lots.forEach(id -> jdbc.update("DELETE FROM parking_lots WHERE id=?", id));
         apartments.forEach(id -> jdbc.update("DELETE FROM apartments WHERE id=?", id));
+        jdbc.update("DELETE FROM fee_campaigns WHERE campaign_code LIKE ?", prefix + "%");
     }
 
     @Test
@@ -100,7 +112,7 @@ class ParkingFeeHttpTests {
         String admin = token("ADMIN");
         JsonNode result = preview(admin);
         assertThat(preview(admin)).isEqualTo(result);
-        assertThat(call(POST, FEES + "/issue", admin).getStatusCode()).isIn(HttpStatus.NOT_FOUND, HttpStatus.METHOD_NOT_ALLOWED);
+        assertThat(issue(result, admin).path("rejected").asInt()).isEqualTo(4);
         assertThat(billCount()).isEqualTo(billsBefore);
         assertThat(result.path("issuance").path("enabled").asBoolean(true)).isFalse();
         assertThat(result.path("issuance").path("reason").asText()).contains("FEE-01");
@@ -144,12 +156,14 @@ class ParkingFeeHttpTests {
         long home = household("MIX", BEFORE, null);
         park(home, "1", MOTORBIKE, BEFORE, null);
         park(home, "2", CAR, BEFORE, null);
-        var repriced = new ParkingFeeService(rentals, new BigDecimal("81000"), new BigDecimal("1300400.0")).preview(MONTH);
+        var repriced = new ParkingFeeService(rentals, campaigns, bills, issuance,
+                new BigDecimal("81000"), new BigDecimal("1300400.0")).preview(MONTH);
         assertThat(repriced.summary().totalAmount()).isEqualByComparingTo("1381400");
         assertThat(repriced.households().get(0).carAmount()).isEqualByComparingTo("1300400");
         for (String badPrice : List.of("-1", "1.01", "1000000000000000")) {
             assertThatIllegalArgumentException().isThrownBy(
-                    () -> new ParkingFeeService(rentals, new BigDecimal(badPrice), BigDecimal.ONE));
+                    () -> new ParkingFeeService(rentals, campaigns, bills, issuance,
+                            new BigDecimal(badPrice), BigDecimal.ONE));
         }
     }
 
@@ -165,8 +179,106 @@ class ParkingFeeHttpTests {
         String url = FEES + "/preview?month=" + MONTH;
         assertThat(call(GET, url, null).getStatusCode()).isEqualTo(FORBIDDEN);
         assertThat(call(GET, url, resident).getStatusCode()).isEqualTo(FORBIDDEN);
+        JsonNode preview = preview(admin);
+        assertThat(postIssue(preview, resident).getStatusCode()).isEqualTo(FORBIDDEN);
+        assertThat(postIssue(preview, null).getStatusCode()).isEqualTo(FORBIDDEN);
         jdbc.update("UPDATE users SET activation=0 WHERE name=?", prefix + "-ADMIN");
         assertThat(call(GET, url, admin).getStatusCode()).isEqualTo(FORBIDDEN);
+        assertThat(postIssue(preview, admin).getStatusCode()).isEqualTo(FORBIDDEN);
+    }
+
+    @Test
+    void issuesBothVehicleTypesUsesCampaignPricesAndKeepsSnapshotsWhenSourceChanges() throws Exception {
+        long home = household("BILL", BEFORE, null);
+        park(home, "1", MOTORBIKE, BEFORE, null);
+        park(home, "2", CAR, BEFORE, null);
+        long bikeCampaign = campaign("MOTORBIKE_PARKING", "OPEN", "81000");
+        long carCampaign = campaign("CAR_PARKING", "OPEN", "1300400");
+        String admin = token("ADMIN");
+        JsonNode before = preview(admin);
+        assertRow(before, home, 1, 1, "81000", "1300400", "1381400");
+        assertThat(before.path("issuance").path("enabled").asBoolean()).isTrue();
+        var first = issue(before, admin);
+        assertThat(first.path("created").asInt()).isEqualTo(2);
+        assertThat(first.path("existing").asInt()).isZero();
+        assertThat(issue(before, admin).path("existing").asInt()).isEqualTo(2);
+        assertSnapshot(home, bikeCampaign, "81000");
+        assertSnapshot(home, carCampaign, "1300400");
+        var row = preview(admin).path("households").get(0);
+        assertThat(row.path("motorbikeBill").path("amountDue").asText()).isEqualTo("81000");
+        assertThat(row.path("carBill").path("status").asText()).isEqualTo("UNPAID");
+
+        park(home, "3", MOTORBIKE, BEFORE, null);
+        assertThat(postIssue(before, admin).getStatusCode()).isEqualTo(CONFLICT);
+        var changed = issue(preview(admin), admin);
+        assertThat(changed.path("created").asInt()).isZero();
+        assertThat(changed.path("existing").asInt()).isEqualTo(1);
+        assertThat(changed.path("rejected").asInt()).isEqualTo(1);
+        assertSnapshot(home, bikeCampaign, "81000");
+    }
+
+    @Test
+    void concurrentIssuanceCreatesOneBillAndRejectsDraftCampaign() throws Exception {
+        long home = household("RACE", BEFORE, null);
+        park(home, "1", MOTORBIKE, BEFORE, null);
+        park(home, "2", CAR, BEFORE, null);
+        campaign("MOTORBIKE_PARKING", "OPEN", "70000");
+        long draft = campaign("CAR_PARKING", "DRAFT", "1200000");
+        String admin = token("ADMIN");
+        var before = preview(admin);
+        var barrier = new CyclicBarrier(2);
+        var workers = Executors.newFixedThreadPool(2);
+        try {
+            var actions = List.of(workers.submit(() -> {
+                barrier.await(10, TimeUnit.SECONDS);
+                return issue(before, admin);
+            }), workers.submit(() -> {
+                barrier.await(10, TimeUnit.SECONDS);
+                return issue(before, admin);
+            }));
+            var first = actions.get(0).get(30, TimeUnit.SECONDS);
+            var second = actions.get(1).get(30, TimeUnit.SECONDS);
+            assertThat(first.path("created").asInt() + second.path("created").asInt()).isEqualTo(1);
+            assertThat(first.path("existing").asInt() + second.path("existing").asInt()).isEqualTo(1);
+            assertThat(List.of(first.path("rejected").asInt(), second.path("rejected").asInt()))
+                    .containsExactly(1, 1);
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM bills WHERE household_id=?", Long.class, home))
+                    .isEqualTo(1);
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM bills WHERE campaign_id=?", Long.class, draft))
+                    .isZero();
+        } finally {
+            workers.shutdownNow();
+        }
+    }
+
+    private long campaign(String code, String status, String price) {
+        return insert("""
+                INSERT INTO fee_campaigns (fee_type_code,campaign_code,name,billing_month,starts_on,ends_on,due_date,
+                    obligation,calculation_basis,unit_price,status)
+                VALUES (?,?,?,?,?,?,?,'MANDATORY','VEHICLE_COUNT',?,?)
+                """, code, prefix + code, code, CUTOFF, CUTOFF, AFTER, AFTER, new BigDecimal(price), status);
+    }
+
+    private void assertSnapshot(long household, long campaign, String amount) {
+        var bill = bills.findByCampaignIdAndHouseholdId(campaign, household).orElseThrow();
+        assertThat(bill.getQuantity()).isEqualTo(1);
+        assertThat(bill.getUnitPriceSnapshot()).isEqualByComparingTo(amount);
+        assertThat(bill.getAmountDue()).isEqualByComparingTo(amount);
+        assertThat(bill.getSourceKey()).isEqualTo("VEH:" + campaign + ":HOUSEHOLD:" + household);
+    }
+
+    private JsonNode issue(JsonNode preview, String token) throws Exception {
+        var response = postIssue(preview, token);
+        assertThat(response.getStatusCode()).withFailMessage(response.getBody()).isEqualTo(OK);
+        return json.readTree(response.getBody());
+    }
+
+    private ResponseEntity<String> postIssue(JsonNode preview, String token) {
+        var headers = new HttpHeaders();
+        if (token != null) headers.setBearerAuth(token);
+        return http.exchange(FEES + "/issue?month=" + MONTH, POST,
+                new HttpEntity<>(Map.of("confirmationToken", preview.path("confirmationToken").asText(),
+                        "amountDue", "1", "quantity", 999), headers), String.class);
     }
 
     private JsonNode preview() throws Exception {

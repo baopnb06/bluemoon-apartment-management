@@ -1,6 +1,12 @@
 # VEH-03 — Kiểm thử phí gửi xe theo tháng
 
-Ngày kiểm thử 03/12/2026 trên nhánh `feature/veh-03-parking-fees`, từ HEAD `53a57bf`.
+Baseline kiểm thử ngày 03/12/2026 trên nhánh `feature/veh-03-parking-fees`, từ HEAD `53a57bf`. Kết quả baseline bên dưới phản ánh phiên bản preview ngày 03/12.
+
+## Cập nhật INT-01 ngày 04/12/2026
+
+Nút **Phát hành khoản thu** mở khi kỳ có xe đủ điều kiện và đợt thu FEE-01 tương ứng. Backend tính lại phí theo giá campaign của từng loại, kiểm tra mã xác nhận và gọi `BillIssuanceService` cho từng hộ và loại xe. Bảng hiển thị trạng thái và số tiền bill đã lưu. Chi tiết API, kết quả HTTP, Chrome và đối soát snapshot ở [INT-01](int-01.md).
+
+Chrome phát hành 1 bill xe máy và 1 bill ô tô, tổng **1.381.400 VND** bằng preview. Lần phát hành lại trả về 2 khoản đã tồn tại. MySQL 8.4.13 xác nhận số lượng mỗi bill là 1 và đơn giá snapshot tương ứng **81.000 VND** và **1.300.400 VND**.
 
 ## Phạm vi đã triển khai
 
@@ -63,7 +69,7 @@ bills before preview=0, after preview=0
 2. Tại `Backend/`, chạy `.\mvnw.cmd -B package`. Lần kiểm thử đã dùng thêm `-o` và `-Dmaven.repo.local=<cache thử nghiệm>`. Chạy riêng ba nhóm bằng `.\mvnw.cmd -B "-Dtest=ParkingFeeHttpTests,VehicleHttpTests,ParkingHttpTests" test`.
 3. Khởi động Backend thử với tài khoản admin thử. Trỏ `REACT_APP_API_BASE_URL` về Backend đó rồi chạy `npm.cmd run build` tại `FrontEnd/`. Phục vụ bản build tại `http://localhost:3000` với fallback `index.html`. Đăng nhập, mở `/admin/parking` và thử các kỳ có hợp đồng đủ điều kiện, hết hiệu lực và không có dữ liệu.
 
-## Trạng thái FEE-01 và giới hạn
+## Trạng thái tại bản preview ngày 03/12 và giới hạn của dữ liệu nguồn
 
 - `origin/feature/7-fee-campaigns` có `BillIssuanceService.issueBill(IssueBillCommand)` tại `b81786a`. Commit này chưa là tổ tiên của HEAD. `BillService` trên nhánh hiện tại chủ yếu phục vụ khoản thu legacy và thiếu interface phát hành V3. Tích hợp thực tế đang chờ service được đưa vào phiên bản làm việc và hai module thống nhất hợp đồng phát hành.
 - Điểm nối sau khi có service gồm hai đợt thu tương ứng `MOTORBIKE_PARKING` và `CAR_PARKING`, đúng kỳ và giá, một lệnh cho mỗi hộ và mỗi đợt có số xe dương. Khi mở phát hành cần kiểm tra lại eligibility, đợt và giá trên server trong giao dịch, dùng `sourceKey` ổn định, xử lý retry và giao dịch đồng thời, đồng thời bảo toàn snapshot đã phát hành. Preview hiện chỉ tính số tiền tham khảo từ cấu hình tại thời điểm truy vấn.

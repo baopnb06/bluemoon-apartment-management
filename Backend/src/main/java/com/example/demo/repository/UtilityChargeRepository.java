@@ -32,6 +32,13 @@ public interface UtilityChargeRepository extends JpaRepository<UtilityCharge, Lo
         BigDecimal getAmount();
     }
 
+    interface IssuanceSource {
+        Long getHouseholdId();
+        String getFeeTypeCode();
+        LocalDate getBillingMonth();
+        BigDecimal getReportedAmount();
+    }
+
     String CHARGE_CONTEXT = """
             from UtilityCharge u join Household h on h.id = u.householdId
             join Apartment a on a.id = h.apartmentId
@@ -70,6 +77,25 @@ public interface UtilityChargeRepository extends JpaRepository<UtilityCharge, Lo
     List<HouseholdTypeTotal> totals(@Param("month") LocalDate month, @Param("householdId") Long householdId,
                                     @Param("feeType") String feeType, @Param("issued") Boolean issued,
                                     @Param("query") String query);
+
+    @Query("select count(u) " + CHARGE_CONTEXT + FILTERS + """
+            and u.billId is null and exists (
+                select 1 from FeeCampaign c where c.billingMonth = u.billingMonth and c.feeTypeCode = u.feeTypeCode
+                    and c.obligation = com.example.demo.enums.FeeObligation.MANDATORY
+                    and c.calculationBasis = com.example.demo.enums.CalculationBasis.PROVIDER_AMOUNT
+                    and c.status = com.example.demo.enums.FeeCampaignStatus.OPEN
+            )
+            """)
+    long countReadyToIssue(@Param("month") LocalDate month, @Param("householdId") Long householdId,
+                           @Param("feeType") String feeType, @Param("issued") Boolean issued,
+                           @Param("query") String query);
+
+    @Query("""
+            select u.householdId as householdId, u.feeTypeCode as feeTypeCode,
+                u.billingMonth as billingMonth, u.reportedAmount as reportedAmount
+            from UtilityCharge u where u.id = :id
+            """)
+    Optional<IssuanceSource> findIssuanceSource(@Param("id") long id);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select u from UtilityCharge u where u.id = :id")

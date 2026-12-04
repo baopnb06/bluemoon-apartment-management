@@ -1,6 +1,12 @@
 # UTL-01 — Kiểm thử quản lý điện, nước và Internet
 
-Ngày kiểm thử 03/12/2026. Nhánh `feature/utl-01-utilities`, HEAD `93ab51a`.
+Baseline kiểm thử ngày 03/12/2026 trên nhánh `feature/utl-01-utilities`, HEAD `93ab51a`. Kết quả baseline bên dưới phản ánh phiên bản CRUD ngày 03/12.
+
+## Cập nhật INT-01 ngày 04/12/2026
+
+Admin có thể chọn các bản nháp điện, nước và Internet có đợt thu `PROVIDER_AMOUNT` đang mở, sau đó xác nhận phát hành. Backend lấy tiền từ `reported_amount` và dùng `BillIssuanceService` để tạo bill và ghi `bill_id` trong cùng transaction. Giao diện hiển thị liên kết bill đã lưu và chuyển chứng từ sang chỉ xem. Chi tiết API, kết quả HTTP, Chrome, retry và rollback ở [INT-01](int-01.md).
+
+Chrome phát hành điện và Internet, đồng thời hiển thị chứng từ nước bị từ chối khi số tiền đã đổi sau lúc mở xác nhận. Sau khi tải lại và xác nhận, chứng từ nước phát hành thành công. MySQL 8.4.13 đối chiếu 3 liên kết `bill_id`, tổng **529.000 VND** và không có dòng lệch số tiền nhà cung cấp.
 
 ## Phạm vi triển khai
 
@@ -55,7 +61,7 @@ INTERNET        6                  63000                0
 bills before browser=0, after browser=0
 ```
 
-## Trạng thái tích hợp và giới hạn
+## Trạng thái tại bản CRUD ngày 03/12 và giới hạn của dữ liệu nguồn
 
 - `BillIssuanceService.issueBill(IssueBillCommand)` có tại `b81786a` trên `origin/feature/7-fee-campaigns`. Commit đó chưa là tổ tiên của HEAD. Nhánh hiện tại thiếu service phát hành V3. Nút phát hành bị vô hiệu hóa, API thống kê trả lý do, và luồng UTL-01 không tạo bill.
 - Điểm nối sau khi có FEE-01 là `utilityChargeId`, hộ, mã phí, tháng, đợt thu `PROVIDER_AMOUNT`, `reportedAmount` và `sourceKey` ổn định. Cần dùng service chung để kiểm tra và gắn bill cùng giao dịch, rồi xác minh retry, rollback, cạnh tranh và thông báo trước khi mở phát hành.

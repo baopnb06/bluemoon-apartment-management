@@ -1,9 +1,11 @@
 package com.example.demo.controller;
 
+import com.example.demo.dto.BillIssuanceDtos.IssueBillResult;
 import com.example.demo.dto.UtilityDtos.Charge;
 import com.example.demo.dto.UtilityDtos.CreateCharge;
 import com.example.demo.dto.UtilityDtos.Filters;
 import com.example.demo.dto.UtilityDtos.HouseholdOption;
+import com.example.demo.dto.UtilityDtos.IssueRequest;
 import com.example.demo.dto.UtilityDtos.Listing;
 import com.example.demo.dto.UtilityDtos.Notice;
 import com.example.demo.dto.UtilityDtos.Summary;
@@ -78,6 +80,11 @@ public class AdminUtilityChargeController {
     @PutMapping("/{id}")
     public Charge update(@PathVariable long id, @RequestBody Notice request) {
         return utilities.update(id, request);
+    }
+
+    @PostMapping("/{id}/issue")
+    public IssueBillResult issue(@PathVariable long id, @RequestBody IssueRequest request) {
+        return utilities.issue(id, request);
     }
 
     @DeleteMapping("/{id}")
