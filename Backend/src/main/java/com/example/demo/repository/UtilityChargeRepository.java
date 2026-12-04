@@ -7,6 +7,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -52,10 +53,12 @@ public interface UtilityChargeRepository extends JpaRepository<UtilityCharge, Lo
 
     @Query(value = ROW + CHARGE_CONTEXT + FILTERS + " order by u.billingMonth desc, u.id desc",
             countQuery = "select count(u) " + CHARGE_CONTEXT + FILTERS)
-    Page<Row> search(LocalDate month, Long householdId, String feeType, Boolean issued, String query, Pageable page);
+    Page<Row> search(@Param("month") LocalDate month, @Param("householdId") Long householdId,
+                     @Param("feeType") String feeType, @Param("issued") Boolean issued,
+                     @Param("query") String query, Pageable page);
 
     @Query(ROW + CHARGE_CONTEXT + " where u.id = :id")
-    Optional<Row> detail(long id);
+    Optional<Row> detail(@Param("id") long id);
 
     @Query("""
             select h.id as householdId, h.householdCode as householdCode, a.apartmentNumber as apartmentNumber,
@@ -64,9 +67,11 @@ public interface UtilityChargeRepository extends JpaRepository<UtilityCharge, Lo
             group by h.id, h.householdCode, a.apartmentNumber, u.feeTypeCode
             order by h.householdCode, h.id, u.feeTypeCode
             """)
-    List<HouseholdTypeTotal> totals(LocalDate month, Long householdId, String feeType, Boolean issued, String query);
+    List<HouseholdTypeTotal> totals(@Param("month") LocalDate month, @Param("householdId") Long householdId,
+                                    @Param("feeType") String feeType, @Param("issued") Boolean issued,
+                                    @Param("query") String query);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select u from UtilityCharge u where u.id = :id")
-    Optional<UtilityCharge> findLockedById(Long id);
+    Optional<UtilityCharge> findLockedById(@Param("id") Long id);
 }

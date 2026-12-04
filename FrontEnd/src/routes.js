@@ -38,6 +38,7 @@ import AdminVehicles from 'views/admin/vehicles';
 import AdminParking from 'views/admin/parking';
 import AdminUtilities from 'views/admin/utilities';
 import UserTable from 'views/admin/user';
+import FeeCampaignManagement from 'views/admin/feeCampaigns';
 import UserHomePage from 'views/user/homepage';
 import AdminHomePage from 'views/admin/homepage';
 // Admin routes
@@ -105,6 +106,13 @@ export const adminRoutes = [
     path: '/utilities',
     icon: <Icon as={MdElectricalServices} width="20px" height="20px" color="inherit" />,
     component: <AdminUtilities />,
+  },
+  {
+    name: 'Fee Campaigns',
+    layout: '/admin',
+    path: '/fee-campaigns',
+    icon: <Icon as={MdAttachMoney} width="20px" height="20px" color="inherit" />,
+    component: <FeeCampaignManagement />,
   },
 ];
 

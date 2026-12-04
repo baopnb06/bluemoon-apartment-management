@@ -5,6 +5,7 @@ import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -28,9 +29,14 @@ public interface HouseholdRepository extends JpaRepository<Household, Long> {
             where (:firstDay is null or (h.startDate <= :lastDay and (h.endDate is null or h.endDate > :firstDay)))
             order by h.householdCode, h.id
             """)
-    List<UtilityHouseholdOption> utilityOptions(LocalDate firstDay, LocalDate lastDay);
+    List<UtilityHouseholdOption> utilityOptions(@Param("firstDay") LocalDate firstDay,
+                                                @Param("lastDay") LocalDate lastDay);
 
     @Lock(LockModeType.PESSIMISTIC_READ)
     @Query("select h from Household h where h.id = :id")
-    Optional<Household> findForUtilityEntry(Long id);
+    Optional<Household> findForUtilityEntry(@Param("id") Long id);
+
+    @Query("SELECT h FROM Household h WHERE h.startDate <= :effectiveDate "
+            + "AND (h.endDate IS NULL OR h.endDate >= :effectiveDate) ORDER BY h.id")
+    List<Household> findEffectiveOn(@Param("effectiveDate") LocalDate effectiveDate);
 }
