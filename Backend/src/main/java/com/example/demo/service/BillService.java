@@ -13,6 +13,8 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+import org.springframework.http.HttpStatus;
 
 import com.example.demo.dto.BillDTO;
 import com.example.demo.enums.BillStatus;
@@ -312,6 +314,10 @@ public class BillService {
 
     @Transactional
     public void updateBill(Bill bill) {
+        Bill current = getBillById(bill.getId());
+        if (current != null && current.getBillingInvoiceId() != null) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Khoản thu đã thuộc hóa đơn và không thể sửa.");
+        }
         billRepository.updateBill(bill.getId(), bill.getApartmentNumber(), bill.getBillType(), bill.getAmount(), bill.getDueDate(), bill.getDescription(), bill.getStatus());
     }
 
@@ -319,6 +325,9 @@ public class BillService {
     public void deleteBill(Long id) {
         Bill bill = getBillById(id);
         if (bill != null) {
+            if (bill.getBillingInvoiceId() != null) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "Khoản thu đã thuộc hóa đơn và không thể xóa.");
+            }
             Apartment apartment = apartmentRepository.findByApartmentNumber(bill.getApartmentNumber());
             if (apartment != null) {
                 Set<Long> billIds = apartment.getBillIds();

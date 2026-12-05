@@ -1,5 +1,6 @@
-import { Box, SimpleGrid } from "@chakra-ui/react";
+import { Box, SimpleGrid, Tab, TabList, TabPanel, TabPanels, Tabs } from "@chakra-ui/react";
 import BillTable from "./BillTable";
+import AdminInvoices from "views/admin/invoices";
 import { useEffect, useState, useCallback, useRef } from "react";
 import axios from "axios";
 import { columnsBillDataColumns } from "./ColumnsData";
@@ -47,17 +48,26 @@ export default function Settings() {
 
   return (
     <Box pt={{ base: "130px", md: "80px", xl: "80px" }}>
-      <SimpleGrid
-        mb="20px"
-        columns={{ sm: 1, md: 1 }}
-        spacing={{ base: "20px", xl: "20px" }}
-      >
-        <BillTable
-          columnsConfig={columnsBillDataColumns}
-          tableData={tableComplaintData}
-          refreshData={fetchComplaintData}
-        />
-      </SimpleGrid>
+      <Tabs colorScheme="brand" variant="enclosed">
+        <TabList>
+          <Tab>Khoản thu (Bill)</Tab>
+          <Tab>Hóa đơn (Invoice)</Tab>
+        </TabList>
+        <TabPanels>
+          <TabPanel px={0}>
+            <SimpleGrid mb="20px" columns={{ sm: 1, md: 1 }} spacing={{ base: "20px", xl: "20px" }}>
+              <BillTable
+                columnsConfig={columnsBillDataColumns}
+                tableData={tableComplaintData}
+                refreshData={fetchComplaintData}
+              />
+            </SimpleGrid>
+          </TabPanel>
+          <TabPanel px={0}>
+            <AdminInvoices embedded />
+          </TabPanel>
+        </TabPanels>
+      </Tabs>
     </Box>
   );
 }

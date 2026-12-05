@@ -20,7 +20,7 @@ import static org.springframework.http.HttpStatus.CONFLICT;
 import static org.springframework.http.HttpStatus.INTERNAL_SERVER_ERROR;
 
 @Order(Ordered.HIGHEST_PRECEDENCE)
-@RestControllerAdvice(assignableTypes = {AdminFeeTypeController.class, AdminFeeCampaignController.class})
+@RestControllerAdvice(assignableTypes = {AdminFeeTypeController.class, AdminFeeCampaignController.class, AdminInvoiceController.class})
 public class FeeExceptionHandler {
     @ExceptionHandler(ResponseStatusException.class)
     ProblemDetail handleBusinessError(ResponseStatusException error) {

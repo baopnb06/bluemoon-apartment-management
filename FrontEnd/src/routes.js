@@ -13,7 +13,6 @@ import {
   MdReceiptLong,
   MdWaterDrop,
   MdElectricalServices,
-  MdLibraryBooks,
   MdSell,
   MdPeople,
   MdNotifications,

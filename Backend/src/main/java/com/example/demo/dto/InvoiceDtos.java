@@ -1,0 +1,29 @@
+package com.example.demo.dto;
+
+import com.example.demo.enums.BillStatus;
+import com.example.demo.enums.InvoiceStatus;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.List;
+
+public final class InvoiceDtos {
+    private InvoiceDtos() {}
+
+    public record CreateRequest(@NotNull Long householdId, @NotNull Long apartmentId,
+                                @NotEmpty List<@NotNull Long> billIds,
+                                @NotBlank String idempotencyKey, String description, LocalDate dueDate) {}
+
+    public record BillItem(Long id, String apartmentNumber, String billType, String description,
+                           LocalDate dueDate, BillStatus status, String amountDue,
+                           String feeTypeCode, LocalDate billingMonth) {}
+
+    public record InvoiceView(Long id, String invoiceNumber, Long householdId, String householdCode,
+                              Long apartmentId, String apartmentNumber, InvoiceStatus status,
+                              String totalAmount, String description, LocalDateTime createdAt,
+                              LocalDate dueDate, List<BillItem> bills) {}
+    public record HouseholdOption(Long id, Long apartmentId, String householdCode, String apartmentNumber) {}
+}

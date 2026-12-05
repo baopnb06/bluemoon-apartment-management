@@ -59,6 +59,37 @@ public interface BillRepository extends JpaRepository<Bill, Long>, JpaSpecificat
 
     List<Bill> findByBillingInvoiceIdOrderById(Long invoiceId);
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT b FROM Bill b WHERE b.id IN :ids ORDER BY b.id ASC")
+    List<Bill> lockByIdsAscending(@Param("ids") Collection<Long> ids);
+
+    @Query("""
+            SELECT b FROM Bill b LEFT JOIN FeeCampaign c ON c.id = b.campaignId
+            WHERE (:billingMonth IS NULL OR c.billingMonth = :billingMonth)
+              AND (:householdId IS NULL OR b.householdId = :householdId)
+              AND (:apartmentId IS NULL OR EXISTS (
+                  SELECT 1 FROM Household h WHERE h.id = b.householdId AND h.apartmentId = :apartmentId))
+              AND (:feeTypeCode IS NULL OR c.feeTypeCode = :feeTypeCode)
+              AND (:status IS NULL OR b.status = :status)
+            ORDER BY b.id DESC
+            """)
+    List<Bill> filterBillingBills(@Param("billingMonth") LocalDate billingMonth,
+                                  @Param("householdId") Long householdId,
+                                  @Param("apartmentId") Long apartmentId,
+                                  @Param("feeTypeCode") String feeTypeCode,
+                                  @Param("status") BillStatus status);
+
+    @Query("""
+            SELECT b FROM Bill b LEFT JOIN FeeCampaign c ON c.id = b.campaignId
+            WHERE b.householdId = :householdId AND b.obligation = com.example.demo.enums.FeeObligation.MANDATORY
+              AND b.billingInvoiceId IS NULL AND b.amountDue IS NOT NULL
+              AND b.status = com.example.demo.enums.BillStatus.UNPAID
+              AND (:billingMonth IS NULL OR c.billingMonth = :billingMonth)
+            ORDER BY b.id ASC
+            """)
+    List<Bill> findAvailableMandatory(@Param("householdId") Long householdId,
+                                      @Param("billingMonth") LocalDate billingMonth);
+
     List<Bill> findAllByCampaignIdIsNull();
 
     Optional<Bill> findByIdAndCampaignIdIsNull(Long id);
