@@ -1,6 +1,6 @@
 # FEE-03 implementation status
 
-Updated: 2026-12-05 (UTC+07:00)
+Updated: 2026-12-06 (UTC+07:00)
 
 ## Implemented
 
@@ -13,7 +13,20 @@ Updated: 2026-12-05 (UTC+07:00)
 
 ## Verification status
 
-Implementation has not been built or exercised in this task. Maven tests, frontend build, and database concurrency/rollback checks remain **NOT RUN**; do not treat this document as acceptance evidence. The relevant schema contract is V3, and no migration was changed.
+All verification below used synthetic fixture values and a disposable MySQL 8.4.13 container on `127.0.0.1:3318`, schema `bluemoon_fee03_test`, backed by container `tmpfs`. It was separate from the application database on port 3307. The test DB applied V1, V2, and V3 migrations; demo and admin bootstrap seeds were disabled. No real resident data was used.
+
+| Check | Result |
+|---|---|
+| Invoice amount equals child `amount_due` sum | **PASS**. Integration test created a two-bill invoice for 350,000 and compared invoice total with MySQL `SUM(amount_due)`. |
+| Mixed households rejected | **PASS**. Service returns HTTP 400 for a bill set spanning two households. |
+| Voluntary contribution rejected | **PASS**. Service returns HTTP 400 for a `VOLUNTARY` bill. |
+| Bill already attached to another invoice rejected | **PASS**. Service returns HTTP 409. |
+| Concurrent identical bill-set requests | **PASS**. Two barrier-synchronized threads returned the same invoice ID; one invoice and two child links were persisted. |
+| Rollback after invoice insert when child assignment fails | **PASS**. Forced failure during `saveAllAndFlush` left neither the invoice row nor any assigned child bill. |
+| Full Backend Maven suite | **PASS** on JDK 17. `mvnw.cmd -B test`: 93 tests, 0 failures, 0 errors, 0 skipped. |
+| Frontend production build | **PASS**. `npm.cmd run build`; CRA reports existing ESLint warnings in other files. |
+
+FEE-03 cases are implemented in `Backend/src/test/java/com/example/demo/service/InvoiceServiceIntegrationTests.java`. The database was isolated from the primary application DB and its temporary container was removed after the run.
 
 ## Notes
 
