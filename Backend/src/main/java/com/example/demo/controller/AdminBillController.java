@@ -70,15 +70,7 @@ public class AdminBillController {
     @PostMapping("/{id}/confirm-payment")
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<?> confirmPayment(@PathVariable Long id) {
-        try {
-            Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-            String username = authentication.getName();
-            
-            Bill bill = billService.confirmPayment(id, username, true);
-            return ResponseEntity.ok(bill);
-        } catch (Exception e) {
-            return ResponseEntity.badRequest().body(e.getMessage());
-        }
+        return ResponseEntity.status(410).body("Endpoint cũ đã bị vô hiệu hóa. Ghi nhận qua POST /api/admin/payments để tạo ledger.");
     }
     
 }

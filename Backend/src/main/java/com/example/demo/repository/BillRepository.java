@@ -90,6 +90,14 @@ public interface BillRepository extends JpaRepository<Bill, Long>, JpaSpecificat
     List<Bill> findAvailableMandatory(@Param("householdId") Long householdId,
                                       @Param("billingMonth") LocalDate billingMonth);
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT b FROM Bill b WHERE b.billingInvoiceId = :invoiceId ORDER BY b.id")
+    List<Bill> findLockedByBillingInvoiceIdOrderById(@Param("invoiceId") Long invoiceId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT b FROM Bill b WHERE b.id = :id")
+    Optional<Bill> findLockedById(@Param("id") Long id);
+
     List<Bill> findAllByCampaignIdIsNull();
 
     Optional<Bill> findByIdAndCampaignIdIsNull(Long id);

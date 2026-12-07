@@ -4,6 +4,7 @@ import AdminInvoices from "views/admin/invoices";
 import { useEffect, useState, useCallback, useRef } from "react";
 import axios from "axios";
 import { columnsBillDataColumns } from "./ColumnsData";
+import AdminFeePayments from "./AdminFeePayments";
 
 const API_BASE_URL = process.env.REACT_APP_API_BASE_URL;
 
@@ -52,6 +53,7 @@ export default function Settings() {
         <TabList>
           <Tab>Khoản thu (Bill)</Tab>
           <Tab>Hóa đơn (Invoice)</Tab>
+          <Tab>Thanh toán</Tab>
         </TabList>
         <TabPanels>
           <TabPanel px={0}>
@@ -65,6 +67,9 @@ export default function Settings() {
           </TabPanel>
           <TabPanel px={0}>
             <AdminInvoices embedded />
+          </TabPanel>
+          <TabPanel px={0}>
+            <AdminFeePayments />
           </TabPanel>
         </TabPanels>
       </Tabs>

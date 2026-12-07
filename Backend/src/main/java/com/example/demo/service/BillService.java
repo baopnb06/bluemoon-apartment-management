@@ -465,39 +465,9 @@ public class BillService {
 
     @Transactional
     public Bill confirmPayment(Long billId, String username, boolean isAdmin) {
-        if (!isAdmin) {
-            throw new RuntimeException("Chỉ admin mới có quyền xác nhận thanh toán thủ công");
-        }
-        
-        Bill bill = billRepository.findByIdAndCampaignIdIsNull(billId)
-            .orElseThrow(() -> new RuntimeException("Không tìm thấy hóa đơn"));
-        
-        if (bill.isPaid()) {
-            throw new RuntimeException("Hóa đơn đã được thanh toán");
-        }
-        
-        // Kiểm tra trạng thái thanh toán thực tế trên SePay (maybe ko can thiet :))
-        // try {
-        //     boolean isPaid = checkPaymentStatusOnSepay(bill);
-        //     if (!isPaid) {
-        //         throw new RuntimeException("Không tìm thấy giao dịch thanh toán cho hóa đơn này trên SePay");
-        //     }
-        // } catch (Exception e) {
-        //     throw new RuntimeException("Lỗi khi kiểm tra thanh toán: " + e.getMessage());
-        // }
-
-        bill.setStatus(BillStatus.PAID);
-        bill.setPaymentError(null);
-        bill.setLastCheckTime(LocalDateTime.now());
-        billRepository.save(bill);
-        
-        System.out.println("Admin " + username + " đã xác nhận thanh toán cho hóa đơn ID: " + billId);
-        
-        sendPaymentConfirmation(bill);
-        
-        return bill;
+        throw new UnsupportedOperationException("Manual paid status is disabled; record through PaymentLedgerService");
     }
-    
+
     private boolean checkPaymentStatusOnSepay(Bill bill) {
         // TODO: Gọi API SePay để kiểm tra trạng thái thanh toán
         

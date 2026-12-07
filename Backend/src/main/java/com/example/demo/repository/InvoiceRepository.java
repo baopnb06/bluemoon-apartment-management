@@ -3,6 +3,8 @@ package com.example.demo.repository;
 import com.example.demo.entity.Invoice;
 import com.example.demo.enums.InvoiceStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
+import jakarta.persistence.LockModeType;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -31,4 +33,8 @@ public interface InvoiceRepository extends JpaRepository<Invoice, Long> {
     List<Invoice> search(@Param("householdId") Long householdId, @Param("apartmentId") Long apartmentId,
                          @Param("status") InvoiceStatus status, @Param("billingMonth") java.time.LocalDate billingMonth,
                          @Param("q") String q);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT i FROM Invoice i WHERE i.id = :id")
+    Optional<Invoice> findLockedById(@Param("id") Long id);
 }

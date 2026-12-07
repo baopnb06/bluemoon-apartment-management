@@ -161,15 +161,8 @@ public class BillAPIController {
 
     @PostMapping("/{id}/mark-paid")
     public Map<String, String> markBillAsPaid(@PathVariable Long id) {
-        Bill bill = billService.getBillById(id);
-        if (bill == null) {
-            throw new IllegalArgumentException("Bill not found with ID: " + id);
-        }
-
-        bill.setStatus(BillStatus.PAID);
-        billService.save(bill);
-        
-        return Map.of("status", "success", "message", "Bill marked as paid successfully");
+        throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.GONE,
+                "Endpoint cũ đã bị vô hiệu hóa. Ghi nhận thanh toán qua ledger admin.");
     }
     
     @DeleteMapping("/{id}")
@@ -197,4 +190,4 @@ public class BillAPIController {
         return bill != null ? ResponseEntity.ok(bill) : ResponseEntity.notFound().build();
     }
     
-} 
+}
