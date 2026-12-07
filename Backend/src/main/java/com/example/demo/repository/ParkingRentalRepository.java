@@ -121,4 +121,13 @@ public interface ParkingRentalRepository extends JpaRepository<ParkingRental, Lo
             SELECT id FROM parking_rentals WHERE parking_lot_id = :lotId ORDER BY id LIMIT 1 FOR UPDATE
             """, nativeQuery = true)
     List<Long> lockLotHistory(long lotId);
+
+    @Query(value = """
+            SELECT id FROM parking_rentals FORCE INDEX (ix_parking_rentals_household_dates)
+            WHERE household_id = :householdId AND status <> 'CANCELLED'
+              AND (starts_on < :newStart
+                   OR (:newEnd IS NOT NULL AND (ends_on IS NULL OR ends_on > :newEnd)))
+            ORDER BY id LIMIT 1 FOR UPDATE
+            """, nativeQuery = true)
+    List<Long> lockConflictingForHousehold(long householdId, LocalDate newStart, LocalDate newEnd);
 }

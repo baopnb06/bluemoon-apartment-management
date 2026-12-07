@@ -2,8 +2,10 @@ package com.example.demo.repository;
 import com.example.demo.entity.Apartment;
 import com.example.demo.enums.ApartmentStatus;
 import com.example.demo.enums.ApartmentType;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -17,6 +19,12 @@ public interface ApartmentRepository extends JpaRepository<Apartment, Long>, Jpa
     @Query("SELECT a FROM Apartment a WHERE a.apartmentNumber = :apartmentNumber")
     Apartment findByApartmentNumber(@Param("apartmentNumber") String apartmentNumber);
     Optional<Apartment> findById(Long apartmentId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT a FROM Apartment a WHERE a.id = :id")
+    Optional<Apartment> findLockedById(@Param("id") Long id);
+
+    List<Apartment> findAllByOrderByApartmentNumberAscIdAsc();
     @Query("SELECT a FROM Apartment a WHERE :residentId MEMBER OF a.residentIds")
     List<Apartment> findByResidentIdsContaining(@Param("residentId") Long residentId);
     List<Apartment> findByFloor(Integer floorNumber);

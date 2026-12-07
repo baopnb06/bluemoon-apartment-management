@@ -100,4 +100,13 @@ public interface UtilityChargeRepository extends JpaRepository<UtilityCharge, Lo
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select u from UtilityCharge u where u.id = :id")
     Optional<UtilityCharge> findLockedById(@Param("id") Long id);
+
+    @Query(value = """
+            SELECT id FROM utility_charges
+            WHERE household_id = :householdId
+              AND (LAST_DAY(billing_month) < :newStart
+                   OR (:newEnd IS NOT NULL AND billing_month >= :newEnd))
+            ORDER BY id LIMIT 1 FOR UPDATE
+            """, nativeQuery = true)
+    List<Long> lockConflictingForHousehold(long householdId, LocalDate newStart, LocalDate newEnd);
 }

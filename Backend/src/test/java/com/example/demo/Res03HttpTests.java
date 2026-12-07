@@ -1,0 +1,211 @@
+package com.example.demo;
+
+import com.example.demo.service.JwtService;
+import com.fasterxml.jackson.databind.JsonNode;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.web.client.TestRestTemplate;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.ResponseEntity;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.support.GeneratedKeyHolder;
+
+import java.sql.Statement;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.http.HttpMethod.GET;
+import static org.springframework.http.HttpMethod.POST;
+import static org.springframework.http.HttpStatus.BAD_REQUEST;
+import static org.springframework.http.HttpStatus.CONFLICT;
+import static org.springframework.http.HttpStatus.CREATED;
+import static org.springframework.http.HttpStatus.FORBIDDEN;
+import static org.springframework.http.HttpStatus.OK;
+
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+class Res03HttpTests {
+    private static final String API = "/api/admin/residence-events";
+    private static final LocalDate TODAY = LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh"));
+
+    @Autowired private JdbcTemplate jdbc;
+    @Autowired private TestRestTemplate http;
+    @Autowired private JwtService jwt;
+
+    private final List<Long> apartments = new ArrayList<>();
+    private final List<Long> residents = new ArrayList<>();
+    private final List<Long> households = new ArrayList<>();
+    private final List<String> users = new ArrayList<>();
+    private final String prefix = "R3_" + UUID.randomUUID().toString().substring(0, 6).toUpperCase();
+
+    @AfterEach
+    void cleanup() {
+        for (Long hid : households) {
+            jdbc.update("DELETE FROM residence_events WHERE membership_id IN (SELECT id FROM memberships WHERE household_id = ?)", hid);
+            jdbc.update("DELETE FROM memberships WHERE household_id = ?", hid);
+            jdbc.update("DELETE FROM households WHERE id = ?", hid);
+        }
+        for (Long aid : apartments) {
+            jdbc.update("DELETE FROM apartments WHERE id = ?", aid);
+        }
+        for (Long rid : residents) {
+            jdbc.update("DELETE FROM residents WHERE id = ?", rid);
+        }
+        for (String u : users) {
+            jdbc.update("DELETE FROM users WHERE name = ?", u);
+        }
+    }
+
+    @Test
+    void enforcesAdminAuthorization() {
+        ResponseEntity<JsonNode> res = http.exchange(
+                API, GET, new HttpEntity<>(authHeaders("USER")), JsonNode.class);
+        assertThat(res.getStatusCode()).isEqualTo(FORBIDDEN);
+    }
+
+    @Test
+    void recordsTemporaryAbsenceRelationshipChangeAndMoveOutAtomically() {
+        HttpHeaders admin = authHeaders("ADMIN");
+        long aptId = insertApartment(prefix + "-301");
+        apartments.add(aptId);
+        long hhId = insertHousehold(aptId, prefix + "-HH1");
+        households.add(hhId);
+        long headId = insertResident(prefix + " Head");
+        long memberId = insertResident(prefix + " Member");
+        residents.add(headId);
+        residents.add(memberId);
+
+        long headMemId = insertMembership(hhId, headId, "Chủ hộ", true, true);
+        long memberMemId = insertMembership(hhId, memberId, "Con", false, true);
+
+        // 1. TEMPORARY_ABSENCE without effectiveTo -> 400
+        Map<String, Object> badTemp = new LinkedHashMap<>();
+        badTemp.put("membershipId", memberMemId);
+        badTemp.put("eventType", "TEMPORARY_ABSENCE");
+        badTemp.put("effectiveFrom", TODAY.toString());
+        ResponseEntity<JsonNode> badTempRes = http.exchange(API, POST, new HttpEntity<>(badTemp, admin), JsonNode.class);
+        assertThat(badTempRes.getStatusCode()).isEqualTo(BAD_REQUEST);
+
+        // 2. Valid TEMPORARY_ABSENCE -> 201, is_primary remains true
+        Map<String, Object> tempReq = new LinkedHashMap<>(badTemp);
+        tempReq.put("effectiveTo", TODAY.plusDays(10).toString());
+        tempReq.put("reason", "Công tác");
+        tempReq.put("destination", "Đà Nẵng");
+        ResponseEntity<JsonNode> tempRes = http.exchange(API, POST, new HttpEntity<>(tempReq, admin), JsonNode.class);
+        assertThat(tempRes.getStatusCode()).isEqualTo(CREATED);
+        Boolean isPrimary = jdbc.queryForObject("SELECT is_primary FROM memberships WHERE id = ?", Boolean.class, memberMemId);
+        assertThat(isPrimary).isTrue();
+
+        // 3. RELATIONSHIP_CHANGE for member -> 201, updates relationship_to_head
+        Map<String, Object> relReq = Map.of(
+                "membershipId", memberMemId,
+                "eventType", "RELATIONSHIP_CHANGE",
+                "effectiveFrom", TODAY.toString(),
+                "newRelationshipToHead", "Vợ/Chồng"
+        );
+        ResponseEntity<JsonNode> relRes = http.exchange(API, POST, new HttpEntity<>(relReq, admin), JsonNode.class);
+        assertThat(relRes.getStatusCode()).isEqualTo(CREATED);
+        String rel = jdbc.queryForObject("SELECT relationship_to_head FROM memberships WHERE id = ?", String.class, memberMemId);
+        assertThat(rel).isEqualTo("Vợ/Chồng");
+
+        // 4. MOVE_OUT for head while another member is active -> 409
+        Map<String, Object> headOut = Map.of(
+                "membershipId", headMemId,
+                "eventType", "MOVE_OUT",
+                "effectiveFrom", TODAY.toString()
+        );
+        ResponseEntity<JsonNode> headOutRes = http.exchange(API, POST, new HttpEntity<>(headOut, admin), JsonNode.class);
+        assertThat(headOutRes.getStatusCode()).isEqualTo(CONFLICT);
+
+        // 5. MOVE_OUT for member -> 201, sets end_date on membership
+        Map<String, Object> memOut = Map.of(
+                "membershipId", memberMemId,
+                "eventType", "MOVE_OUT",
+                "effectiveFrom", TODAY.plusDays(1).toString()
+        );
+        ResponseEntity<JsonNode> memOutRes = http.exchange(API, POST, new HttpEntity<>(memOut, admin), JsonNode.class);
+        assertThat(memOutRes.getStatusCode()).isEqualTo(CREATED);
+        LocalDate endDate = jdbc.queryForObject("SELECT end_date FROM memberships WHERE id = ?", LocalDate.class, memberMemId);
+        assertThat(endDate).isEqualTo(TODAY.plusDays(1));
+
+        // 6. Filter by householdId & eventType
+        ResponseEntity<JsonNode> listRes = http.exchange(
+                API + "?householdId=" + hhId + "&eventType=MOVE_OUT", GET, new HttpEntity<>(admin), JsonNode.class);
+        assertThat(listRes.getStatusCode()).isEqualTo(OK);
+        assertThat(listRes.getBody().get("items")).hasSize(1);
+    }
+
+    private HttpHeaders authHeaders(String role) {
+        String username = prefix + "-" + role.toLowerCase() + "-" + UUID.randomUUID().toString().substring(0, 4);
+        jdbc.update("INSERT INTO users (name, password, role, activation) VALUES (?, ?, ?, 1)",
+                username, "fixture-not-used-for-login", role);
+        users.add(username);
+        String token = jwt.generateToken(username, "ROLE_" + role);
+        HttpHeaders headers = new HttpHeaders();
+        headers.setBearerAuth(token);
+        return headers;
+    }
+
+    private long insertApartment(String number) {
+        GeneratedKeyHolder kh = new GeneratedKeyHolder();
+        jdbc.update(con -> {
+            var ps = con.prepareStatement(
+                    "INSERT INTO apartments (apartment_number, room_number, floor, area, status, type) VALUES (?, '301', 3, 80.0, 'OCCUPIED', 'STANDARD')",
+                    Statement.RETURN_GENERATED_KEYS);
+            ps.setString(1, number);
+            return ps;
+        }, kh);
+        return kh.getKey().longValue();
+    }
+
+    private long insertHousehold(long apartmentId, String code) {
+        GeneratedKeyHolder kh = new GeneratedKeyHolder();
+        jdbc.update(con -> {
+            var ps = con.prepareStatement(
+                    "INSERT INTO households (apartment_id, household_code, start_date) VALUES (?, ?, ?)",
+                    Statement.RETURN_GENERATED_KEYS);
+            ps.setLong(1, apartmentId);
+            ps.setString(2, code);
+            ps.setObject(3, TODAY.minusDays(5));
+            return ps;
+        }, kh);
+        return kh.getKey().longValue();
+    }
+
+    private long insertResident(String fullName) {
+        GeneratedKeyHolder kh = new GeneratedKeyHolder();
+        jdbc.update(con -> {
+            var ps = con.prepareStatement(
+                    "INSERT INTO residents (full_name, role, status) VALUES (?, 'RESIDENT', 'THUONGTRU')",
+                    Statement.RETURN_GENERATED_KEYS);
+            ps.setString(1, fullName);
+            return ps;
+        }, kh);
+        return kh.getKey().longValue();
+    }
+
+    private long insertMembership(long householdId, long residentId, String rel, boolean head, boolean primary) {
+        GeneratedKeyHolder kh = new GeneratedKeyHolder();
+        jdbc.update(con -> {
+            var ps = con.prepareStatement(
+                    "INSERT INTO memberships (household_id, resident_id, relationship_to_head, is_head, is_primary, start_date) VALUES (?, ?, ?, ?, ?, ?)",
+                    Statement.RETURN_GENERATED_KEYS);
+            ps.setLong(1, householdId);
+            ps.setLong(2, residentId);
+            ps.setString(3, rel);
+            ps.setBoolean(4, head);
+            ps.setBoolean(5, primary);
+            ps.setObject(6, TODAY.minusDays(5));
+            return ps;
+        }, kh);
+        return kh.getKey().longValue();
+    }
+}

@@ -26,6 +26,12 @@ public interface ResidentRepository extends JpaRepository<Resident, Long> {
 
     Optional<Resident> findById(Long Id);
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT r FROM Resident r WHERE r.id IN :ids ORDER BY r.id ASC")
+    List<Resident> findLockedByIdInOrdered(@Param("ids") java.util.Collection<Long> ids);
+
+    List<Resident> findAllByOrderByFullNameAscIdAsc();
+
     Set<Resident> findByIdIn(Set<Long> residentIds);
 
     @Modifying

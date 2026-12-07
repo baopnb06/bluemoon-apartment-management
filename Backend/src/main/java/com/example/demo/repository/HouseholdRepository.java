@@ -2,6 +2,8 @@ package com.example.demo.repository;
 
 import com.example.demo.entity.Household;
 import jakarta.persistence.LockModeType;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
@@ -13,6 +15,46 @@ import java.util.Optional;
 
 public interface HouseholdRepository extends JpaRepository<Household, Long> {
     Optional<Household> findByHouseholdCode(String householdCode);
+
+    Optional<Household> findByHouseholdCodeIgnoreCase(String householdCode);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select h from Household h where h.id = :id")
+    Optional<Household> findLockedById(@Param("id") Long id);
+
+    List<Household> findByApartmentIdOrderByStartDateAscIdAsc(Long apartmentId);
+
+    interface HouseholdRow {
+        Household getHousehold();
+        String getApartmentNumber();
+    }
+
+    String SEARCH_BASE = """
+            from Household h join Apartment a on a.id = h.apartmentId
+            where (:apartmentId is null or h.apartmentId = :apartmentId)
+              and (:status is null
+                   or (:status = 'SCHEDULED' and h.startDate > :today)
+                   or (:status = 'ACTIVE' and h.startDate <= :today
+                       and (h.endDate is null or h.endDate > :today))
+                   or (:status = 'ENDED' and h.endDate is not null and h.endDate <= :today))
+              and (:query is null
+                   or locate(lower(:query), lower(h.householdCode)) > 0
+                   or locate(lower(:query), lower(a.apartmentNumber)) > 0
+                   or locate(lower(:query), lower(coalesce(h.contactPhone, ''))) > 0
+                   or exists (
+                       select 1 from Membership m join Resident r on r.id = m.residentId
+                       where m.householdId = h.id and locate(lower(:query), lower(r.fullName)) > 0
+                   ))
+            """;
+
+    @Query(value = "select h as household, a.apartmentNumber as apartmentNumber " + SEARCH_BASE
+            + " order by case when h.endDate is null then 0 else 1 end, h.startDate desc, h.id desc",
+            countQuery = "select count(h) " + SEARCH_BASE)
+    Page<HouseholdRow> search(@Param("query") String query,
+                              @Param("apartmentId") Long apartmentId,
+                              @Param("status") String status,
+                              @Param("today") LocalDate today,
+                              Pageable page);
 
     interface UtilityHouseholdOption {
         Long getId();

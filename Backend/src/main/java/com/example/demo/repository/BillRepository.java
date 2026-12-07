@@ -159,4 +159,14 @@ public interface BillRepository extends JpaRepository<Bill, Long>, JpaSpecificat
     
     @Query("SELECT b FROM Bill b WHERE b.dueDate < :dueDate AND b.status = :status AND b.campaignId IS NULL")
     List<Bill> findBillsWithDueDateApproaching(@Param("dueDate") LocalDate dueDate, @Param("status") BillStatus status);
+
+    @Query(value = """
+            SELECT b.id FROM bills b
+            JOIN fee_campaigns c ON c.id = b.campaign_id
+            WHERE b.household_id = :householdId
+              AND (LAST_DAY(c.billing_month) < :newStart
+                   OR (:newEnd IS NOT NULL AND c.billing_month >= :newEnd))
+            ORDER BY b.id LIMIT 1 FOR UPDATE
+            """, nativeQuery = true)
+    List<Long> lockConflictingForHousehold(long householdId, LocalDate newStart, LocalDate newEnd);
 }

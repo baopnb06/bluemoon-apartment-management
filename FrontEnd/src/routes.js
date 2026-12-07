@@ -20,6 +20,7 @@ import {
   MdExplore,
   MdLocationCity,
   MdDirectionsCar,
+  MdGroups,
 } from 'react-icons/md';
 
 // Admin, user Imports
@@ -34,6 +35,7 @@ import VerifySignUpCentered from 'views/auth/verify';
 import ForgotSignUpCentered from 'views/auth/forgotPassword';
 import VerifyForgotSignUpCentered from 'views/auth/verifyForgot';
 import AdminApartment from 'views/admin/apartment';
+import AdminHouseholds from 'views/admin/households';
 import AdminVehicles from 'views/admin/vehicles';
 import AdminParking from 'views/admin/parking';
 import AdminUtilities from 'views/admin/utilities';
@@ -71,6 +73,13 @@ export const adminRoutes = [
     path: '/apartment',
     icon: <Icon as={MdHome} width="20px" height="20px" color="inherit" />,
     component: <AdminApartment />,
+  },
+  {
+    name: 'Quản lý hộ gia đình',
+    layout: '/admin',
+    path: '/households',
+    icon: <Icon as={MdGroups} width="20px" height="20px" color="inherit" />,
+    component: <AdminHouseholds />,
   },
   {
     name: 'Resident Management',
