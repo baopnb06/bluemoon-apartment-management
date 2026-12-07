@@ -4,8 +4,13 @@ import com.example.demo.dto.InvoiceDtos.CreateRequest;
 import com.example.demo.dto.InvoiceDtos.InvoiceView;
 import com.example.demo.dto.InvoiceDtos.BillItem;
 import com.example.demo.dto.InvoiceDtos.HouseholdOption;
+import com.example.demo.dto.InvoiceDtos.PayerOption;
 import com.example.demo.enums.BillStatus;
 import com.example.demo.enums.InvoiceStatus;
+import com.example.demo.entity.Invoice;
+import com.example.demo.repository.InvoiceRepository;
+import com.example.demo.repository.MembershipRepository;
+import com.example.demo.repository.ResidentRepository;
 import com.example.demo.service.InvoiceService;
 import com.example.demo.repository.HouseholdRepository;
 import jakarta.validation.Valid;
@@ -14,6 +19,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.YearMonth;
+import java.time.LocalDate;
 import java.util.List;
 
 @RestController
@@ -22,9 +28,17 @@ import java.util.List;
 public class AdminInvoiceController {
     private final InvoiceService service;
     private final HouseholdRepository households;
-    public AdminInvoiceController(InvoiceService service, HouseholdRepository households) {
+    private final InvoiceRepository invoices;
+    private final MembershipRepository memberships;
+    private final ResidentRepository residents;
+    public AdminInvoiceController(InvoiceService service, HouseholdRepository households,
+                                  InvoiceRepository invoices, MembershipRepository memberships,
+                                  ResidentRepository residents) {
         this.service = service;
         this.households = households;
+        this.invoices = invoices;
+        this.memberships = memberships;
+        this.residents = residents;
     }
 
     @GetMapping("/households")
@@ -62,6 +76,24 @@ public class AdminInvoiceController {
 
     @GetMapping("/{id}")
     public InvoiceView get(@PathVariable long id) { return service.get(id); }
+
+    @GetMapping("/{id}/payers")
+    public List<PayerOption> payers(@PathVariable long id) {
+        Invoice invoice = invoices.findById(id).orElseThrow(() ->
+                new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND, "Không tìm thấy hóa đơn."));
+        List<MembershipRepository.HouseholdResidentOption> householdResidents =
+                memberships.findCurrentResidentsByHouseholdId(invoice.getHouseholdId(), LocalDate.now());
+        Long defaultId = invoice.getPayerResidentId();
+        if (defaultId == null && !householdResidents.isEmpty()) defaultId = householdResidents.get(0).getId();
+        Long finalDefaultId = defaultId;
+        List<PayerOption> options = householdResidents.stream().map(r -> new PayerOption(r.getId(), r.getFullName(), r.getEmail(),
+                r.getId().equals(finalDefaultId))).collect(java.util.stream.Collectors.toCollection(java.util.ArrayList::new));
+        if (invoice.getPayerResidentId() != null && options.stream().noneMatch(o -> o.id().equals(invoice.getPayerResidentId()))) {
+            residents.findById(invoice.getPayerResidentId()).ifPresent(r -> options.add(0,
+                    new PayerOption(r.getId(), r.getFullName(), r.getEmail(), true)));
+        }
+        return options;
+    }
 
     @PostMapping("/{id}/issue")
     public InvoiceView issue(@PathVariable long id) { return service.transition(id, InvoiceStatus.ISSUED); }

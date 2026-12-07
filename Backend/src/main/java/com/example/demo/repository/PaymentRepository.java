@@ -18,6 +18,10 @@ public interface PaymentRepository extends JpaRepository<Payment, Long> {
 
     List<Payment> findByPayerResidentIdOrderByPaidAtDesc(Long payerResidentId);
 
+    List<Payment> findByPayerResidentIdOrderByPaidAtDescIdDesc(Long payerResidentId);
+
+    List<Payment> findByInvoiceIdInOrderByPaidAtDescIdDesc(java.util.Collection<Long> invoiceIds);
+
     Optional<Payment> findByIdempotencyKey(String idempotencyKey);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)

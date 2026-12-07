@@ -14,12 +14,14 @@ import com.example.demo.repository.BillRepository;
 import com.example.demo.repository.InvoiceRepository;
 import com.example.demo.repository.PaymentRepository;
 import com.example.demo.repository.ResidentRepository;
+import com.example.demo.repository.MembershipRepository;
 import com.example.demo.security.AccountPrincipal;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.data.domain.PageRequest;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
@@ -29,9 +31,12 @@ public class PaymentLedgerService {
     private final InvoiceRepository invoices;
     private final BillRepository bills;
     private final ResidentRepository residents;
+    private final MembershipRepository memberships;
 
-    public PaymentLedgerService(PaymentRepository payments, InvoiceRepository invoices, BillRepository bills, ResidentRepository residents) {
-        this.payments = payments; this.invoices = invoices; this.bills = bills; this.residents = residents;
+    public PaymentLedgerService(PaymentRepository payments, InvoiceRepository invoices, BillRepository bills,
+                                ResidentRepository residents, MembershipRepository memberships) {
+        this.payments = payments; this.invoices = invoices; this.bills = bills;
+        this.residents = residents; this.memberships = memberships;
     }
 
     @Transactional
@@ -78,8 +83,12 @@ public class PaymentLedgerService {
         }
         if (total.compareTo(invoice.getTotalAmount()) != 0 || total.compareTo(r.amount()) != 0)
             throw new IllegalArgumentException("Số tiền phải khớp chính xác tổng Invoice: " + total.toPlainString());
-        if (invoice.getPayerResidentId() != null && !invoice.getPayerResidentId().equals(r.payerResidentId()))
-            throw new IllegalArgumentException("Người nộp không khớp payer của Invoice");
+        boolean invoicePayer = r.payerResidentId().equals(invoice.getPayerResidentId());
+        if (!invoicePayer && invoice.getHouseholdId() != null && !memberships.existsCurrentMembership(
+                invoice.getHouseholdId(), r.payerResidentId(), LocalDate.now()))
+            throw new IllegalArgumentException("Người thanh toán phải là cư dân hiện tại trong cùng hộ với Invoice");
+        invoice.setPayerResidentId(r.payerResidentId());
+        residents.findById(r.payerResidentId()).ifPresent(resident -> invoice.setResidentNameSnapshot(resident.getFullName()));
         invoice.setStatus(InvoiceStatus.PAID);
         invoiceBills.forEach(b -> b.setStatus(BillStatus.PAID));
         return null;

@@ -29,14 +29,17 @@ public class InvoiceService {
     private final HouseholdRepository households;
     private final ApartmentRepository apartments;
     private final FeeCampaignRepository campaigns;
+    private final NotificationService notificationService;
 
     public InvoiceService(InvoiceRepository invoices, BillRepository bills, HouseholdRepository households,
-                          ApartmentRepository apartments, FeeCampaignRepository campaigns) {
+                          ApartmentRepository apartments, FeeCampaignRepository campaigns,
+                          NotificationService notificationService) {
         this.invoices = invoices;
         this.bills = bills;
         this.households = households;
         this.apartments = apartments;
         this.campaigns = campaigns;
+        this.notificationService = notificationService;
     }
 
     @Transactional(readOnly = true)
@@ -149,6 +152,12 @@ public class InvoiceService {
         }
         invoice.setStatus(target);
         invoices.save(invoice);
+        if (target == InvoiceStatus.ISSUED && notificationService != null) {
+            String apartmentNumber = apartments.findById(invoice.getApartmentId())
+                    .map(Apartment::getApartmentNumber)
+                    .orElse(null);
+            notificationService.notifyInvoiceIssued(invoice, apartmentNumber);
+        }
         return view(invoice);
     }
 
@@ -158,7 +167,8 @@ public class InvoiceService {
         return new InvoiceView(invoice.getId(), invoice.getInvoiceNumber(), invoice.getHouseholdId(),
                 household == null ? null : household.getHouseholdCode(), invoice.getApartmentId(),
                 apartment == null ? null : apartment.getApartmentNumber(), invoice.getStatus(),
-                invoice.getTotalAmount().toPlainString(), invoice.getDescription(), invoice.getCreatedAt(), invoice.getDueDate(),
+                invoice.getTotalAmount().toPlainString(), invoice.getPayerResidentId(), invoice.getResidentNameSnapshot(),
+                invoice.getDescription(), invoice.getCreatedAt(), invoice.getDueDate(),
                 billViews(bills.findByBillingInvoiceIdOrderById(invoice.getId())));
     }
 

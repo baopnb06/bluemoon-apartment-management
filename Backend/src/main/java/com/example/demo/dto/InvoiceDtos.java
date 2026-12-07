@@ -23,7 +23,9 @@ public final class InvoiceDtos {
 
     public record InvoiceView(Long id, String invoiceNumber, Long householdId, String householdCode,
                               Long apartmentId, String apartmentNumber, InvoiceStatus status,
-                              String totalAmount, String description, LocalDateTime createdAt,
+                              String totalAmount, Long payerResidentId, String payerResidentName,
+                              String description, LocalDateTime createdAt,
                               LocalDate dueDate, List<BillItem> bills) {}
     public record HouseholdOption(Long id, Long apartmentId, String householdCode, String apartmentNumber) {}
+    public record PayerOption(Long id, String fullName, String email, boolean defaultPayer) {}
 }

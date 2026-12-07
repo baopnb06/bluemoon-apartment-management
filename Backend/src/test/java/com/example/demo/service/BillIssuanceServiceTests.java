@@ -53,6 +53,7 @@ class BillIssuanceServiceTests {
     private BillRepository bills;
     private ApartmentRepository apartments;
     private UtilityChargeRepository utilityCharges;
+    private NotificationService notificationService;
     private EntityManager entities;
     private BillIssuanceServiceImpl service;
 
@@ -66,6 +67,7 @@ class BillIssuanceServiceTests {
         bills = mock(BillRepository.class);
         apartments = mock(ApartmentRepository.class);
         utilityCharges = mock(UtilityChargeRepository.class);
+        notificationService = mock(NotificationService.class);
         entities = mock(EntityManager.class);
 
         PlatformTransactionManager txManager = new PlatformTransactionManager() {
@@ -81,7 +83,9 @@ class BillIssuanceServiceTests {
             public void rollback(org.springframework.transaction.TransactionStatus status) {}
         };
 
-        service = new BillIssuanceServiceImpl(campaigns, bills, apartments, utilityCharges, entities, txManager);
+        service = new BillIssuanceServiceImpl(
+                campaigns, bills, apartments, utilityCharges, notificationService, entities, txManager
+        );
 
         areaCampaign = new FeeCampaign();
         areaCampaign.setId(10L);

@@ -9,8 +9,7 @@ import com.example.demo.repository.UserRepository;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 import java.util.List;
 
@@ -24,21 +23,22 @@ public class AdminPaymentController {
     @PostMapping
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<Payment> record(@Valid @RequestBody RecordPaymentRequest request,
-                                          @AuthenticationPrincipal UserDetails principal) {
-        return ResponseEntity.ok(ledger.record(request, actor(principal)));
+                                          Authentication authentication) {
+        return ResponseEntity.ok(ledger.record(request, actor(authentication)));
     }
 
     @GetMapping
     @PreAuthorize("hasRole('ADMIN')")
-    public List<PaymentHistoryItem> history(@AuthenticationPrincipal UserDetails principal) {
-        return ledger.recentPayments(actor(principal)).stream().map(p -> new PaymentHistoryItem(
+    public List<PaymentHistoryItem> history(Authentication authentication) {
+        return ledger.recentPayments(actor(authentication)).stream().map(p -> new PaymentHistoryItem(
                 p.getReceiptNumber(), p.getInvoiceId() == null ? "VOLUNTARY_BILL" : "INVOICE",
                 p.getInvoiceId() == null ? p.getBillId() : p.getInvoiceId(), p.getAmount(),
                 p.getMethod(), p.getPaymentChannel(), p.getPaidAt())).toList();
     }
 
-    private AccountPrincipal actor(UserDetails principal) {
-        var user = users.findByName(principal.getUsername());
+    private AccountPrincipal actor(Authentication authentication) {
+        if (authentication == null || !authentication.isAuthenticated()) return null;
+        var user = users.findByName(authentication.getName());
         if (user == null) return null;
         return new AccountPrincipal(user.getId(), user.getResidentId(), user.getName(), user.getRole(), user.isActivation());
     }

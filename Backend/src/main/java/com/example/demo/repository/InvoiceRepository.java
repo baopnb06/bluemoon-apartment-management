@@ -16,6 +16,8 @@ public interface InvoiceRepository extends JpaRepository<Invoice, Long> {
 
     List<Invoice> findByHouseholdIdOrderByCreatedAtDesc(Long householdId);
 
+    List<Invoice> findByHouseholdIdInOrderByCreatedAtDescIdDesc(java.util.Collection<Long> householdIds);
+
     @Query("""
             SELECT i FROM Invoice i JOIN Household h ON h.id = i.householdId
             JOIN Apartment a ON a.id = i.apartmentId

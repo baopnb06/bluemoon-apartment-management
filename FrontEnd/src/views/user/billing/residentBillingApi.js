@@ -1,0 +1,31 @@
+import api from 'services/apiConfig';
+
+export const extractApiError = (error, fallback = 'Không thể tải dữ liệu.') => {
+  const data = error?.response?.data;
+  if (typeof data === 'string' && data.trim()) {
+    return data;
+  }
+  if (data?.detail) {
+    return data.detail;
+  }
+  if (data?.message) {
+    return data.message;
+  }
+  return fallback;
+};
+
+export const fetchResidentBillingOverview = async (householdId) => {
+  const params = householdId ? { householdId } : {};
+  const response = await api.get('/user/billing/overview', { params });
+  return response.data;
+};
+
+export const markResidentNotificationRead = async (notificationId) => {
+  const response = await api.post(`/user/notifications/${encodeURIComponent(notificationId)}/read`);
+  return response.data;
+};
+
+export const markAllResidentNotificationsRead = async () => {
+  const response = await api.post('/user/notifications/read-all');
+  return response.data;
+};

@@ -21,7 +21,8 @@ class PaymentLedgerServiceTests {
     InvoiceRepository invoices = mock(InvoiceRepository.class);
     BillRepository bills = mock(BillRepository.class);
     ResidentRepository residents = mock(ResidentRepository.class);
-    PaymentLedgerService ledger = new PaymentLedgerService(payments, invoices, bills, residents);
+    MembershipRepository memberships = mock(MembershipRepository.class);
+    PaymentLedgerService ledger = new PaymentLedgerService(payments, invoices, bills, residents, memberships);
     AccountPrincipal admin = new AccountPrincipal(7L, null, "admin", "ADMIN", true);
 
     @BeforeEach void setup() {

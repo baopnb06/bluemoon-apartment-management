@@ -34,12 +34,13 @@ public class AdminNotificationController {
     // Gửi thông báo thủ công cho danh sách resident
     @PostMapping("/send-noti")
     public ResponseEntity<?> sendNotification(@RequestBody NotificationRequestDTO request) {
-        List<Long> residentIds = request.getResidentIds();
+        List<Long> rawResidentIds = request.getResidentIds();
         String message = request.getMessage();
 
-        if (residentIds == null || residentIds.isEmpty()) {
+        if (rawResidentIds == null || rawResidentIds.isEmpty()) {
             return ResponseEntity.badRequest().body("Vui lòng chọn ít nhất một cư dân");
         }
+        List<Long> residentIds = new ArrayList<>(new LinkedHashSet<>(rawResidentIds));
 
         for (Long residentId : residentIds) {
             notificationService.createNotification(residentId, message, null, null);
@@ -87,17 +88,18 @@ public class AdminNotificationController {
             return ResponseEntity.badRequest().body("Không có người dùng nào được chọn");
         }
 
-        List<Long> residentIds = new ArrayList<>();
+        Set<Long> uniqueResidentIds = new LinkedHashSet<>();
         Map<Long, String> failedUsers = new HashMap<>();
 
         for (Long userId : userIds) {
             User user = userService.findById(userId);
             if (user != null && user.getResidentId() != null) {
-                residentIds.add(user.getResidentId());
+                uniqueResidentIds.add(user.getResidentId());
             } else {
                 failedUsers.put(userId, user != null ? user.getName() : "User ID: " + userId);
             }
         }
+        List<Long> residentIds = new ArrayList<>(uniqueResidentIds);
 
         int successCount = 0;
         List<Long> successIds = new ArrayList<>();

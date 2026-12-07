@@ -52,6 +52,7 @@ public class BillIssuanceServiceImpl implements BillIssuanceService {
     private final BillRepository bills;
     private final ApartmentRepository apartments;
     private final UtilityChargeRepository utilityCharges;
+    private final NotificationService notificationService;
     private final EntityManager entities;
     private final TransactionTemplate writeTemplate;
     private final TransactionTemplate readTemplate;
@@ -61,6 +62,7 @@ public class BillIssuanceServiceImpl implements BillIssuanceService {
             BillRepository bills,
             ApartmentRepository apartments,
             UtilityChargeRepository utilityCharges,
+            NotificationService notificationService,
             EntityManager entities,
             PlatformTransactionManager transactionManager
     ) {
@@ -68,6 +70,7 @@ public class BillIssuanceServiceImpl implements BillIssuanceService {
         this.bills = bills;
         this.apartments = apartments;
         this.utilityCharges = utilityCharges;
+        this.notificationService = notificationService;
         this.entities = entities;
 
         this.writeTemplate = new TransactionTemplate(transactionManager);
@@ -181,6 +184,9 @@ public class BillIssuanceServiceImpl implements BillIssuanceService {
         if (utilityCharge != null) {
             utilityCharge.setBillId(saved.getId());
             utilityCharges.saveAndFlush(utilityCharge);
+        }
+        if (notificationService != null) {
+            notificationService.notifyBillIssued(saved, campaign);
         }
 
         return toResult(saved, IssueBillOutcome.CREATED);

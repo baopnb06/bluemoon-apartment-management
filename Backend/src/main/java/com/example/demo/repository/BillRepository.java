@@ -47,6 +47,10 @@ public interface BillRepository extends JpaRepository<Bill, Long>, JpaSpecificat
 
     List<Bill> findByCampaignIdOrderByIdDesc(Long campaignId);
 
+    List<Bill> findByHouseholdIdInOrderByIdDesc(Collection<Long> householdIds);
+
+    List<Bill> findByApartmentNumberInAndCampaignIdIsNullOrderByIdDesc(Collection<String> apartmentNumbers);
+
     @Query("""
             SELECT b.campaignId AS campaignId,
                    COUNT(b) AS billCount,
