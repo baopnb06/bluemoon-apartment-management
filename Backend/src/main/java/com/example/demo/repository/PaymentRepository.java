@@ -14,6 +14,8 @@ import java.util.Optional;
 public interface PaymentRepository extends JpaRepository<Payment, Long> {
     List<Payment> findByBillIdOrderById(Long billId);
 
+    List<Payment> findByBillIdInOrderByBillIdAscIdAsc(List<Long> billIds);
+
     List<Payment> findByInvoiceIdOrderById(Long invoiceId);
 
     List<Payment> findByPayerResidentIdOrderByPaidAtDesc(Long payerResidentId);

@@ -32,6 +32,7 @@ import java.math.BigDecimal;
 import java.sql.Statement;
 import java.time.LocalDate;
 import java.time.YearMonth;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.UUID;
 
@@ -191,6 +192,33 @@ class Fee05IntegrationTests {
                 .isEqualTo(HttpStatus.FORBIDDEN);
         assertThat(exchange("/api/user/notifications/" + notifIdA1 + "/read", HttpMethod.POST, tokenB1).getStatusCode())
                 .isEqualTo(HttpStatus.FORBIDDEN);
+
+        // Independently reconcile V3 bill, paid invoice, payment ledger, and the dashboard API.
+        BigDecimal allBills = jdbc.queryForObject(
+                "SELECT COALESCE(SUM(amount_due),0) FROM bills WHERE campaign_id=?",
+                BigDecimal.class, campaignId);
+        BigDecimal invoiceTotal = jdbc.queryForObject(
+                "SELECT total_amount FROM invoices WHERE id=?", BigDecimal.class, invoice.id());
+        BigDecimal invoiceBillTotal = jdbc.queryForObject(
+                "SELECT COALESCE(SUM(amount_due),0) FROM bills WHERE billing_invoice_id=?",
+                BigDecimal.class, invoice.id());
+        BigDecimal paidLedgerTotal = jdbc.queryForObject(
+                "SELECT COALESCE(SUM(amount),0) FROM payments WHERE invoice_id=? AND status='PAID'",
+                BigDecimal.class, invoice.id());
+        assertThat(invoiceBillTotal).isEqualByComparingTo(invoiceTotal);
+        assertThat(paidLedgerTotal).isEqualByComparingTo(invoiceTotal);
+
+        YearMonth paymentMonth = YearMonth.now(ZoneId.of("Asia/Ho_Chi_Minh"));
+        ResponseEntity<String> dashboard = exchange("/api/admin/fee-statistics?billingMonth=" + MONTH
+                + "&paymentMonth=" + paymentMonth + "&campaignId=" + campaignId, HttpMethod.GET, tokenAdmin);
+        assertThat(dashboard.getStatusCode()).isEqualTo(HttpStatus.OK);
+        JsonNode report = json.readTree(dashboard.getBody());
+        assertThat(report.path("totalReceivable").decimalValue()).isEqualByComparingTo(allBills);
+        assertThat(report.path("verifiedCollected").decimalValue()).isEqualByComparingTo(paidLedgerTotal);
+        assertThat(report.path("mandatoryDebt").decimalValue())
+                .isEqualByComparingTo(allBills.subtract(paidLedgerTotal));
+        assertThat(report.path("householdsPaid").asInt()).isEqualTo(1);
+        assertThat(report.path("householdsLiable").asInt()).isEqualTo(2);
     }
 
     @Test

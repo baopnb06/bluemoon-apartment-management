@@ -39,6 +39,26 @@ export const getFeeCampaignDetail = async (id) => {
   return response.data;
 };
 
+export const getFeeCampaignContributions = async (id) => {
+  const response = await api.get(`/admin/fee-campaigns/${encodeURIComponent(id)}/contributions`);
+  return response.data;
+};
+
+export const getFeeCampaignParticipantOptions = async (id, params = {}) => {
+  const response = await api.get(`/admin/fee-campaigns/${encodeURIComponent(id)}/participant-options`, { params });
+  return response.data;
+};
+
+export const addFeeCampaignParticipant = async (id, householdId) => {
+  const response = await api.post(`/admin/fee-campaigns/${encodeURIComponent(id)}/participants`, { householdId });
+  return response.data;
+};
+
+export const addFeeCampaignParticipants = async (id, householdIds) => {
+  const response = await api.post(`/admin/fee-campaigns/${encodeURIComponent(id)}/participants/batch`, { householdIds });
+  return response.data;
+};
+
 export const createFeeCampaign = async (payload) => {
   const response = await api.post('/admin/fee-campaigns', payload);
   return response.data;

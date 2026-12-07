@@ -25,7 +25,7 @@
 | Hạng mục | Lệnh / Phạm vi | Kết quả | Ghi chú |
 |---|---|---|---|
 | Unit & MockMvc FEE-01/FEE-05 | `.\mvnw.cmd -B -o test "-Dtest=NotificationAndResidentPortalTests,BillIssuanceServiceTests,FeeTypeAndCampaignServiceTests,FeeControllerMockMvcTests"` | **PASS (19/19)** | `NotificationAndResidentPortalTests` (4/4), `BillIssuanceServiceTests` (9/9), `FeeTypeAndCampaignServiceTests` (4/4), `FeeControllerMockMvcTests` (2/2). |
-| Integration E2E trên MySQL 8.4.13 | `.\mvnw.cmd -B -o test "-Dtest=Fee05IntegrationTests"` | **PASS (1/1)** | Kiểm tra phát hành bill + retry không trùng thông báo, phát hành invoice + thông báo, thanh toán V3, `read_at` độc lập giữa 2 thành viên cùng hộ, cư dân mới không thấy bill hộ cũ, và 5 kịch bản IDOR chéo hộ trả `403 Forbidden`. |
+| Integration E2E trên MySQL 8.4.13 | `.\mvnw.cmd -B -o test "-Dtest=Fee05IntegrationTests"` | **PASS (2/2)** | Kiểm tra phát hành bill + retry không trùng thông báo, phát hành invoice + thông báo, thanh toán V3, `read_at` độc lập giữa 2 thành viên cùng hộ, cư dân mới không thấy bill hộ cũ, 5 kịch bản IDOR trả `403`, API Bill V3 và đối chiếu SQL/dashboard. |
 | Frontend Production Build | `FrontEnd`: `npm.cmd run build` | **PASS (exit 0)** | Zero cảnh báo ESLint trong `views/user/billing/*`. |
-| Full Maven Regression (`mvnw test`) | `.\mvnw.cmd -B -o test` | **CANCELLED** | Đã hủy giữa chừng theo thao tác người dùng; cần chạy lại toàn bộ suite trước khi mở PR. |
+| Full Maven Regression (`mvnw test`) | `.\mvnw.cmd -B -o -Dmaven.compiler.fork=true -Dnet.bytebuddy.experimental=true test` | **PASS (109/109)** | Regression chạy trên working tree FEE-02→FEE-06 đã sync với `origin/main` (`2e2b07d`), MySQL 8.4.13; 0 failures/errors/skipped. Java 25 yêu cầu cờ Byte Buddy experimental trong môi trường hiện tại. |
 | Email SMTP thật & Smoke UI trình duyệt | — | **BLOCKED / PENDING** | Chưa cấu hình SMTP thật; cần chạy smoke UI thủ công với 2 tài khoản cư dân. |
