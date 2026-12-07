@@ -1,6 +1,7 @@
 package com.example.demo.service;
 
 import com.example.demo.dto.InvoiceDtos.BillItem;
+import com.example.demo.dto.InvoiceDtos.AdminBillView;
 import com.example.demo.dto.InvoiceDtos.CreateRequest;
 import com.example.demo.dto.InvoiceDtos.InvoiceView;
 import com.example.demo.entity.*;
@@ -48,6 +49,30 @@ public class InvoiceService {
         LocalDate billingMonth = month == null ? null : month.atDay(1);
         return billViews(bills.filterBillingBills(billingMonth, householdId, apartmentId,
                 blankToNull(feeTypeCode), status));
+    }
+
+    @Transactional(readOnly = true)
+    public List<AdminBillView> listAdminBills(YearMonth month, Long householdId, String apartmentNumber,
+                                              String feeTypeCode, BillStatus status) {
+        LocalDate billingMonth = month == null ? null : month.atDay(1);
+        List<Bill> rows = bills.searchAdminBills(billingMonth, householdId, blankToNull(apartmentNumber),
+                blankToNull(feeTypeCode), status);
+        Map<Long, FeeCampaign> campaignById = campaigns.findAllById(rows.stream().map(Bill::getCampaignId)
+                .filter(Objects::nonNull).collect(Collectors.toSet())).stream()
+                .collect(Collectors.toMap(FeeCampaign::getId, c -> c));
+        Map<Long, Household> householdById = households.findAllById(rows.stream().map(Bill::getHouseholdId)
+                .filter(Objects::nonNull).collect(Collectors.toSet())).stream()
+                .collect(Collectors.toMap(Household::getId, h -> h));
+        return rows.stream().map(b -> {
+            FeeCampaign campaign = campaignById.get(b.getCampaignId());
+            Household household = householdById.get(b.getHouseholdId());
+            return new AdminBillView(b.getId(), b.getHouseholdId(),
+                    household == null ? null : household.getHouseholdCode(), b.getApartmentNumber(),
+                    b.getCampaignId(), campaign == null ? null : campaign.getCampaignCode(),
+                    campaign == null ? null : campaign.getFeeTypeCode(),
+                    campaign == null || campaign.getBillingMonth() == null ? null : YearMonth.from(campaign.getBillingMonth()).toString(),
+                    b.getAmountDue(), b.getStatus(), b.getBillingInvoiceId());
+        }).toList();
     }
 
     @Transactional(readOnly = true)

@@ -66,6 +66,7 @@ class Fee05IntegrationTests {
     private String tokenA1;
     private String tokenA2;
     private String tokenB1;
+    private String tokenAdmin;
 
     @BeforeEach
     void setUp() {
@@ -93,6 +94,7 @@ class Fee05IntegrationTests {
         tokenA1 = jwt.generateToken(prefix + "-UA1", "ROLE_USER");
         tokenA2 = jwt.generateToken(prefix + "-UA2", "ROLE_USER");
         tokenB1 = jwt.generateToken(prefix + "-UB1", "ROLE_USER");
+        tokenAdmin = jwt.generateToken(prefix + "-ADMIN", "ROLE_ADMIN");
 
         campaignId = insertCampaign(prefix + "-SVC", "SERVICE", MONTH_START);
         oldBillId = insertLegacyMovedOutBill(oldHouseholdA, prefix + "A", campaignId);
@@ -189,6 +191,56 @@ class Fee05IntegrationTests {
                 .isEqualTo(HttpStatus.FORBIDDEN);
         assertThat(exchange("/api/user/notifications/" + notifIdA1 + "/read", HttpMethod.POST, tokenB1).getStatusCode())
                 .isEqualTo(HttpStatus.FORBIDDEN);
+    }
+
+    @Test
+    void adminBillsApiListsV3BillsWithFiltersAndRejectsLegacyWrites() throws Exception {
+        assertThat(http.getForEntity("/api/admin/bills", String.class).getStatusCode())
+                .isIn(HttpStatus.UNAUTHORIZED, HttpStatus.FORBIDDEN);
+        var headers = new HttpHeaders();
+        headers.setBearerAuth(tokenAdmin);
+        var residentHeaders = new HttpHeaders();
+        residentHeaders.setBearerAuth(tokenA1);
+        assertThat(http.exchange("/api/admin/bills", HttpMethod.GET,
+                new HttpEntity<Void>(residentHeaders), String.class).getStatusCode())
+                .isEqualTo(HttpStatus.FORBIDDEN);
+        var listResponse = http.exchange("/api/admin/bills?billingMonth=" + MONTH
+                        + "&householdId=" + oldHouseholdA + "&apartmentNumber=" + prefix
+                        + "&feeTypeCode=SERVICE&status=UNPAID",
+                HttpMethod.GET, new HttpEntity<Void>(headers), JsonNode.class);
+
+        assertThat(listResponse.getStatusCode()).isEqualTo(HttpStatus.OK);
+        JsonNode bills = listResponse.getBody();
+        assertThat(bills).isNotNull();
+        assertThat(bills.size()).isEqualTo(1);
+        assertThat(bills.get(0).get("id").asLong()).isEqualTo(oldBillId);
+        assertThat(bills.get(0).get("householdId").asLong()).isEqualTo(oldHouseholdA);
+        assertThat(bills.get(0).get("campaignCode").asText()).isEqualTo(prefix + "-SVC");
+        assertThat(bills.get(0).get("feeTypeCode").asText()).isEqualTo("SERVICE");
+        assertThat(bills.get(0).get("billingMonth").asText()).isEqualTo(MONTH.toString());
+        assertThat(bills.get(0).get("amountDue").decimalValue()).isEqualByComparingTo("800000");
+        assertThat(bills.get(0).get("billingInvoiceId").isNull()).isTrue();
+
+        var noMatch = http.exchange("/api/admin/bills?billingMonth=2095-08&householdId=" + oldHouseholdA,
+                HttpMethod.GET, new HttpEntity<Void>(headers), JsonNode.class);
+        assertThat(noMatch.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(noMatch.getBody().size()).isZero();
+
+        assertThat(http.exchange("/api/admin/bills", HttpMethod.POST,
+                new HttpEntity<>("{}", headers), String.class).getStatusCode())
+                .isEqualTo(HttpStatus.METHOD_NOT_ALLOWED);
+        assertThat(http.exchange("/api/admin/bills/edit/" + oldBillId, HttpMethod.PUT,
+                new HttpEntity<>("{}", headers), String.class).getStatusCode())
+                .isEqualTo(HttpStatus.METHOD_NOT_ALLOWED);
+        assertThat(http.exchange("/api/admin/bills/" + oldBillId, HttpMethod.DELETE,
+                new HttpEntity<Void>(headers), String.class).getStatusCode())
+                .isEqualTo(HttpStatus.METHOD_NOT_ALLOWED);
+        assertThat(http.exchange("/api/bills/" + oldBillId + "/mark-paid", HttpMethod.POST,
+                new HttpEntity<Void>(headers), String.class).getStatusCode())
+                .isEqualTo(HttpStatus.GONE);
+        assertThat(http.exchange("/api/bills/" + oldBillId, HttpMethod.DELETE,
+                new HttpEntity<Void>(headers), String.class).getStatusCode())
+                .isEqualTo(HttpStatus.METHOD_NOT_ALLOWED);
     }
 
     private ResponseEntity<String> exchange(String path, HttpMethod method, String token) {

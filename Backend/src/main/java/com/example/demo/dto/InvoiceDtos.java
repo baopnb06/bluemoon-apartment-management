@@ -8,6 +8,7 @@ import jakarta.validation.constraints.NotNull;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.math.BigDecimal;
 import java.util.List;
 
 public final class InvoiceDtos {
@@ -20,6 +21,10 @@ public final class InvoiceDtos {
     public record BillItem(Long id, String apartmentNumber, String billType, String description,
                            LocalDate dueDate, BillStatus status, String amountDue,
                            String feeTypeCode, LocalDate billingMonth) {}
+
+    public record AdminBillView(Long id, Long householdId, String householdCode, String apartmentNumber,
+                                Long campaignId, String campaignCode, String feeTypeCode, String billingMonth,
+                                BigDecimal amountDue, BillStatus status, Long billingInvoiceId) {}
 
     public record InvoiceView(Long id, String invoiceNumber, Long householdId, String householdCode,
                               Long apartmentId, String apartmentNumber, InvoiceStatus status,

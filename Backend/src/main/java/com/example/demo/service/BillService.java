@@ -44,8 +44,8 @@ public class BillService {
     public Bill getBillById(Long id) {
         return billRepository.findByIdAndCampaignIdIsNull(id).orElse(null);
     }
-    public Bill save(Bill bill) { return billRepository.save(bill); }
-    public void deleteBillById(Long id) { billRepository.deleteByIdAndCampaignIdIsNull(id); }
+    public Bill save(Bill bill) { throw legacyBillWritesDisabled(); }
+    public void deleteBillById(Long id) { throw legacyBillWritesDisabled(); }
 
     public List<Bill> filterBills(Map<String, Object> filterParams) {
         String filterLogic = (String) filterParams.getOrDefault("filterLogic", "AND");
@@ -180,167 +180,23 @@ public class BillService {
 
     @Transactional
     public void saveBill(BillDTO billDTO) {
-        Bill bill = new Bill();
-        bill.setApartmentNumber(billDTO.getApartmentNumber());
-        bill.setAmount(billDTO.getAmount());
-        bill.setBillType(billDTO.getBillType());
-        bill.setDueDate(billDTO.getDueDate());
-        bill.setDescription(billDTO.getDescription());
-        bill.setStatus(BillStatus.UNPAID);
-        
-        billRepository.save(bill);
-        String timestamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMddHHmmss"));
-        String billId = (bill.getId() != null) ? bill.getId().toString() : "NEW";
-        String referenceCode = String.format("RF%s%s", billId, timestamp);
-        
-        bill.setPaymentReferenceCode(referenceCode);
-        
-        try {
-            String qrCodeUrl = "https://qr.randompay.vn/";
-            bill.setQrCodeUrl(qrCodeUrl);
-            billRepository.save(bill);
-        } catch (Exception e) {
-            bill.setPaymentError("Lỗi tạo mã QR: " + e.getMessage());
-            billRepository.save(bill);
-        }
-        
-        sendBillNotification(bill);
-        
-        Apartment apartment = apartmentRepository.findByApartmentNumber(billDTO.getApartmentNumber());
-        if (apartment != null) {
-            Set<Long> billIds = apartment.getBillIds();
-            if (billIds == null) {
-                billIds = new HashSet<>();
-            }
-            billIds.add(bill.getId());
-            apartment.setBillIds(billIds);
-            apartmentRepository.save(apartment);
-        }
-    }
-
-    // public void saveParkingBill(ParkingRental rental) {
-    //     Bill bill = new Bill();
-    //     bill.setApartmentNumber(rental.getApartment().getApartmentNumber());
-    //     bill.setBillType(BillType.SERVICE_COST);
-    //     bill.setDueDate(rental.getEndDate());
-    //     bill.setDescription("Phí thuê bãi đỗ xe từ " + rental.getStartDate() + " đến " + rental.getEndDate());
-    //     bill.setStatus(BillStatus.UNPAID);
-
-    //     // Tính số ngày thuê
-    //     long days = ChronoUnit.DAYS.between(rental.getStartDate(), rental.getEndDate());
-
-    //     // Tính phí
-    //     ApartmentFeeUnit apartmentFeeUnit = apartmentFeeUnitService.getFeeUnit();
-    //     long dailyRate = switch (rental.getParkingLot().getType()) {
-    //         case CAR -> apartmentFeeUnit.getCarParkingFeeByHour();
-    //         case MOTORBIKE -> apartmentFeeUnit.getMotorbikeParkingFeeByHour();
-    //         default -> throw new IllegalArgumentException("Loại phương tiện không hợp lệ");
-    //     };
-
-    //     double fee = dailyRate * days;
-    //     bill.setAmount(fee);
-
-    //     // Lưu tạm trước để lấy ID
-    //     billRepository.save(bill);
-
-    //     // Gán mã tham chiếu và tạo mã QR
-    //     bill.setPaymentReferenceCode(sepayQrService.generateReferenceCode(bill));
-    //     try {
-    //         String qrCodeUrl = sepayQrService.generateQrCodeUrl(bill, false);
-    //         bill.setQrCodeUrl(qrCodeUrl);
-    //         billRepository.save(bill);
-    //     } catch (Exception e) {
-    //         bill.setPaymentError("Lỗi tạo mã QR: " + e.getMessage());
-    //         billRepository.save(bill);
-    //     }
-
-    //     sendBillNotification(bill);
-
-    //     // Gán bill vào căn hộ
-    //     Apartment apartment = apartmentRepository.findByApartmentNumber(rental.getApartment().getApartmentNumber());
-    //     if (apartment != null) {
-    //         Set<Long> billIds = apartment.getBillIds();
-    //         if (billIds == null) {
-    //             billIds = new HashSet<>();
-    //         }
-    //         billIds.add(bill.getId());
-    //         apartment.setBillIds(billIds);
-    //         apartmentRepository.save(apartment);
-    //     }
-    // }
-
-    public void saveApartmentBill(Apartment apartment, String message, Long fee) {
-        Bill bill = new Bill();
-
-        bill.setApartmentNumber(apartment.getApartmentNumber());
-        bill.setBillType(BillType.FIXED_COST);
-
-        LocalDate thisday = LocalDate.now();
-        LocalDate dueDate = thisday.plusDays(10);
-        bill.setDueDate(dueDate);
-
-        bill.setDescription(message + apartment.getApartmentNumber());
-        bill.setStatus(BillStatus.UNPAID);
-        bill.setAmount((double) apartment.getArea() * fee);
-        billRepository.save(bill);
-
-        // Gán mã tham chiếu và tạo mã QR
-        String timestamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMddHHmmss"));
-        String billId = (bill.getId() != null) ? bill.getId().toString() : "NEW";
-        String referenceCode = String.format("RF%s%s", billId, timestamp);
-        bill.setPaymentReferenceCode(referenceCode);
-        try {
-            String qrCodeUrl = "https://qr.randompay.vn/";
-            bill.setQrCodeUrl(qrCodeUrl);
-            billRepository.save(bill);
-        } catch (Exception e) {
-            bill.setPaymentError("Lỗi tạo mã QR: " + e.getMessage());
-            billRepository.save(bill);
-        }
-
-        sendBillNotification(bill);
-
-        // Gán bill vào căn hộ
-        if (apartment != null) {
-            Set<Long> billIds = apartment.getBillIds();
-            if (billIds == null) {
-                billIds = new HashSet<>();
-            }
-            billIds.add(bill.getId());
-            apartment.setBillIds(billIds);
-            apartmentRepository.save(apartment);
-        }
+        throw legacyBillWritesDisabled();
     }
 
     @Transactional
     public void updateBill(Bill bill) {
-        Bill current = getBillById(bill.getId());
-        if (current != null && current.getBillingInvoiceId() != null) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Khoản thu đã thuộc hóa đơn và không thể sửa.");
-        }
-        billRepository.updateBill(bill.getId(), bill.getApartmentNumber(), bill.getBillType(), bill.getAmount(), bill.getDueDate(), bill.getDescription(), bill.getStatus());
+        throw legacyBillWritesDisabled();
     }
 
     @Transactional
     public void deleteBill(Long id) {
-        Bill bill = getBillById(id);
-        if (bill != null) {
-            if (bill.getBillingInvoiceId() != null) {
-                throw new ResponseStatusException(HttpStatus.CONFLICT, "Khoản thu đã thuộc hóa đơn và không thể xóa.");
-            }
-            Apartment apartment = apartmentRepository.findByApartmentNumber(bill.getApartmentNumber());
-            if (apartment != null) {
-                Set<Long> billIds = apartment.getBillIds();
-                if (billIds != null) {
-                    billIds.remove(bill.getId());
-                    apartment.setBillIds(billIds);
-                    apartmentRepository.save(apartment);
-                }
-            }
-            deleteBillById(id);
-        }
+        throw legacyBillWritesDisabled();
     }
 
+    private ResponseStatusException legacyBillWritesDisabled() {
+        return new ResponseStatusException(HttpStatus.METHOD_NOT_ALLOWED,
+                "Bill must be issued through Fee Campaigns or the shared issuance service.");
+    }
     public Set<Bill> findByIdIn(Set<Long> billIds) {
         return billRepository.findByIdInAndCampaignIdIsNull(billIds);
     }

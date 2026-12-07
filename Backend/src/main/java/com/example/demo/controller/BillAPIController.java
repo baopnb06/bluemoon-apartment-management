@@ -3,9 +3,10 @@ package com.example.demo.controller;
 import com.example.demo.entity.Bill;
 import com.example.demo.enums.BillStatus;
 import com.example.demo.enums.BillType;
-import com.example.demo.repository.BillRepository;
 import com.example.demo.service.BillService;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -20,6 +21,7 @@ import java.util.stream.Collectors;
 
 @RestController
 @RequestMapping("/api/bills")
+@PreAuthorize("hasAuthority('ROLE_ADMIN')")
 public class BillAPIController {
 
 //    @Autowired
@@ -160,17 +162,14 @@ public class BillAPIController {
     }
 
     @PostMapping("/{id}/mark-paid")
-    public Map<String, String> markBillAsPaid(@PathVariable Long id) {
-        throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.GONE,
-                "Endpoint cũ đã bị vô hiệu hóa. Ghi nhận thanh toán qua ledger admin.");
+    public ResponseEntity<Map<String, String>> markBillAsPaid(@PathVariable Long id) {
+        return ResponseEntity.status(HttpStatus.GONE).body(Map.of("status", "gone",
+                "message", "Payments must be recorded through the payment ledger."));
     }
-    
     @DeleteMapping("/{id}")
-    public Map<String, String> deleteBill(@PathVariable Long id) {
-        billService.deleteBillById(id);
-        return Map.of("status", "success", "message", "Bill deleted successfully");
+    public ResponseEntity<Void> deleteBill(@PathVariable Long id) {
+        return ResponseEntity.status(HttpStatus.METHOD_NOT_ALLOWED).build();
     }
-    
     private Map<String, Object> convertToDto(Bill bill) {
         Map<String, Object> dto = new HashMap<>();
         dto.put("id", bill.getId());

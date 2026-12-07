@@ -41,6 +41,7 @@ import FeeCampaignManagement from 'views/admin/feeCampaigns';
 import ResidentBillingPortal from 'views/user/billing';
 import UserHomePage from 'views/user/homepage';
 import AdminHomePage from 'views/admin/homepage';
+import FeeStatistics from 'views/admin/feeStatistics';
 // Admin routes
 export const adminRoutes = [
   {
@@ -113,6 +114,13 @@ export const adminRoutes = [
     path: '/fee-campaigns',
     icon: <Icon as={MdAttachMoney} width="20px" height="20px" color="inherit" />,
     component: <FeeCampaignManagement />,
+  },
+  {
+    name: 'Báo cáo tài chính',
+    layout: '/admin',
+    path: '/fee-statistics',
+    icon: <Icon as={MdBarChart} width="20px" height="20px" color="inherit" />,
+    component: <FeeStatistics />,
   },
 ];
 
