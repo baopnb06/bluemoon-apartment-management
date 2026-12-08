@@ -1,21 +1,47 @@
 # Báo cáo kiểm thử RES-03 — Residence Events & Temporary Residence Management
 
-## 1. Môi trường kiểm thử
-- **Backend**: Java 21, Spring Boot 3.4.3, Maven Wrapper (`mvnw.cmd`)
-- **Database**: MySQL 8.4.13 (cấu hình từ `Backend/.env.local`)
+**Ngày cập nhật:** 09/12/2026 · **Branch:** `feature/6-households` · **Issue:** RES-03
 
-## 2. Thành phần đã triển khai (Backend V3)
-- **DTOs**: `Backend/src/main/java/com/example/demo/dto/Res03Dtos.java`
-- **Service**: `Backend/src/main/java/com/example/demo/service/AdminResidenceEventService.java`
-  - Ghi nhận biến động theo enum `ResidenceEventType` (`MOVE_IN`, `MOVE_OUT`, `RELATIONSHIP_CHANGE`, `TEMPORARY_STAY`, `TEMPORARY_ABSENCE`, `BIRTH`, `DEATH`, `OTHER`).
-  - Kiểm tra khoảng hiệu lực `[effectiveFrom, effectiveTo)` và nằm trong khoảng hiệu lực của `membership`.
-  - `TEMPORARY_ABSENCE` / `TEMPORARY_STAY` bắt buộc có `effectiveTo` và không làm thay đổi `is_primary` của `membership`.
-  - `MOVE_OUT` / `DEATH` cập nhật `end_date` của `membership` và ghi `ResidenceEvent` trong cùng 1 transaction nguyên tử; chặn kết thúc chủ hộ nếu hộ còn thành viên khác hoạt động.
-  - `RELATIONSHIP_CHANGE` cập nhật `relationship_to_head` và ghi `ResidenceEvent` nguyên tử; chặn đổi quan hệ của chủ hộ.
-- **Controller**: `Backend/src/main/java/com/example/demo/controller/AdminResidenceEventController.java` (`/api/admin/residence-events`)
-- **Tests**: `Backend/src/test/java/com/example/demo/Res03HttpTests.java`
+## 1. Môi trường kiểm thử
+- **Backend:** Java 21.0.9 (compile target Java 17), Spring Boot 3.4.3, Maven Wrapper (`.\mvnw.cmd`)
+- **Database:** MySQL 8.4 riêng (`bluemoon-mysql` cổng `127.0.0.1:3307`, cấu hình từ `Backend/.env.local`), Flyway V1–V3, Hibernate `validate`.
+- **Frontend:** React production build (`npm.cmd run build`).
+
+## 2. Thành phần đã triển khai
+- **Backend V3:**
+  - `Res03Dtos.java`, `AdminResidenceEventService.java`, `AdminResidenceEventController.java` (`/api/admin/residence-events`).
+  - Hỗ trợ đầy đủ enum `ResidenceEventType` V3: `MOVE_IN`, `MOVE_OUT`, `RELATIONSHIP_CHANGE`, `TEMPORARY_STAY`, `TEMPORARY_ABSENCE`, `BIRTH`, `DEATH`, `OTHER`.
+  - Khóa bi quan dòng cha (`households` → `residents`) nhất quán với `HouseholdService`.
+  - Kiểm tra khoảng hiệu lực `[effectiveFrom, effectiveTo)` nằm trong khoảng hiệu lực của `membership`; `TEMPORARY_STAY`/`TEMPORARY_ABSENCE` bắt buộc có `effectiveTo` và không thay đổi `is_primary`.
+  - `MOVE_OUT`/`DEATH`: cập nhật `memberships.end_date` và ghi `residence_events` nguyên tử trong cùng transaction; bắt buộc `effectiveFrom > membership.startDate`; chặn kết thúc chủ hộ khi hộ còn thành viên khác hoạt động (`409`); chặn khi thành viên còn phương tiện (`vehicles`) hoặc biến động cư trú (`residence_events`) vượt quá `effectiveFrom` (`409`).
+  - `RELATIONSHIP_CHANGE`: cập nhật `relationship_to_head` và ghi event nguyên tử; chặn đổi quan hệ của chủ hộ (`409`).
+  - Tìm kiếm, lọc theo `householdId`, `residentId`, `eventType`, `fromDate`, `toDate`, phân trang.
+- **Tests:** `Res03HttpTests.java` (kết hợp `HouseholdHttpTests.java` cho luồng đóng hộ có xe/hợp đồng thuê/tiện ích/khoản thu).
 
 ## 3. Kết quả kiểm thử thực tế
-| Hạng mục | Lệnh chạy | Kết quả | Ghi chú |
+
+| Hạng mục | Lệnh chạy | Kết quả | Chi tiết |
 |---|---|---|---|
-| Backend Integration Test (`Res03HttpTests`) | Load `Backend/.env.local` + `.\mvnw.cmd test -Dtest=Res03HttpTests` | **PASS (2/2)** | `Tests run: 2, Failures: 0, Errors: 0, Skipped: 0` (21.237 s). |
+| Integration Test RES-03 (`Res03HttpTests`) | Chạy trong `.\mvnw.cmd -B test` | **PASS (3/3)** | `Failures: 0, Errors: 0, Skipped: 0` (0.508 s) |
+| Toàn bộ Maven Test Suite (24 test class) | `.\mvnw.cmd -B test` trên MySQL 8.4 | **PASS (104/104)** | `Failures: 0, Errors: 0, Skipped: 0` |
+| Frontend Production Build | `cd FrontEnd; npm.cmd run build` | **PASS** | Build thành công (`main.91e2fc5b.js`) |
+
+### Chi tiết các kịch bản đã kiểm chứng trong `Res03HttpTests` (3/3 PASS)
+1. `enforcesAdminAuthorization`: Chặn `ROLE_USER` (`403 FORBIDDEN`).
+2. `recordsTemporaryAbsenceRelationshipChangeAndMoveOutAtomically`:
+   - `TEMPORARY_ABSENCE` thiếu `effectiveTo` → `400 BAD_REQUEST`.
+   - `TEMPORARY_ABSENCE` hợp lệ `[TODAY, TODAY+10)` → `201 CREATED`, `is_primary` giữ nguyên `true`.
+   - `RELATIONSHIP_CHANGE` → `201 CREATED`, cập nhật `relationship_to_head` nguyên tử.
+   - `MOVE_OUT` cho chủ hộ khi còn thành viên khác → `409 CONFLICT`.
+   - `MOVE_OUT` cho thành viên trước ngày kết thúc tạm vắng (`TODAY+1 < TODAY+10`) → `409 CONFLICT`.
+   - `MOVE_OUT` cho thành viên tại mốc `TODAY+10` → `201 CREATED`, cập nhật `memberships.end_date = TODAY+10`.
+   - Lọc danh sách biến động theo `householdId` & `eventType` trả đúng bản ghi.
+3. `testsTemporaryStayHouseholdTransferAndDownstreamVehicleBlocking`:
+   - `TEMPORARY_STAY` `[TODAY-3, TODAY)` → `201 CREATED`, `is_primary` giữ nguyên `true`.
+   - Thành viên đang đứng tên xe (`vehicles.registered_until IS NULL`) → `MOVE_OUT` bị chặn (`409 CONFLICT`).
+   - Sau khi kết thúc xe tại `TODAY`, `MOVE_OUT` tại `TODAY` thành công (`201 CREATED`), đặt `end_date = TODAY`.
+   - **Chuyển hộ:** thêm cùng cư dân làm `is_primary = true` sang hộ mới tại `TODAY-1` (chồng lấn) → `409 CONFLICT`; thêm tại `TODAY` (liền kề `[start, TODAY)` và `[TODAY, null)`) → `201 CREATED`, sau đó ghi nhận `MOVE_IN` thành công (`201 CREATED`).
+
+## 4. Xác nhận Schema V3 và giới hạn thực tế
+- Giữ nguyên schema V3; không tạo sự kiện giả cho dữ liệu cũ; `SchemaFreezeTests` (4/4) PASS.
+- **Giới hạn Frontend:** Đã hoàn thiện Backend API và kiểm thử tích hợp; màn hình UI riêng cho lịch sử biến động cư trú sẽ bổ sung ở đợt UI tiếp theo.

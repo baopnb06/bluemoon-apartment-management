@@ -155,9 +155,25 @@ class Res02HttpTests {
         long resId = created.getBody().get("id").asLong();
         createdResidents.add(resId);
 
-        // Duplicate email -> 409
+        // Duplicate email -> 409 (including case-insensitive variant for AUTH-02 compatibility)
         ResponseEntity<JsonNode> dupEmail = http.exchange(RES_API, POST, new HttpEntity<>(resReq, admin), JsonNode.class);
         assertThat(dupEmail.getStatusCode()).isEqualTo(CONFLICT);
+
+        Map<String, Object> dupUpperEmail = new LinkedHashMap<>(resReq);
+        dupUpperEmail.put("email", prefix.toUpperCase() + "@EXAMPLE.COM");
+        ResponseEntity<JsonNode> dupEmailCase = http.exchange(RES_API, POST, new HttpEntity<>(dupUpperEmail, admin), JsonNode.class);
+        assertThat(dupEmailCase.getStatusCode()).isEqualTo(CONFLICT);
+
+        // Unreferenced resident can be deleted cleanly (no SQL error on V3 tables)
+        Map<String, Object> tempResReq = new LinkedHashMap<>(resReq);
+        tempResReq.put("fullName", prefix + " Temp Resident");
+        tempResReq.put("email", prefix.toLowerCase() + "-temp@example.com");
+        ResponseEntity<JsonNode> tempCreated = http.exchange(RES_API, POST, new HttpEntity<>(tempResReq, admin), JsonNode.class);
+        assertThat(tempCreated.getStatusCode()).isEqualTo(CREATED);
+        long tempResId = tempCreated.getBody().get("id").asLong();
+        ResponseEntity<Void> delUnreferenced = http.exchange(
+                RES_API + "/" + tempResId, DELETE, new HttpEntity<>(admin), Void.class);
+        assertThat(delUnreferenced.getStatusCode()).isEqualTo(NO_CONTENT);
 
         // Mismatched birthDate & birthYear -> 400
         Map<String, Object> badBirth = new LinkedHashMap<>(resReq);

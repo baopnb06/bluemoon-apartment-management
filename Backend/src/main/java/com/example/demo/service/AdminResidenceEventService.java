@@ -6,9 +6,12 @@ import com.example.demo.dto.Res03Dtos.ResidenceEventDetail;
 import com.example.demo.entity.Membership;
 import com.example.demo.entity.ResidenceEvent;
 import com.example.demo.enums.ResidenceEventType;
+import com.example.demo.repository.HouseholdRepository;
 import com.example.demo.repository.MembershipRepository;
 import com.example.demo.repository.ResidenceEventRepository;
+import com.example.demo.repository.ResidentRepository;
 import com.example.demo.repository.UserRepository;
+import com.example.demo.repository.VehicleRepository;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -30,15 +33,24 @@ public class AdminResidenceEventService {
 
     private final ResidenceEventRepository events;
     private final MembershipRepository memberships;
+    private final HouseholdRepository households;
+    private final ResidentRepository residents;
+    private final VehicleRepository vehicles;
     private final UserRepository users;
     private final JdbcTemplate jdbc;
 
     public AdminResidenceEventService(ResidenceEventRepository events,
                                       MembershipRepository memberships,
+                                      HouseholdRepository households,
+                                      ResidentRepository residents,
+                                      VehicleRepository vehicles,
                                       UserRepository users,
                                       JdbcTemplate jdbc) {
         this.events = events;
         this.memberships = memberships;
+        this.households = households;
+        this.residents = residents;
+        this.vehicles = vehicles;
         this.users = users;
         this.jdbc = jdbc;
     }
@@ -118,6 +130,11 @@ public class AdminResidenceEventService {
 
     @Transactional
     public ResidenceEventDetail record(RecordResidenceEventRequest request, String actorUsername) {
+        Membership initial = memberships.findById(request.membershipId())
+                .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Không tìm thấy tư cách thành viên."));
+        households.findLockedById(initial.getHouseholdId())
+                .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Không tìm thấy hộ gia đình."));
+        residents.findLockedByIdInOrdered(List.of(initial.getResidentId()));
         Membership membership = memberships.findById(request.membershipId())
                 .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Không tìm thấy tư cách thành viên."));
 
@@ -135,8 +152,14 @@ public class AdminResidenceEventService {
                 || (membership.getEndDate() != null && !from.isBefore(membership.getEndDate()))) {
             throw new ResponseStatusException(CONFLICT, "Ngày hiệu lực biến động nằm ngoài khoảng thời gian hiệu lực của thành viên.");
         }
+        if (to != null && membership.getEndDate() != null && to.isAfter(membership.getEndDate())) {
+            throw new ResponseStatusException(CONFLICT, "Ngày kết thúc biến động vượt quá khoảng thời gian hiệu lực của thành viên.");
+        }
 
         if (request.eventType() == ResidenceEventType.MOVE_OUT || request.eventType() == ResidenceEventType.DEATH) {
+            if (!from.isAfter(membership.getStartDate())) {
+                throw new ResponseStatusException(BAD_REQUEST, "Ngày chuyển đi/từ trần phải sau ngày bắt đầu tư cách thành viên.");
+            }
             if (membership.isHead()) {
                 Long otherActive = jdbc.queryForObject(
                         """
@@ -150,6 +173,12 @@ public class AdminResidenceEventService {
                 if (otherActive != null && otherActive > 0) {
                     throw new ResponseStatusException(CONFLICT, "Không thể kết thúc chủ hộ khi hộ vẫn còn thành viên khác; vui lòng chuyển chủ hộ trước.");
                 }
+            }
+            if (!vehicles.lockConflictingForMembership(membership.getId(), membership.getStartDate(), from).isEmpty()) {
+                throw new ResponseStatusException(CONFLICT, "Không thể ghi nhận biến động kết thúc thành viên vì còn phương tiện đứng tên vượt quá ngày hiệu lực.");
+            }
+            if (!events.lockConflictingForMembership(membership.getId(), membership.getStartDate(), from).isEmpty()) {
+                throw new ResponseStatusException(CONFLICT, "Không thể ghi nhận biến động kết thúc thành viên vì còn biến động cư trú khác vượt quá ngày hiệu lực.");
             }
             membership.setEndDate(from);
             memberships.save(membership);

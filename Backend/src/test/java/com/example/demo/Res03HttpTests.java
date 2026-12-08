@@ -50,6 +50,7 @@ class Res03HttpTests {
     void cleanup() {
         for (Long hid : households) {
             jdbc.update("DELETE FROM residence_events WHERE membership_id IN (SELECT id FROM memberships WHERE household_id = ?)", hid);
+            jdbc.update("DELETE FROM vehicles WHERE household_id = ?", hid);
             jdbc.update("DELETE FROM memberships WHERE household_id = ?", hid);
             jdbc.update("DELETE FROM households WHERE id = ?", hid);
         }
@@ -125,22 +126,113 @@ class Res03HttpTests {
         ResponseEntity<JsonNode> headOutRes = http.exchange(API, POST, new HttpEntity<>(headOut, admin), JsonNode.class);
         assertThat(headOutRes.getStatusCode()).isEqualTo(CONFLICT);
 
-        // 5. MOVE_OUT for member -> 201, sets end_date on membership
-        Map<String, Object> memOut = Map.of(
+        // 5. MOVE_OUT for member before TEMPORARY_ABSENCE effectiveTo (TODAY+10) -> 409 CONFLICT
+        Map<String, Object> earlyOut = Map.of(
                 "membershipId", memberMemId,
                 "eventType", "MOVE_OUT",
                 "effectiveFrom", TODAY.plusDays(1).toString()
         );
+        ResponseEntity<JsonNode> earlyOutRes = http.exchange(API, POST, new HttpEntity<>(earlyOut, admin), JsonNode.class);
+        assertThat(earlyOutRes.getStatusCode()).isEqualTo(CONFLICT);
+
+        // 6. MOVE_OUT for member on TODAY+10 (boundary of TEMPORARY_ABSENCE) -> 201, sets end_date on membership
+        Map<String, Object> memOut = Map.of(
+                "membershipId", memberMemId,
+                "eventType", "MOVE_OUT",
+                "effectiveFrom", TODAY.plusDays(10).toString()
+        );
         ResponseEntity<JsonNode> memOutRes = http.exchange(API, POST, new HttpEntity<>(memOut, admin), JsonNode.class);
         assertThat(memOutRes.getStatusCode()).isEqualTo(CREATED);
         LocalDate endDate = jdbc.queryForObject("SELECT end_date FROM memberships WHERE id = ?", LocalDate.class, memberMemId);
-        assertThat(endDate).isEqualTo(TODAY.plusDays(1));
+        assertThat(endDate).isEqualTo(TODAY.plusDays(10));
 
-        // 6. Filter by householdId & eventType
+        // 7. Filter by householdId & eventType
         ResponseEntity<JsonNode> listRes = http.exchange(
                 API + "?householdId=" + hhId + "&eventType=MOVE_OUT", GET, new HttpEntity<>(admin), JsonNode.class);
         assertThat(listRes.getStatusCode()).isEqualTo(OK);
         assertThat(listRes.getBody().get("items")).hasSize(1);
+    }
+
+    @Test
+    void testsTemporaryStayHouseholdTransferAndDownstreamVehicleBlocking() {
+        HttpHeaders admin = authHeaders("ADMIN");
+        long apt1 = insertApartment(prefix + "-401");
+        long apt2 = insertApartment(prefix + "-402");
+        apartments.add(apt1);
+        apartments.add(apt2);
+        long hh1 = insertHousehold(apt1, prefix + "-HH401");
+        long hh2 = insertHousehold(apt2, prefix + "-HH402");
+        households.add(hh1);
+        households.add(hh2);
+
+        long head1 = insertResident(prefix + " Head1");
+        long mover = insertResident(prefix + " Mover");
+        long head2 = insertResident(prefix + " Head2");
+        residents.addAll(List.of(head1, mover, head2));
+
+        insertMembership(hh1, head1, "Chủ hộ", true, true);
+        long moverMem1 = insertMembership(hh1, mover, "Con", false, true);
+        insertMembership(hh2, head2, "Chủ hộ", true, true);
+
+        // 1. TEMPORARY_STAY requires effectiveTo and keeps is_primary unchanged
+        Map<String, Object> stayReq = Map.of(
+                "membershipId", moverMem1,
+                "eventType", "TEMPORARY_STAY",
+                "effectiveFrom", TODAY.minusDays(3).toString(),
+                "effectiveTo", TODAY.toString(),
+                "reason", "Đăng ký tạm trú"
+        );
+        ResponseEntity<JsonNode> stayRes = http.exchange(API, POST, new HttpEntity<>(stayReq, admin), JsonNode.class);
+        assertThat(stayRes.getStatusCode()).isEqualTo(CREATED);
+        assertThat(jdbc.queryForObject("SELECT is_primary FROM memberships WHERE id = ?", Boolean.class, moverMem1)).isTrue();
+
+        // 2. Active vehicle registered by mover blocks MOVE_OUT on TODAY -> 409 CONFLICT
+        jdbc.update("""
+                INSERT INTO vehicles (household_id, registered_by_membership_id, license_plate, vehicle_type, registered_from, registered_until)
+                VALUES (?, ?, ?, 'MOTORBIKE', ?, NULL)
+                """, hh1, moverMem1, prefix.replace("_", "") + "M1", TODAY.minusDays(2));
+        Map<String, Object> moveOutReq = Map.of(
+                "membershipId", moverMem1,
+                "eventType", "MOVE_OUT",
+                "effectiveFrom", TODAY.toString(),
+                "reason", "Chuyển sang hộ mới"
+        );
+        ResponseEntity<JsonNode> blockedOut = http.exchange(API, POST, new HttpEntity<>(moveOutReq, admin), JsonNode.class);
+        assertThat(blockedOut.getStatusCode()).isEqualTo(CONFLICT);
+
+        // 3. End vehicle on TODAY -> MOVE_OUT succeeds and closes membership on TODAY
+        jdbc.update("UPDATE vehicles SET registered_until = ? WHERE registered_by_membership_id = ?", TODAY, moverMem1);
+        ResponseEntity<JsonNode> okOut = http.exchange(API, POST, new HttpEntity<>(moveOutReq, admin), JsonNode.class);
+        assertThat(okOut.getStatusCode()).isEqualTo(CREATED);
+        assertThat(jdbc.queryForObject("SELECT end_date FROM memberships WHERE id = ?", LocalDate.class, moverMem1))
+                .isEqualTo(TODAY);
+
+        // 4. Household transfer: overlapping primary membership in hh2 starting TODAY-1 -> 409 CONFLICT
+        Map<String, Object> overlapMember = new LinkedHashMap<>();
+        overlapMember.put("residentId", mover);
+        overlapMember.put("relationshipToHead", "Thành viên");
+        overlapMember.put("head", false);
+        overlapMember.put("primaryResidence", true);
+        overlapMember.put("startDate", TODAY.minusDays(1).toString());
+        ResponseEntity<JsonNode> overlapRes = http.exchange(
+                "/api/admin/households/" + hh2 + "/memberships", POST, new HttpEntity<>(overlapMember, admin), JsonNode.class);
+        assertThat(overlapRes.getStatusCode()).isEqualTo(CONFLICT);
+
+        // 5. Adjacent primary membership in hh2 starting TODAY -> 201 CREATED, then record MOVE_IN
+        overlapMember.put("startDate", TODAY.toString());
+        ResponseEntity<JsonNode> transferred = http.exchange(
+                "/api/admin/households/" + hh2 + "/memberships", POST, new HttpEntity<>(overlapMember, admin), JsonNode.class);
+        assertThat(transferred.getStatusCode()).isEqualTo(CREATED);
+        long moverMem2 = jdbc.queryForObject(
+                "SELECT id FROM memberships WHERE household_id = ? AND resident_id = ?", Long.class, hh2, mover);
+        Map<String, Object> moveInReq = Map.of(
+                "membershipId", moverMem2,
+                "eventType", "MOVE_IN",
+                "effectiveFrom", TODAY.toString(),
+                "reason", "Chuyển đến từ hộ " + prefix + "-HH401"
+        );
+        ResponseEntity<JsonNode> moveInRes = http.exchange(API, POST, new HttpEntity<>(moveInReq, admin), JsonNode.class);
+        assertThat(moveInRes.getStatusCode()).isEqualTo(CREATED);
     }
 
     private HttpHeaders authHeaders(String role) {

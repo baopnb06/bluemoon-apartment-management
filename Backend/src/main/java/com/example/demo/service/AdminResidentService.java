@@ -94,9 +94,7 @@ public class AdminResidentService {
     @Transactional
     public ResidentDetail create(ResidentRequest request) {
         String email = normalizeOptional(request.email());
-        if (email != null && residents.findByEmail(email) != null) {
-            throw new ResponseStatusException(CONFLICT, "Email đã tồn tại.");
-        }
+        ensureUniqueEmail(email, null);
         validateBirthInfo(request.birthDate(), request.birthYear());
 
         Resident resident = new Resident();
@@ -114,12 +112,7 @@ public class AdminResidentService {
         Resident resident = residents.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Không tìm thấy hồ sơ nhân khẩu."));
         String email = normalizeOptional(request.email());
-        if (email != null) {
-            Resident existing = residents.findByEmail(email);
-            if (existing != null && !existing.getId().equals(id)) {
-                throw new ResponseStatusException(CONFLICT, "Email đã tồn tại.");
-            }
-        }
+        ensureUniqueEmail(email, id);
         validateBirthInfo(request.birthDate(), request.birthYear());
 
         applyRequest(resident, request, email);
@@ -134,12 +127,24 @@ public class AdminResidentService {
 
         if (countRefs("SELECT COUNT(*) FROM memberships WHERE resident_id = ?", id) > 0
                 || countRefs("SELECT COUNT(*) FROM users WHERE resident_id = ?", id) > 0
-                || countRefs("SELECT COUNT(*) FROM vehicles WHERE resident_id = ?", id) > 0
-                || countRefs("SELECT COUNT(*) FROM residence_events WHERE resident_id = ?", id) > 0
+                || countRefs("SELECT COUNT(*) FROM vehicles v JOIN memberships m ON m.id = v.registered_by_membership_id WHERE m.resident_id = ?", id) > 0
+                || countRefs("SELECT COUNT(*) FROM residence_events re JOIN memberships m ON m.id = re.membership_id WHERE m.resident_id = ?", id) > 0
                 || countRefs("SELECT COUNT(*) FROM resident_requests WHERE resident_id = ?", id) > 0) {
             throw new ResponseStatusException(CONFLICT, "Không thể xóa nhân khẩu đang có dữ liệu tham chiếu (hộ gia đình, tài khoản, xe, biến động hoặc yêu cầu).");
         }
         residents.delete(resident);
+    }
+
+    private void ensureUniqueEmail(String email, Long excludingResidentId) {
+        if (email == null) {
+            return;
+        }
+        String normalized = email.trim().toLowerCase(Locale.ROOT);
+        boolean conflict = residents.findRegistrationProfiles(normalized).stream()
+                .anyMatch(profile -> excludingResidentId == null || !excludingResidentId.equals(profile.getId()));
+        if (conflict) {
+            throw new ResponseStatusException(CONFLICT, "Email đã tồn tại.");
+        }
     }
 
     private void applyRequest(Resident resident, ResidentRequest request, String email) {

@@ -1,21 +1,36 @@
 # Báo cáo kiểm thử RES-04 — Resident Requests & Complaints
 
-## 1. Môi trường kiểm thử
-- **Backend**: Java 21, Spring Boot 3.4.3, Maven Wrapper (`mvnw.cmd`)
-- **Database**: MySQL 8.4.13 (cấu hình từ `Backend/.env.local`)
+**Ngày cập nhật:** 09/12/2026 · **Branch:** `feature/6-households` · **Issue:** RES-04
 
-## 2. Thành phần đã triển khai (Backend V3)
-- **DTOs**: `Backend/src/main/java/com/example/demo/dto/Res04Dtos.java`
-- **Service**: `Backend/src/main/java/com/example/demo/service/ResidentRequestService.java`
-  - Cư dân chỉ xem và gửi yêu cầu cho chính `residentId` liên kết với tài khoản; chặn truy cập chéo sang yêu cầu của cư dân khác (`403 FORBIDDEN`).
-  - Admin xem danh sách, lọc theo trạng thái/loại yêu cầu và duyệt/từ chối với khóa dòng `PESSIMISTIC_WRITE` chống duyệt đồng thời 2 lần (`409 CONFLICT`).
-  - Khi duyệt `UPDATE_INFO`, chỉ cập nhật các trường được whitelist (`fullName`, `phone`, `email`, `gender`, `birthDate`, `birthYear`), bỏ qua mọi trường nhạy cảm như `role`.
-- **Controllers**:
-  - `ResidentRequestController.java` (`/api/resident/requests`)
-  - `AdminResidentRequestController.java` (`/api/admin/resident-requests`)
-- **Tests**: `Backend/src/test/java/com/example/demo/Res04HttpTests.java`
+## 1. Môi trường kiểm thử
+- **Backend:** Java 21.0.9 (compile target Java 17), Spring Boot 3.4.3, Maven Wrapper (`.\mvnw.cmd`)
+- **Database:** MySQL 8.4 riêng (`bluemoon-mysql` cổng `127.0.0.1:3307`, cấu hình từ `Backend/.env.local`), Flyway V1–V3, Hibernate `validate`.
+- **Frontend:** React production build (`npm.cmd run build`).
+
+## 2. Thành phần đã triển khai
+- **Backend V3:**
+  - `Res04Dtos.java`, `ResidentRequestService.java`
+  - `ResidentRequestController.java` (`/api/resident/requests`): cư dân gửi `UPDATE_INFO`, `COMPLAINT`, `SUGGESTION` cho chính `residentId` gắn với tài khoản đang đăng nhập; xem danh sách/chi tiết yêu cầu của mình; chặn xem chéo yêu cầu của cư dân khác (`403 FORBIDDEN`).
+  - `AdminResidentRequestController.java` (`/api/admin/resident-requests`): admin xem danh sách, lọc theo trạng thái/loại yêu cầu và duyệt/từ chối (`PUT /api/admin/resident-requests/{id}/review`).
+  - Khóa `PESSIMISTIC_WRITE` trên bản ghi `resident_requests` chống duyệt đồng thời 2 lần (`409 CONFLICT`).
+  - Khi duyệt `UPDATE_INFO`: chỉ cập nhật các trường whitelist (`fullName`, `phone`, `email`, `gender`, `birthDate`, `birthYear`), bỏ qua các trường hệ thống/nhạy cảm (`role`, `password`, v.v.); kiểm tra trùng `email` không phân biệt hoa/thường đồng bộ với AUTH-02.
+- **Tests:** `Res04HttpTests.java`.
 
 ## 3. Kết quả kiểm thử thực tế
-| Hạng mục | Lệnh chạy | Kết quả | Ghi chú |
+
+| Hạng mục | Lệnh chạy | Kết quả | Chi tiết |
 |---|---|---|---|
-| Backend Integration Test (`Res04HttpTests`) | Load `Backend/.env.local` + `.\mvnw.cmd test "-Dtest=Res04HttpTests,Res05HttpTests"` | **PASS (1/1)** | Xác minh gửi yêu cầu, chặn xem chéo, whitelist cập nhật và chống duyệt 2 lần. |
+| Integration Test RES-04 (`Res04HttpTests`) | Chạy trong `.\mvnw.cmd -B test` | **PASS (1/1)** | `Failures: 0, Errors: 0, Skipped: 0` (0.171 s) |
+| Toàn bộ Maven Test Suite (24 test class) | `.\mvnw.cmd -B test` trên MySQL 8.4 | **PASS (104/104)** | `Failures: 0, Errors: 0, Skipped: 0` |
+| Frontend Production Build | `cd FrontEnd; npm.cmd run build` | **PASS** | Build thành công (`main.91e2fc5b.js`) |
+
+### Chi tiết các kịch bản đã kiểm chứng trong `Res04HttpTests` (1/1 PASS)
+1. Cư dân 1 gửi yêu cầu `UPDATE_INFO` kèm cả `phone` (trong whitelist) và `role: "ADMIN"` (ngoài whitelist) → `201 CREATED`.
+2. Cư dân 2 truy cập chi tiết yêu cầu của Cư dân 1 → `403 FORBIDDEN`.
+3. Cư dân 1 truy cập endpoint `/api/admin/resident-requests` → `403 FORBIDDEN`.
+4. Admin duyệt `APPROVED` → cập nhật `residents.phone = "0988777666"`, giữ nguyên `residents.role = "RESIDENT"`.
+5. Admin duyệt lại cùng yêu cầu lần 2 → `409 CONFLICT`.
+
+## 4. Xác nhận Schema V3 và giới hạn thực tế
+- Giữ nguyên schema V3 và không sửa `SecurityConfig` / JWT chung của module AUTH; `SchemaFreezeTests` (4/4) và toàn bộ test AUTH đều PASS.
+- **Giới hạn Frontend:** Đã hoàn thiện Backend API và kiểm thử tích hợp; màn hình UI cư dân/admin cho yêu cầu phản ánh sẽ bổ sung ở đợt UI tiếp theo.

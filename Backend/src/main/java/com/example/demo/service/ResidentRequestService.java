@@ -184,11 +184,15 @@ public class ResidentRequestService {
         }
         if (proposedChange.hasNonNull("email")) {
             String email = proposedChange.get("email").asText().trim();
-            Resident existing = residents.findByEmail(email);
-            if (existing != null && !existing.getId().equals(residentId)) {
-                throw new ResponseStatusException(CONFLICT, "Email mới đã được sử dụng bởi cư dân khác.");
+            if (!email.isEmpty()) {
+                String normalized = email.toLowerCase(java.util.Locale.ROOT);
+                boolean conflict = residents.findRegistrationProfiles(normalized).stream()
+                        .anyMatch(profile -> !residentId.equals(profile.getId()));
+                if (conflict) {
+                    throw new ResponseStatusException(CONFLICT, "Email mới đã được sử dụng bởi cư dân khác.");
+                }
+                resident.setEmail(email);
             }
-            resident.setEmail(email);
         }
         if (proposedChange.hasNonNull("gender")) {
             resident.setGender(proposedChange.get("gender").asText().trim());
