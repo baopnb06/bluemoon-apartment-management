@@ -15,6 +15,32 @@ import java.util.Optional;
 public interface MembershipRepository extends JpaRepository<Membership, Long> {
     List<Membership> findByResidentIdOrderByStartDateDesc(Long residentId);
 
+    @Query("""
+            SELECT r.id AS id, r.fullName AS fullName, r.email AS email,
+                   m.primaryResidence AS primaryResidence, m.head AS head
+            FROM Membership m JOIN Resident r ON r.id = m.residentId
+            WHERE m.householdId = :householdId
+              AND m.startDate <= :today AND (m.endDate IS NULL OR m.endDate > :today)
+            ORDER BY m.primaryResidence DESC, m.head DESC, r.fullName ASC
+            """)
+    List<HouseholdResidentOption> findCurrentResidentsByHouseholdId(Long householdId, LocalDate today);
+
+    @Query("""
+            SELECT COUNT(m) > 0 FROM Membership m JOIN Household h ON h.id = m.householdId
+            WHERE m.householdId = :householdId AND m.residentId = :residentId
+              AND m.startDate <= :today AND (m.endDate IS NULL OR m.endDate > :today)
+              AND h.startDate <= :today AND (h.endDate IS NULL OR h.endDate > :today)
+            """)
+    boolean existsCurrentMembership(Long householdId, Long residentId, LocalDate today);
+
+    interface HouseholdResidentOption {
+        Long getId();
+        String getFullName();
+        String getEmail();
+        boolean getPrimaryResidence();
+        boolean getHead();
+    }
+
     boolean existsByResidentId(Long residentId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)

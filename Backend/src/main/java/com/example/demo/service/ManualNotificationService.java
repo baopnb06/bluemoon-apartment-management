@@ -9,6 +9,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 
@@ -30,7 +32,8 @@ public class ManualNotificationService {
 
     public ManualNotification createManualNotification(List<Long> residentIds, String message) {
         ManualNotification manualNotification = new ManualNotification();
-        List<Resident> residents = residentRepository.findAllById(residentIds);
+        Set<Long> uniqueIds = residentIds == null ? Set.of() : new LinkedHashSet<>(residentIds);
+        List<Resident> residents = residentRepository.findAllById(new ArrayList<>(uniqueIds));
         manualNotification.setResidents(residents);
         manualNotification.setMessage(message);
         manualNotification.setCreatedAt(LocalDateTime.now());

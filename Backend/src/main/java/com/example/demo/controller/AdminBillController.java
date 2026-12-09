@@ -1,84 +1,53 @@
 package com.example.demo.controller;
 
-import com.example.demo.dto.BillDTO;
-import com.example.demo.entity.Bill;
-import com.example.demo.service.BillService;
-import jakarta.validation.Valid;
-import org.springframework.beans.factory.annotation.Autowired;
+import com.example.demo.dto.InvoiceDtos.AdminBillView;
+import com.example.demo.enums.BillStatus;
+import com.example.demo.service.InvoiceService;
+import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.YearMonth;
 import java.util.List;
 
 @RestController
-@RequestMapping("/api/admin/bills")  // API RESTful
-@CrossOrigin
+@RequestMapping("/api/admin/bills")
+@PreAuthorize("hasAuthority('ROLE_ADMIN')")
 public class AdminBillController {
+    private final InvoiceService invoiceService;
 
-    @Autowired
-    private BillService billService;
+    public AdminBillController(InvoiceService invoiceService) {
+        this.invoiceService = invoiceService;
+    }
 
-    // Lấy danh sách tất cả hóa đơn
     @GetMapping
-    public ResponseEntity<List<Bill>> getAllBills() {
-        List<Bill> bills = billService.getAllBills();
-        return ResponseEntity.ok(bills);
+    public List<AdminBillView> list(@RequestParam(required = false) @DateTimeFormat(pattern = "yyyy-MM") YearMonth billingMonth,
+                                    @RequestParam(required = false) Long householdId,
+                                    @RequestParam(required = false) String apartmentNumber,
+                                    @RequestParam(required = false) String feeTypeCode,
+                                    @RequestParam(required = false) BillStatus status) {
+        return invoiceService.listAdminBills(billingMonth, householdId, apartmentNumber, feeTypeCode, status);
     }
 
-    // Thêm hóa đơn mới
     @PostMapping
-    public ResponseEntity<String> addBill(@Valid @RequestBody BillDTO billDTO) {
-    	
-        billService.saveBill(billDTO);
-        return ResponseEntity.ok("Bill added successfully");
+    public ResponseEntity<Void> createLegacyBill() {
+        return ResponseEntity.status(HttpStatus.METHOD_NOT_ALLOWED).build();
     }
 
-    // Lấy chi tiết một hóa đơn theo ID
-    @GetMapping("/{id}")
-    public ResponseEntity<Bill> getBill(@PathVariable Long id) {
-        Bill bill = billService.getBillById(id);
-        return bill != null ? ResponseEntity.ok(bill) : ResponseEntity.notFound().build();
-    }
-
-    // Chỉnh sửa hóa đơn
     @PutMapping("/edit/{id}")
-    public ResponseEntity<String> editBill(@PathVariable Long id, @Valid @RequestBody BillDTO billDTO) {
-        Bill bill = billService.getBillById(id);
-        if (bill == null) {
-            return ResponseEntity.notFound().build();
-        }
-        bill.setApartmentNumber(billDTO.getApartmentNumber());
-        bill.setBillType(billDTO.getBillType());
-        bill.setDescription(billDTO.getDescription());
-        bill.setAmount(billDTO.getAmount());
-        bill.setDueDate(billDTO.getDueDate());
-
-        billService.updateBill(bill);
-        return ResponseEntity.ok("Bill updated successfully");
+    public ResponseEntity<Void> editLegacyBill(@PathVariable Long id) {
+        return ResponseEntity.status(HttpStatus.METHOD_NOT_ALLOWED).build();
     }
 
-    // Xóa hóa đơn
     @DeleteMapping("/{id}")
-    public ResponseEntity<String> deleteBill(@PathVariable Long id) {
-        billService.deleteBill(id);
-        return ResponseEntity.noContent().build();
+    public ResponseEntity<Void> deleteLegacyBill(@PathVariable Long id) {
+        return ResponseEntity.status(HttpStatus.METHOD_NOT_ALLOWED).build();
     }
-    
+
     @PostMapping("/{id}/confirm-payment")
-    @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<?> confirmPayment(@PathVariable Long id) {
-        try {
-            Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-            String username = authentication.getName();
-            
-            Bill bill = billService.confirmPayment(id, username, true);
-            return ResponseEntity.ok(bill);
-        } catch (Exception e) {
-            return ResponseEntity.badRequest().body(e.getMessage());
-        }
+    public ResponseEntity<Void> confirmPaymentLegacy(@PathVariable Long id) {
+        return ResponseEntity.status(HttpStatus.METHOD_NOT_ALLOWED).build();
     }
-    
 }

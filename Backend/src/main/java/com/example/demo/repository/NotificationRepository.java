@@ -10,6 +10,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
+import java.util.Set;
 
 public interface NotificationRepository extends JpaRepository<Notification, Long> {
     List<Notification> findByResidentOrderByCreatedAtDesc(Resident resident);
@@ -21,5 +23,26 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
     void markAllAsRead(@Param("resident") Resident resident, @Param("readAt") LocalDateTime readAt);
 
     List<Notification> findByResidentAndReadFalse(Resident resident);
+
+    List<Notification> findByResidentIdOrderByCreatedAtDescIdDesc(Long residentId);
+
+    int countByResidentIdAndReadFalse(Long residentId);
+
+    Optional<Notification> findByIdAndResidentId(Long id, Long residentId);
+
+    boolean existsByResidentIdAndBillId(Long residentId, Long billId);
+
+    boolean existsByResidentIdAndLinkHeader(Long residentId, String linkHeader);
+
+    @Query("SELECT n.resident.id FROM Notification n WHERE n.billId = :billId")
+    Set<Long> findResidentIdsByBillId(@Param("billId") Long billId);
+
+    @Query("SELECT n.resident.id FROM Notification n WHERE n.linkHeader = :linkHeader")
+    Set<Long> findResidentIdsByLinkHeader(@Param("linkHeader") String linkHeader);
+
+    @Modifying
+    @Transactional
+    @Query("UPDATE Notification n SET n.read = true, n.readAt = :readAt WHERE n.resident.id = :residentId AND n.read = false")
+    int markAllAsReadByResidentId(@Param("residentId") Long residentId, @Param("readAt") LocalDateTime readAt);
 
 }

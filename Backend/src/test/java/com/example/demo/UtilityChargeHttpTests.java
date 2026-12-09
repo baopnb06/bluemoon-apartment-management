@@ -77,6 +77,7 @@ class UtilityChargeHttpTests {
     private final String prefix = "UT" + UUID.randomUUID().toString().substring(0, 8).toUpperCase(Locale.ROOT);
     private final List<Long> apartments = new ArrayList<>();
     private final List<Long> households = new ArrayList<>();
+    private final List<Long> residents = new ArrayList<>();
     private String admin;
     private final List<Long> fixtureCampaigns = new ArrayList<>();
 
@@ -87,12 +88,15 @@ class UtilityChargeHttpTests {
 
     @AfterEach
     void cleanup() {
+        residents.forEach(id -> jdbc.update("DELETE FROM notifications WHERE resident_id=?", id));
+        households.forEach(id -> jdbc.update("DELETE FROM memberships WHERE household_id=?", id));
         households.forEach(id -> jdbc.update("DELETE FROM utility_charges WHERE household_id=?", id));
         households.forEach(id -> jdbc.update("DELETE FROM bills WHERE household_id=?", id));
         campaigns.deleteAllById(fixtureCampaigns);
         households.forEach(id -> jdbc.update("DELETE FROM households WHERE id=?", id));
         apartments.forEach(id -> jdbc.update("DELETE FROM apartments WHERE id=?", id));
         jdbc.update("DELETE FROM users WHERE name IN (?,?)", prefix + "-ADMIN", prefix + "-USER");
+        residents.forEach(id -> jdbc.update("DELETE FROM residents WHERE id=?", id));
     }
 
     @Test
@@ -279,6 +283,7 @@ class UtilityChargeHttpTests {
     @Test
     void issuesElectricityWaterAndInternetUsingProviderAmountsAndProtectsLinkedCharges() throws Exception {
         long home = household(apartment("ALL"), "ALL", MONTH, null);
+        long residentId = resident(home);
         var examples = Map.of("ELECTRICITY", "999999999999999", "WATER", "48000", "INTERNET", "0");
         for (var example : examples.entrySet()) {
             String code = example.getKey();
@@ -293,6 +298,12 @@ class UtilityChargeHttpTests {
             var issued = expect(POST, path + "/issue", payload, OK);
             assertThat(issued.path("outcome").asText()).isEqualTo("CREATED");
             assertThat(issued.path("amountDue").decimalValue()).isEqualByComparingTo(amount);
+            long billId = issued.path("billId").asLong();
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM notifications WHERE resident_id=? AND bill_id=? AND campaign_id=?",
+                    Long.class, residentId, billId, campaign)).isEqualTo(1);
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM notifications WHERE resident_id=? AND bill_id=? "
+                            + "AND campaign_id=? AND delivery_status='PENDING' AND linkapi='/user/billing'",
+                    Long.class, residentId, billId, campaign)).isEqualTo(1);
             var linked = expect(GET, path, null, OK);
             assertThat(linked.path("issued").asBoolean()).isTrue();
             assertThat(linked.path("billId")).isEqualTo(issued.path("billId"));
@@ -303,6 +314,8 @@ class UtilityChargeHttpTests {
             var retry = expect(POST, path + "/issue", payload, OK);
             assertThat(retry.path("outcome").asText()).isEqualTo("EXISTING");
             assertThat(retry.path("billId")).isEqualTo(issued.path("billId"));
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM notifications WHERE resident_id=? AND bill_id=?",
+                    Long.class, residentId, billId)).isEqualTo(1);
             var bill = bills.findByCampaignIdAndHouseholdId(campaign, home).orElseThrow();
             assertThat(bill.getCalculationBasis()).isEqualTo(CalculationBasis.PROVIDER_AMOUNT);
             assertThat(bill.getAmountDue()).isEqualByComparingTo(amount);
@@ -311,6 +324,8 @@ class UtilityChargeHttpTests {
             assertThat(bill.getQuantity()).isNull();
         }
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM bills WHERE household_id=?", Long.class, home))
+                .isEqualTo(3);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM notifications WHERE resident_id=?", Long.class, residentId))
                 .isEqualTo(3);
     }
 
@@ -446,6 +461,16 @@ class UtilityChargeHttpTests {
         long id = insert("INSERT INTO households (apartment_id,household_code,start_date,end_date) VALUES (?,?,?,?)",
                 apartment, prefix + suffix, start, end);
         households.add(id);
+        return id;
+    }
+
+    private long resident(long householdId) {
+        long id = insert("INSERT INTO residents (full_name,email) VALUES (?,?)",
+                prefix + " Resident", prefix.toLowerCase(Locale.ROOT) + "-resident@test.local");
+        residents.add(id);
+        jdbc.update("INSERT INTO memberships (household_id,resident_id,relationship_to_head,is_head,is_primary,start_date) "
+                        + "VALUES (?,?,'MEMBER',1,1,?)",
+                householdId, id, LocalDate.now().minusYears(1));
         return id;
     }
 

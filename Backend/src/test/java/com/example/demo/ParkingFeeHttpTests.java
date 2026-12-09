@@ -69,9 +69,12 @@ class ParkingFeeHttpTests {
     private final List<Long> apartments = new ArrayList<>();
     private final List<Long> households = new ArrayList<>();
     private final List<Long> lots = new ArrayList<>();
+    private final List<Long> residents = new ArrayList<>();
 
     @AfterEach
     void cleanup() {
+        residents.forEach(id -> jdbc.update("DELETE FROM notifications WHERE resident_id=?", id));
+        households.forEach(id -> jdbc.update("DELETE FROM memberships WHERE household_id=?", id));
         jdbc.update("DELETE FROM users WHERE name IN (?,?)", prefix + "-ADMIN", prefix + "-USER");
         for (long id : households) {
             jdbc.update("DELETE FROM bills WHERE household_id=?", id);
@@ -82,6 +85,7 @@ class ParkingFeeHttpTests {
         lots.forEach(id -> jdbc.update("DELETE FROM parking_lots WHERE id=?", id));
         apartments.forEach(id -> jdbc.update("DELETE FROM apartments WHERE id=?", id));
         jdbc.update("DELETE FROM fee_campaigns WHERE campaign_code LIKE ?", prefix + "%");
+        residents.forEach(id -> jdbc.update("DELETE FROM residents WHERE id=?", id));
     }
 
     @Test
@@ -190,6 +194,7 @@ class ParkingFeeHttpTests {
     @Test
     void issuesBothVehicleTypesUsesCampaignPricesAndKeepsSnapshotsWhenSourceChanges() throws Exception {
         long home = household("BILL", BEFORE, null);
+        long residentId = resident(home, "BILL");
         park(home, "1", MOTORBIKE, BEFORE, null);
         park(home, "2", CAR, BEFORE, null);
         long bikeCampaign = campaign("MOTORBIKE_PARKING", "OPEN", "81000");
@@ -201,7 +206,15 @@ class ParkingFeeHttpTests {
         var first = issue(before, admin);
         assertThat(first.path("created").asInt()).isEqualTo(2);
         assertThat(first.path("existing").asInt()).isZero();
+        long bikeBillId = bills.findByCampaignIdAndHouseholdId(bikeCampaign, home).orElseThrow().getId();
+        long carBillId = bills.findByCampaignIdAndHouseholdId(carCampaign, home).orElseThrow().getId();
+        assertThat(notificationCount(residentId, bikeBillId)).isEqualTo(1);
+        assertThat(inAppNotificationCount(residentId, bikeBillId)).isEqualTo(1);
+        assertThat(notificationCount(residentId, carBillId)).isEqualTo(1);
+        assertThat(inAppNotificationCount(residentId, carBillId)).isEqualTo(1);
         assertThat(issue(before, admin).path("existing").asInt()).isEqualTo(2);
+        assertThat(notificationCount(residentId, bikeBillId)).isEqualTo(1);
+        assertThat(notificationCount(residentId, carBillId)).isEqualTo(1);
         assertSnapshot(home, bikeCampaign, "81000");
         assertSnapshot(home, carCampaign, "1300400");
         var row = preview(admin).path("households").get(0);
@@ -311,6 +324,27 @@ class ParkingFeeHttpTests {
                 apartment, code, from, until);
         households.add(household);
         return household;
+    }
+
+    private long resident(long householdId, String suffix) {
+        long id = insert("INSERT INTO residents (full_name,email) VALUES (?,?)",
+                prefix + " Resident " + suffix, prefix.toLowerCase(Locale.ROOT) + "-" + suffix.toLowerCase(Locale.ROOT) + "@test.local");
+        residents.add(id);
+        jdbc.update("INSERT INTO memberships (household_id,resident_id,relationship_to_head,is_head,is_primary,start_date) "
+                        + "VALUES (?,?,'MEMBER',1,1,?)",
+                householdId, id, LocalDate.now().minusYears(1));
+        return id;
+    }
+
+    private long notificationCount(long residentId, long billId) {
+        return jdbc.queryForObject("SELECT COUNT(*) FROM notifications WHERE resident_id=? AND bill_id=?",
+                Long.class, residentId, billId);
+    }
+
+    private long inAppNotificationCount(long residentId, long billId) {
+        return jdbc.queryForObject("SELECT COUNT(*) FROM notifications WHERE resident_id=? AND bill_id=? "
+                        + "AND delivery_status='PENDING' AND linkapi='/user/billing'",
+                Long.class, residentId, billId);
     }
 
     private VehicleFixture vehicle(long household, String suffix, VehicleType type, LocalDate from, LocalDate until) {

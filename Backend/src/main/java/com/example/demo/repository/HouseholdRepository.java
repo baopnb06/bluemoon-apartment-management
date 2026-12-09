@@ -56,8 +56,13 @@ public interface HouseholdRepository extends JpaRepository<Household, Long> {
                               @Param("today") LocalDate today,
                               Pageable page);
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select h from Household h where h.id = :id")
+    Optional<Household> lockInvoiceHousehold(@Param("id") Long id);
+
     interface UtilityHouseholdOption {
         Long getId();
+        Long getApartmentId();
         String getHouseholdCode();
         String getApartmentNumber();
         LocalDate getStartDate();
@@ -65,7 +70,7 @@ public interface HouseholdRepository extends JpaRepository<Household, Long> {
     }
 
     @Query("""
-            select h.id as id, h.householdCode as householdCode, a.apartmentNumber as apartmentNumber,
+            select h.id as id, h.apartmentId as apartmentId, h.householdCode as householdCode, a.apartmentNumber as apartmentNumber,
                 h.startDate as startDate, h.endDate as endDate
             from Household h join Apartment a on a.id = h.apartmentId
             where (:firstDay is null or (h.startDate <= :lastDay and (h.endDate is null or h.endDate > :firstDay)))

@@ -1,20 +1,38 @@
 package com.example.demo.service;
 
+import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Objects;
+import java.util.Set;
 
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.stereotype.Service;
-
+import com.example.demo.entity.Bill;
+import com.example.demo.entity.FeeCampaign;
+import com.example.demo.entity.Invoice;
 import com.example.demo.entity.Notification;
 import com.example.demo.entity.Resident;
 import com.example.demo.entity.User;
+import com.example.demo.enums.NotificationDeliveryStatus;
+import com.example.demo.repository.MembershipRepository;
 import com.example.demo.repository.NotificationRepository;
 import com.example.demo.repository.ResidentRepository;
 import com.example.demo.repository.UserRepository;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 @Service
 public class NotificationService {
+    private static final ZoneId BUSINESS_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
+    private static final DateTimeFormatter DATE_FORMAT = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+
     @Autowired
     private NotificationRepository notificationRepository;
 
@@ -23,6 +41,9 @@ public class NotificationService {
     
     @Autowired
     private UserRepository userRepository;
+
+    @Autowired
+    private MembershipRepository membershipRepository;
 
     public void createNotification(Long residentId, String message, String linkHeader, String linkAPI) {
         Resident resident = residentRepository.findById(residentId)
@@ -34,9 +55,183 @@ public class NotificationService {
         notification.setRead(false);
         notification.setLinkHeader(linkHeader);
         notification.setLinkAPI(linkAPI);
-        notification.setCreatedAt(LocalDateTime.now());
+        notification.setCreatedAt(LocalDateTime.now(BUSINESS_ZONE));
 
         notificationRepository.save(notification);
+    }
+
+    @Transactional
+    public int notifyBillIssued(Bill bill, FeeCampaign campaign) {
+        if (bill == null || bill.getId() == null || bill.getHouseholdId() == null) {
+            return 0;
+        }
+        LocalDate today = LocalDate.now(BUSINESS_ZONE);
+        List<MembershipRepository.HouseholdResidentOption> members =
+                membershipRepository.findCurrentResidentsByHouseholdId(bill.getHouseholdId(), today);
+        if (members.isEmpty()) {
+            return 0;
+        }
+        Set<Long> existingResidentIds = notificationRepository.findResidentIdsByBillId(bill.getId());
+        Set<Long> targetResidentIds = new LinkedHashSet<>();
+        for (var member : members) {
+            if (member.getId() != null && !existingResidentIds.contains(member.getId())) {
+                targetResidentIds.add(member.getId());
+            }
+        }
+        if (targetResidentIds.isEmpty()) {
+            return 0;
+        }
+
+        String campaignLabel = campaign != null && campaign.getName() != null
+                ? campaign.getName()
+                : (campaign != null ? campaign.getFeeTypeCode() : "Khoản thu");
+        String amountText = bill.getAmountDue() != null
+                ? String.format("%,.0f VNĐ", bill.getAmountDue())
+                : "Đóng góp tự nguyện";
+        String dueText = bill.getDueDate() != null ? " Hạn thu: " + bill.getDueDate().format(DATE_FORMAT) + "." : "";
+        String title = ("Khoản thu mới: " + campaignLabel);
+        if (title.length() > 255) {
+            title = title.substring(0, 255);
+        }
+        String message = String.format(
+                "Căn hộ %s có khoản thu mới (%s): %s.%s",
+                bill.getApartmentNumber(),
+                campaignLabel,
+                amountText,
+                dueText
+        );
+        LocalDateTime now = LocalDateTime.now(BUSINESS_ZONE);
+
+        List<Notification> created = new ArrayList<>();
+        for (Long residentId : targetResidentIds) {
+            Notification notification = new Notification();
+            notification.setResident(residentRepository.getReferenceById(residentId));
+            notification.setBillId(bill.getId());
+            notification.setCampaignId(bill.getCampaignId());
+            notification.setTitle(title);
+            notification.setMessage(message);
+            notification.setLinkHeader("Bill: " + bill.getId());
+            notification.setLinkAPI("/user/billing");
+            notification.setRead(false);
+            notification.setReadAt(null);
+            notification.setCreatedAt(now);
+            notification.setDeliveryStatus(NotificationDeliveryStatus.PENDING);
+            notification.setSentAt(null);
+            created.add(notification);
+        }
+        notificationRepository.saveAll(created);
+        return created.size();
+    }
+
+    @Transactional
+    public int notifyInvoiceIssued(Invoice invoice, String apartmentNumber) {
+        if (invoice == null || invoice.getId() == null || invoice.getHouseholdId() == null) {
+            return 0;
+        }
+        String dedupKey = "Invoice: " + invoice.getInvoiceNumber();
+        LocalDate today = LocalDate.now(BUSINESS_ZONE);
+        List<MembershipRepository.HouseholdResidentOption> members =
+                membershipRepository.findCurrentResidentsByHouseholdId(invoice.getHouseholdId(), today);
+        if (members.isEmpty()) {
+            return 0;
+        }
+        Set<Long> existingResidentIds = notificationRepository.findResidentIdsByLinkHeader(dedupKey);
+        Set<Long> targetResidentIds = new LinkedHashSet<>();
+        for (var member : members) {
+            if (member.getId() != null && !existingResidentIds.contains(member.getId())) {
+                targetResidentIds.add(member.getId());
+            }
+        }
+        if (targetResidentIds.isEmpty()) {
+            return 0;
+        }
+
+        BigDecimal total = invoice.getTotalAmount() != null ? invoice.getTotalAmount() : BigDecimal.ZERO;
+        String dueText = invoice.getDueDate() != null ? " Hạn thanh toán: " + invoice.getDueDate().format(DATE_FORMAT) + "." : "";
+        String aptLabel = apartmentNumber != null && !apartmentNumber.isBlank() ? apartmentNumber : ("Hộ #" + invoice.getHouseholdId());
+        String title = "Hóa đơn mới: " + invoice.getInvoiceNumber();
+        if (title.length() > 255) {
+            title = title.substring(0, 255);
+        }
+        String message = String.format(
+                "Căn hộ %s có hóa đơn %s đã phát hành. Tổng tiền: %,.0f VNĐ.%s",
+                aptLabel,
+                invoice.getInvoiceNumber(),
+                total,
+                dueText
+        );
+        LocalDateTime now = LocalDateTime.now(BUSINESS_ZONE);
+
+        List<Notification> created = new ArrayList<>();
+        for (Long residentId : targetResidentIds) {
+            Notification notification = new Notification();
+            notification.setResident(residentRepository.getReferenceById(residentId));
+            notification.setTitle(title);
+            notification.setMessage(message);
+            notification.setLinkHeader(dedupKey);
+            notification.setLinkAPI("/user/billing");
+            notification.setRead(false);
+            notification.setReadAt(null);
+            notification.setCreatedAt(now);
+            notification.setDeliveryStatus(NotificationDeliveryStatus.PENDING);
+            notification.setSentAt(null);
+            created.add(notification);
+        }
+        notificationRepository.saveAll(created);
+        return created.size();
+    }
+
+    @Transactional(readOnly = true)
+    public List<Notification> listForResident(Long residentId) {
+        if (residentId == null) {
+            return List.of();
+        }
+        return notificationRepository.findByResidentIdOrderByCreatedAtDescIdDesc(residentId);
+    }
+
+    @Transactional
+    public Notification markAsReadForResident(Long notificationId, Long residentId) {
+        if (residentId == null) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Tài khoản chưa liên kết hồ sơ cư dân.");
+        }
+        Notification notification = notificationRepository.findById(notificationId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy thông báo."));
+        Long ownerId = notification.getResident() != null ? notification.getResident().getId() : null;
+        if (!Objects.equals(ownerId, residentId)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Không có quyền truy cập thông báo này.");
+        }
+        if (!notification.isRead()) {
+            LocalDateTime now = LocalDateTime.now(BUSINESS_ZONE);
+            if (notification.getCreatedAt() != null && now.isBefore(notification.getCreatedAt())) {
+                now = notification.getCreatedAt();
+            }
+            notification.setRead(true);
+            notification.setReadAt(now);
+            notification = notificationRepository.save(notification);
+        }
+        return notification;
+    }
+
+    @Transactional
+    public int markAllAsReadForResident(Long residentId) {
+        if (residentId == null) {
+            return 0;
+        }
+        return notificationRepository.markAllAsReadByResidentId(residentId, LocalDateTime.now(BUSINESS_ZONE));
+    }
+
+    @Transactional
+    public void deleteForResident(Long notificationId, Long residentId) {
+        if (residentId == null) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Tài khoản chưa liên kết hồ sơ cư dân.");
+        }
+        Notification notification = notificationRepository.findById(notificationId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy thông báo."));
+        Long ownerId = notification.getResident() != null ? notification.getResident().getId() : null;
+        if (!Objects.equals(ownerId, residentId)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Không có quyền xóa thông báo này.");
+        }
+        notificationRepository.delete(notification);
     }
 
     public List<Notification> getResidentNotifications(Resident resident) {

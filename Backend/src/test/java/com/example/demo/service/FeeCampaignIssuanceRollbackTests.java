@@ -31,12 +31,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doReturn;
 
 @SpringBootTest
 class FeeCampaignIssuanceRollbackTests {
     @Autowired private FeeCampaignIssuanceService campaignIssuance;
     @Autowired private FeeCampaignRepository campaigns;
-    @Autowired private HouseholdRepository households;
+    @SpyBean private HouseholdRepository households;
     @Autowired private BillRepository bills;
     @Autowired private JdbcTemplate jdbc;
 
@@ -95,6 +96,7 @@ class FeeCampaignIssuanceRollbackTests {
 
     @Test
     void rollsBackFirstBillWhenSecondIssuanceFails() {
+        doReturn(households.findAllById(householdIds)).when(households).findEffectiveOn(any(LocalDate.class));
         var preview = campaignIssuance.preview(campaignId);
         assertThat(preview.eligibleCount()).isEqualTo(2);
         AtomicInteger calls = new AtomicInteger();

@@ -66,6 +66,7 @@ export default function FeeCampaignManagement() {
 
   const [filterMonth, setFilterMonth] = useState('');
   const [filterTypeCode, setFilterTypeCode] = useState('');
+  const [filterObligation, setFilterObligation] = useState('');
   const [filterStatus, setFilterStatus] = useState('');
   const [filterKeyword, setFilterKeyword] = useState('');
 
@@ -102,6 +103,7 @@ export default function FeeCampaignManagement() {
       const params = { page: targetPage, size: 15 };
       if (filterMonth) params.billingMonth = filterMonth;
       if (filterTypeCode) params.feeTypeCode = filterTypeCode;
+      if (filterObligation) params.obligation = filterObligation;
       if (filterStatus) params.status = filterStatus;
       if (filterKeyword.trim()) params.q = filterKeyword.trim();
 
@@ -120,7 +122,7 @@ export default function FeeCampaignManagement() {
     } finally {
       setLoadingCampaigns(false);
     }
-  }, [filterKeyword, filterMonth, filterStatus, filterTypeCode, page, toast]);
+  }, [filterKeyword, filterMonth, filterObligation, filterStatus, filterTypeCode, page, toast]);
 
   useEffect(() => {
     loadFeeTypes();
@@ -156,9 +158,9 @@ export default function FeeCampaignManagement() {
       <Alert status="info" borderRadius="lg" mb={4}>
         <AlertIcon />
         <Box>
-          <AlertTitle>Phạm vi hiện tại (FEE-01)</AlertTitle>
+          <AlertTitle>Quản lý đợt phí và đóng góp tự nguyện</AlertTitle>
           <AlertDescription fontSize="sm">
-            Hộ hiệu lực tại ngày đầu tháng, không prorate; căn trống không phát sinh bill. Preview hiển thị dữ liệu và lý do bị loại trước khi admin xác nhận phát hành.
+            Campaign tự nguyện chỉ ghi nhận hộ tham gia. Tổng đã góp lấy từ payment PAID; hộ chưa giao dịch không bị tính thành công nợ.
           </AlertDescription>
         </Box>
       </Alert>
@@ -191,6 +193,15 @@ export default function FeeCampaignManagement() {
                         {ft.code}
                       </option>
                     ))}
+                  </Select>
+                  <Select
+                    w="170px"
+                    placeholder="Tất cả nghĩa vụ"
+                    value={filterObligation}
+                    onChange={(e) => setFilterObligation(e.target.value)}
+                  >
+                    <option value="MANDATORY">Bắt buộc</option>
+                    <option value="VOLUNTARY">Tự nguyện</option>
                   </Select>
                   <Select
                     w="160px"
@@ -241,7 +252,7 @@ export default function FeeCampaignManagement() {
                         <Th>Kỳ</Th>
                         <Th>Hạn thu</Th>
                         <Th isNumeric>Đơn giá</Th>
-                        <Th isNumeric>Đã phát hành</Th>
+                        <Th isNumeric>Tham gia / đã phát hành</Th>
                         <Th>Trạng thái</Th>
                         <Th>Thao tác</Th>
                       </Tr>
@@ -256,7 +267,9 @@ export default function FeeCampaignManagement() {
                           <Td>{campaign.dueDate || '—'}</Td>
                           <Td isNumeric>{formatVnd(campaign.unitPrice)}</Td>
                           <Td isNumeric>
-                            {campaign.billCount} bill ({formatVnd(campaign.totalAmountDue)})
+                            {campaign.obligation === 'VOLUNTARY'
+                              ? `${campaign.billCount} hộ tham gia`
+                              : `${campaign.billCount} bill (${formatVnd(campaign.totalAmountDue)})`}
                           </Td>
                           <Td>
                             <Badge colorScheme={STATUS_COLOR[campaign.status] || 'gray'}>
