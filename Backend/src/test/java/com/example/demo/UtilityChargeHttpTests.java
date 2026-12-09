@@ -44,6 +44,7 @@ import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
+import static com.example.demo.TestTokens.tokenFor;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.doAnswer;
@@ -448,7 +449,7 @@ class UtilityChargeHttpTests {
     private String account(String role) {
         String username = prefix + "-" + role;
         jdbc.update("INSERT INTO users (name,password,role,activation) VALUES (?,?,?,1)", username, "fixture-unused", role);
-        return jwt.generateToken(username, "ROLE_" + role);
+        return tokenFor(jwt, jdbc, username, "ROLE_" + role);
     }
 
     private long apartment(String suffix) {

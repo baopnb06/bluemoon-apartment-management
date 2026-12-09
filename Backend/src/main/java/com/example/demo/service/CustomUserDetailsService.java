@@ -1,8 +1,7 @@
 package com.example.demo.service;
 
-import com.example.demo.entity.User;
 import com.example.demo.repository.UserRepository;
-import org.springframework.beans.factory.annotation.Autowired;
+import com.example.demo.security.LoginAccount;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
@@ -11,24 +10,26 @@ import org.springframework.stereotype.Service;
 @Service
 public class CustomUserDetailsService implements UserDetailsService {
 
-    @Autowired
-    private UserRepository userRepository;
+    private final UserRepository users;
+    private final JwtService jwt;
+
+    public CustomUserDetailsService(UserRepository users, JwtService jwt) {
+        this.users = users;
+        this.jwt = jwt;
+    }
 
     @Override
     public UserDetails loadUserByUsername(String username) throws UsernameNotFoundException {
-        User user = userRepository.findByName(username);
-        if (user == null) {
-            throw new UsernameNotFoundException("User not found");
+        var accounts = users.findTop2ByName(username);
+        if (accounts.size() != 1) {
+            throw new UsernameNotFoundException("Account not available.");
         }
 
-        if (!user.isActivation()) {
-            throw new UsernameNotFoundException("Account is not activated");
+        var account = accounts.get(0);
+        if (!account.isActivation() || account.getPassword() == null) {
+            throw new UsernameNotFoundException("Account not available.");
         }
 
-        return org.springframework.security.core.userdetails.User
-                .withUsername(user.getName())
-                .password(user.getPassword())
-                .roles(user.getRole())
-                .build();
+        return new LoginAccount(account, jwt.credentialStamp(account));
     }
 }

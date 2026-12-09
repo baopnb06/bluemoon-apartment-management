@@ -4,111 +4,106 @@ import com.example.demo.entity.Resident;
 import com.example.demo.entity.User;
 import com.example.demo.repository.ResidentRepository;
 import com.example.demo.repository.UserRepository;
+import com.example.demo.service.RegistrationOtpService.Challenge;
+import com.example.demo.service.RegistrationOtpService.Purpose;
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.data.redis.core.RedisTemplate;
-import org.springframework.data.redis.core.StringRedisTemplate;
-import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionTemplate;
 
-import java.util.HashMap;
-import java.util.Map;
-import java.util.Optional;
-import java.util.Random;
-import java.util.concurrent.TimeUnit;
+import java.time.Duration;
+import java.util.Objects;
 
 @Service
 public class OTPService {
-    @Autowired
-    private UserRepository userRepository;
+    private final UserRepository users;
+    private final ResidentRepository residents;
+    private final RegistrationOtpService otp;
+    private final PasswordEncoder passwords;
+    private final JwtService jwt;
+    private final TransactionTemplate transaction;
+    private final Cache<Long, Recovery> pending = Caffeine.newBuilder()
+            .expireAfterWrite(Duration.ofMinutes(15))
+            .maximumSize(10_000)
+            .build();
 
-    @Autowired
-    private ResidentRepository residentRepository;
-
-    @Autowired
-    private MailService mailService;
-
-    @Autowired
-    private StringRedisTemplate redisTemplate;
-
-    private BCryptPasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
-
-//    private final Map<String, String> otpStorage = new HashMap<>();
-
-    private String generateOtp() {
-        return String.format("%06d", new Random().nextInt(999999));
+    public OTPService(UserRepository users, ResidentRepository residents, RegistrationOtpService otp,
+                      PasswordEncoder passwords, JwtService jwt, TransactionTemplate transaction) {
+        this.users = users;
+        this.residents = residents;
+        this.otp = otp;
+        this.passwords = passwords;
+        this.jwt = jwt;
+        this.transaction = transaction;
     }
 
-    private final Cache<String, String> otpCache = Caffeine.newBuilder()
-            .expireAfterWrite(5, TimeUnit.MINUTES)
-            .maximumSize(1000)
-            .build();
-    private final Cache<String, Integer> attemptOtpCache = Caffeine.newBuilder()
-            .expireAfterWrite(5, TimeUnit.MINUTES)
-            .maximumSize(1000)
-            .build();
-
-    // Gửi OTP nếu username & email hợp lệ
-    public boolean sendResetPasswordOTP(String username) {
-
-//        String attemptKey = "ATTEMPT_" + username;
-//        Integer attempts = redisTemplate.opsForValue().get(attemptKey) != null
-//                ? Integer.parseInt(redisTemplate.opsForValue().get(attemptKey))
-//                : 0;
-//
-//        if (attempts >= 3) {
-//            throw new RuntimeException("Bạn đã yêu cầu quá nhiều lần. Vui lòng thử lại sau 15 phút.");
-//        }
-        String attemptKey = "ATTEMPT_" + username;
-        Integer attempts = attemptOtpCache.getIfPresent(attemptKey);
-        if (attempts == null) {
-            attempts = 0;
+    public void sendResetPasswordOTP(String username) {
+        User account = findEligibleAccount(username);
+        if (account == null) {
+            return;
         }
-        if (attempts != null && attempts >= 3) {
-            throw new RuntimeException("Bạn đã yêu cầu quá nhiều lần. Vui lòng thử lại sau 15 phút.");
+        String email = residents.findById(account.getResidentId()).map(Resident::getEmail).orElse(null);
+        if (email == null || email.isBlank()) {
+            return;
         }
+        String destination = email.strip();
+        Recovery recovery = pending.asMap().compute(account.getId(), (id, previous) -> {
+            if (previous != null && previous.matches(account, destination, jwt)) {
+                return previous;
+            }
+            return new Recovery(account.getResidentId(), account.getName(), destination,
+                    jwt.credentialStamp(account), new Challenge(destination, Purpose.RECOVERY));
+        });
+        otp.send(recovery.challenge);
+    }
 
-        Optional<User> userOpt = Optional.ofNullable(userRepository.findByName(username));
-        if (userOpt.isEmpty()) return false;
-
-        User user = userOpt.get();
-        Resident resident = residentRepository.findById(user.getResidentId()).orElse(null);
-        if (resident == null) {
+    public boolean verifyOTPAndChangePassword(String username, String email, String code, String newPassword) {
+        User account = findEligibleAccount(username);
+        if (account == null) {
             return false;
         }
-//        if (resident == null || !resident.getEmail().equals(email)) {
-//            return false;
-//        }
-        String email = resident.getEmail();
-        // Tạo mã OTP 6 số
-        String otp = generateOtp();
-        otpCache.put(email, passwordEncoder.encode(otp));
-        attemptOtpCache.put(email, attempts + 1);
-//        otpStorage.put(email, otp);
-//        String hashOtp = passwordEncoder.encode(otp);
-//        redisTemplate.opsForValue().set("OTP_" + email, hashOtp, 5, TimeUnit.MINUTES);
-//        redisTemplate.opsForValue().increment(attemptKey, 1);
-//        redisTemplate.expire(attemptKey, 15, TimeUnit.MINUTES);
+        Recovery recovery = pending.getIfPresent(account.getId());
+        if (recovery == null || (email != null && !recovery.email.equalsIgnoreCase(email.strip()))
+                || !otp.consume(recovery.challenge, code)) {
+            return false;
+        }
+        pending.asMap().remove(account.getId(), recovery);
 
-        // Gửi email OTP
-        mailService.sendOTP(email, otp);
-
-        return true;
+        // Recheck the binding under database locks before updating the password.
+        return Boolean.TRUE.equals(transaction.execute(status -> {
+            User current = users.lockAccount(account.getId()).orElse(null);
+            if (!eligible(current) || users.countByResidentId(current.getResidentId()) != 1) {
+                return false;
+            }
+            String currentEmail = residents.lockRegistrationProfile(current.getResidentId())
+                    .map(Resident::getEmail).map(String::strip).orElse(null);
+            if (!recovery.matches(current, currentEmail, jwt)) {
+                return false;
+            }
+            current.setPassword(passwords.encode(newPassword));
+            return true;
+        }));
     }
 
-    // Xác thực OTP và đổi mật khẩu
-    public boolean verifyOTPAndChangePassword(String username, String email, String otp, String newPassword) {
-//        String storedOtp = redisTemplate.opsForValue().get("OTP_" + email);
-        String storedOtp = otpCache.getIfPresent(email);
-        if (storedOtp == null || !passwordEncoder.matches(otp, storedOtp)) {
-            return false; // OTP không hợp lệ
+    private User findEligibleAccount(String username) {
+        var matches = users.findTop2ByName(username);
+        if (matches.size() != 1 || !eligible(matches.get(0))) {
+            return null;
         }
+        User account = matches.get(0);
+        return users.countByResidentId(account.getResidentId()) == 1 ? account : null;
+    }
 
-        User user = userRepository.findByName(username);
-        user.setPassword(new BCryptPasswordEncoder().encode(newPassword));
-        userRepository.save(user);
+    private static boolean eligible(User account) {
+        return account != null && account.isActivation() && "USER".equals(account.getRole())
+                && account.getPassword() != null && account.getResidentId() != null;
+    }
 
-        return true;
+    private record Recovery(Long residentId, String username, String email, String credentialStamp, Challenge challenge) {
+        boolean matches(User account, String destination, JwtService jwt) {
+            return Objects.equals(residentId, account.getResidentId()) && username.equals(account.getName())
+                    && email.equals(destination) && jwt.matchesCredentials(credentialStamp, account);
+        }
     }
 }

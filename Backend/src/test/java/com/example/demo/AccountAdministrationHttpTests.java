@@ -20,6 +20,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import static com.example.demo.TestTokens.tokenFor;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.http.MediaType.APPLICATION_JSON;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -60,9 +61,9 @@ class AccountAdministrationHttpTests {
         residentName = fixture + "-resident";
         residentId = resident(residentName);
         accountId = account(residentName, "USER", residentId);
-        leader = jwt.generateToken(LEADER, "ROLE_ADMIN");
-        admin = jwt.generateToken(fixture + "-admin", "ROLE_ADMIN");
-        residentToken = jwt.generateToken(residentName, "ROLE_USER");
+        leader = tokenFor(jwt, jdbc, LEADER, "ROLE_ADMIN");
+        admin = tokenFor(jwt, jdbc, fixture + "-admin", "ROLE_ADMIN");
+        residentToken = tokenFor(jwt, jdbc, residentName, "ROLE_USER");
     }
 
     @AfterEach
@@ -125,7 +126,7 @@ class AccountAdministrationHttpTests {
         assertThat(jdbc.queryForObject("SELECT activation FROM users WHERE id=?", Boolean.class, leaderId)).isTrue();
         write(leader, API + "/edit/" + accountId, Map.of("role", "ADMIN")).andExpect(status().isOk());
         mvc.perform(bearer(get("/api/user/home"), residentToken)).andExpect(status().isUnauthorized());
-        mvc.perform(bearer(get(API), jwt.generateToken(residentName, "ROLE_ADMIN"))).andExpect(status().isOk());
+        mvc.perform(bearer(get(API), tokenFor(jwt, jdbc, residentName, "ROLE_ADMIN"))).andExpect(status().isOk());
     }
 
     @Test

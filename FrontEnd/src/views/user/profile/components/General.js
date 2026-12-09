@@ -1,168 +1,123 @@
-// Chakra imports
-import { SimpleGrid, Text, useColorModeValue, Button, useDisclosure } from "@chakra-ui/react";
-// Custom components
-import Card from "components/card/Card.js";
-import React from "react";
-import {useEffect, useState} from "react";
-import { useToast } from '@chakra-ui/react';
-import Information from "views/admin/profile/components/Information";
-import ChangePassModal from "./ChangePassModal";
-const API_BASE_URL = process.env.REACT_APP_API_BASE_URL;
-// Assets
-export default function GeneralInformation(props) {
-  const { ...rest } = props;
-  const toast = useToast(); // 🔹 Hook để hiển thị thông báo
-  const [error, setError] = React.useState('');
-  const [mode, setMode] = React.useState('');
-  const { isOpen, onOpen, onClose } = useDisclosure(); // Điều khiển modal
-    const [newUser, setNewUser] = React.useState({
-      name: '',
-      password: '',
-      role: '',
-      fullName: '',
-      age: '',
-      gender: '',
-      phone: '',
-      email: '',
-      apartmentId: '',
-    });
-  // Chakra Color Mode
+import { Button, SimpleGrid, Text, useColorModeValue, useToast } from '@chakra-ui/react';
+import Card from 'components/card/Card.js';
+import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import Information from 'views/admin/profile/components/Information';
+import AccountEditModal from './ChangePassModal';
 
-  const [user, setUser] = useState({});
+const API_BASE_URL = process.env.REACT_APP_API_BASE_URL;
+const messages = {
+  error_wrong_old_password: 'The current password is incorrect.',
+  error_invalid_password: 'The new password does not meet the requirements.',
+  error_password_unchanged: 'Choose a different password.',
+  error_invalid_profile: 'Enter a valid username and current password.',
+  error_username_unavailable: 'That username is unavailable.',
+  error_username_edit_forbidden: 'This account cannot change its username.',
+};
+
+export default function GeneralInformation(props) {
+  const navigate = useNavigate();
+  const toast = useToast();
+  const [profile, setProfile] = useState(null);
+  const [profileError, setProfileError] = useState('');
+  const [action, setAction] = useState(null);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const textColor = useColorModeValue('secondaryGray.900', 'white');
+  const cardShadow = useColorModeValue('0px 18px 40px rgba(112, 144, 176, 0.12)', 'unset');
 
   useEffect(() => {
-    const fetchUserData = async () => {
-      try {
-        console.log('Đang fetch');
-        const token = localStorage.getItem("token");
-        const response = await fetch(`${API_BASE_URL}/api/user/home`, {
-          method: "GET",
-          headers: {
-            "Authorization": `Bearer ${token}`,
-            "Content-Type": "application/json"
-          }
-        });
-        const rawData = await response.json();
-        setUser(rawData.resident);
-      } catch (error) {
-        console.error("Error fetching user data:", error);
-      }
-    };
+    const controller = new AbortController();
+    const token = localStorage.getItem('token');
 
-    fetchUserData();
-  }, []);
-
-  const handleSubmit = async (formData) => {
-    try {
-          // Lấy token từ local storage
-    const token = localStorage.getItem("token");
-    if (!token) {
-      setError(["No authentication token found"]);
-      return;
-    }
-      // Gửi yêu cầu GET để lấy userId
-      const responseGet = await fetch(`${API_BASE_URL}/api/user/change-password`, {
-        method: "GET",
-        headers: {
-          "Authorization": `Bearer ${token}`,
-          "Content-Type": "application/json"
-        }
-      });
-      
-      if (!responseGet.ok) {
-        throw new Error("Failed to fetch userId");
-      }
-      
-      const dataGet = await responseGet.json();
-      
-      // Thêm userId vào formData
-      const updatedFormData = { ...formData, userId: dataGet.userId };
-      
+    async function loadProfile() {
       try {
-        const responsePost = await fetch(`${API_BASE_URL}/api/user/change-password`, {
-          method: "POST",
-          headers: {
-            "Authorization": `Bearer ${token}`,
-            "Content-Type": "application/json"
-          },
-          body: JSON.stringify(updatedFormData)
+        const response = await fetch(`${API_BASE_URL}/api/user/profile`, {
+          headers: { Authorization: `Bearer ${token}` },
+          signal: controller.signal,
         });
-      
-        // Đọc response body một lần
-        const responseData = await responsePost.json();
-      
-        // Kiểm tra nếu request không thành công
-        if (!responsePost.ok) {
-          setError(responseData.error || "Có lỗi xảy ra!");
+        if (response.status === 401) {
+          if (localStorage.getItem('token') === token) localStorage.removeItem('token');
+          navigate('/auth/sign-in', { replace: true });
           return;
         }
-        onClose();
-      
-        // Xử lý khi đổi mật khẩu thành công
-        toast({
-          title: 'Changing Password Successful!',
-          status: 'success',
-          duration: 4000,
-          isClosable: true,
-      });
+        if (!response.ok) throw new Error();
+        setProfile(await response.json());
       } catch {
-        console.error("Không thể gửi yêu cầu đổi mật khẩu.");
-        setError("Lỗi kết nối đến server!");
+        if (!controller.signal.aborted) setProfileError('Could not load your profile.');
+      }
+    }
+
+    loadProfile();
+    return () => controller.abort();
+  }, [navigate]);
+
+  function openEditor(nextAction) {
+    setError('');
+    setAction(nextAction);
+  }
+
+  async function save(fields) {
+    setBusy(true);
+    setError('');
+    const usernameChange = action === 'username';
+    const path = usernameChange ? 'profile' : 'change-password';
+    const token = localStorage.getItem('token');
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/user/${path}`, {
+        method: usernameChange ? 'PUT' : 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify(fields),
+      });
+      if (response.status === 401) {
+        if (localStorage.getItem('token') === token) localStorage.removeItem('token');
+        navigate('/auth/sign-in', { replace: true });
+        return;
+      }
+      const data = await response.json().catch(() => null);
+      if (!response.ok) {
+        setError(messages[data?.error] || 'Could not save the change. Try again.');
+        return;
+      }
+      setAction(null);
+      if (data?.message !== 'unchanged') {
+        if (localStorage.getItem('token') === token) localStorage.removeItem('token');
+        toast({
+          title: usernameChange ? 'Username changed. Sign in again.' : 'Password changed. Sign in again.',
+          status: 'success',
+          isClosable: true,
+        });
+        navigate('/auth/sign-in', { replace: true });
       }
     } catch {
-      console.error("Không thể chuẩn bị yêu cầu đổi mật khẩu.");
-      setError(["An unexpected error occurred"]);
+      setError('Could not connect. Try again.');
+    } finally {
+      setBusy(false);
     }
-  };
-  
+  }
 
-
-
-  const textColorPrimary = useColorModeValue("secondaryGray.900", "white");
-  const textColorSecondary = "gray.400";
-  const cardShadow = useColorModeValue(
-    "0px 18px 40px rgba(112, 144, 176, 0.12)",
-    "unset"
-  );
+  const resident = profile?.resident;
   return (
-    <Card mb={{ base: "0px", "2xl": "20px" }} {...rest}>
-      <Text
-        color={textColorPrimary}
-        fontWeight='bold'
-        fontSize='2xl'
-        mt='10px'
-        mb='4px'>
-        Your Information
-      </Text>
-      <SimpleGrid columns='2' gap='20px'>
-          <Information boxShadow={cardShadow} title='Full Name' value={user.fullName} />
-          <Information boxShadow={cardShadow} title='Email' value={user.email} />
-          <Information boxShadow={cardShadow} title='Phone' value={user.phone} />
-          <Information boxShadow={cardShadow} title='Age' value={user.age} />
-          <Button
-                  variant="darkBrand"
-                  color="white"
-                  fontSize="sm"
-                  fontWeight="500"
-                  borderRadius="10px"
-                  px="15px"
-                  py="5px"
-                  onClick={() => {
-                    onOpen();
-                    setMode('create');
-                  }}
-                >
-                  Change password
-                </Button>
-      </SimpleGrid>
-              <ChangePassModal
-                isOpen={isOpen}
-                onClose={onClose}
-                userData={newUser}
-                mode={mode}
-                onSubmit={handleSubmit}
-                error={error}
-              />
+    <Card mb={{ base: '0px', '2xl': '20px' }} {...props}>
+      <Text color={textColor} fontWeight="bold" fontSize="2xl" mb="4">Your profile</Text>
+      {profileError && <Text role="alert" color="red.500">{profileError}</Text>}
+      {!profile && !profileError && <Text role="status">Loading profile…</Text>}
+      {profile && (
+        <SimpleGrid columns={{ base: 1, sm: 2 }} gap="4">
+          <Information boxShadow={cardShadow} title="Username" value={profile.username} />
+          {resident && <>
+            <Information boxShadow={cardShadow} title="Full name" value={resident.fullName ?? '—'} />
+            <Information boxShadow={cardShadow} title="Email" value={resident.email ?? '—'} />
+            <Information boxShadow={cardShadow} title="Phone" value={resident.phone ?? '—'} />
+            <Information boxShadow={cardShadow} title="Age" value={resident.age ?? '—'} />
+          </>}
+          {profile.canChangeUsername &&
+            <Button variant="darkBrand" onClick={() => openEditor('username')}>Change username</Button>}
+          <Button variant="darkBrand" onClick={() => openEditor('password')}>Change password</Button>
+        </SimpleGrid>
+      )}
+      {action && <AccountEditModal action={action} username={profile.username} error={error}
+        busy={busy} onClose={() => setAction(null)} onSubmit={save} />}
     </Card>
   );
 }

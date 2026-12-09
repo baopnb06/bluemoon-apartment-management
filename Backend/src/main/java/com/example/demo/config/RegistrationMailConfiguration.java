@@ -9,11 +9,20 @@ import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 public class RegistrationMailConfiguration {
     @Bean(defaultCandidate = false)
     public TaskExecutor registrationMailExecutor() {
+        return mailExecutor("registration-mail-");
+    }
+
+    @Bean(defaultCandidate = false)
+    public TaskExecutor recoveryMailExecutor() {
+        return mailExecutor("recovery-mail-");
+    }
+
+    private TaskExecutor mailExecutor(String prefix) {
         var executor = new ThreadPoolTaskExecutor();
         executor.setCorePoolSize(1);
         executor.setMaxPoolSize(2);
         executor.setQueueCapacity(32);
-        executor.setThreadNamePrefix("registration-mail-");
+        executor.setThreadNamePrefix(prefix);
         return executor;
     }
 }

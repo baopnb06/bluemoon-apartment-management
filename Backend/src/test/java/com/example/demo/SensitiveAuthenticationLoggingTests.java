@@ -36,7 +36,7 @@ class SensitiveAuthenticationLoggingTests {
         String token = "fixture-bearer-token";
         String parserDetails = "fixture-parser-details";
         JwtService jwtService = mock(JwtService.class);
-        when(jwtService.extractUsername(token)).thenThrow(new IllegalArgumentException(parserDetails));
+        when(jwtService.extractAllClaims(token)).thenThrow(new IllegalArgumentException(parserDetails));
         MockHttpServletRequest request = new MockHttpServletRequest();
         request.addHeader("Authorization", "Bearer " + token);
         MockFilterChain chain = new MockFilterChain();

@@ -32,6 +32,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
+import static com.example.demo.TestTokens.tokenFor;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.http.HttpMethod.GET;
 import static org.springframework.http.HttpMethod.POST;
@@ -373,6 +374,6 @@ class VehicleHttpTests {
         String username = prefix + "-" + role;
         jdbc.update("INSERT INTO users (name, password, role, activation) VALUES (?, ?, ?, 1)",
                 username, "fixture-not-used-for-login", role);
-        return jwt.generateToken(username, "ROLE_" + role);
+        return tokenFor(jwt, jdbc, username, "ROLE_" + role);
     }
 }

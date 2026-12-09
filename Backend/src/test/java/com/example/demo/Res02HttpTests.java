@@ -24,6 +24,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import static com.example.demo.TestTokens.tokenFor;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.http.HttpMethod.DELETE;
 import static org.springframework.http.HttpMethod.GET;
@@ -206,7 +207,7 @@ class Res02HttpTests {
         jdbc.update("INSERT INTO users (name, password, role, activation) VALUES (?, ?, ?, 1)",
                 username, "fixture-not-used-for-login", role);
         createdUsers.add(username);
-        String token = jwt.generateToken(username, "ROLE_" + role);
+        String token = tokenFor(jwt, jdbc, username, "ROLE_" + role);
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(token);
         return headers;

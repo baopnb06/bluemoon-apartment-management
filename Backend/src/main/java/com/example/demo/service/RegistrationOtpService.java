@@ -23,7 +23,7 @@ public class RegistrationOtpService {
     private final MailService mailService;
     private final PasswordEncoder passwordEncoder;
     private final Clock clock;
-    private final Cache<String, SendWindow> sends = Caffeine.newBuilder()
+    private final Cache<Destination, SendWindow> sends = Caffeine.newBuilder()
             .expireAfterAccess(SEND_WINDOW)
             .maximumSize(10_000)
             .build();
@@ -41,7 +41,7 @@ public class RegistrationOtpService {
 
     public boolean send(Challenge challenge) {
         synchronized (challenge) {
-            if (challenge.consumed || !reserveSend(challenge.email)) {
+            if (challenge.consumed || !reserveSend(challenge)) {
                 return false;
             }
 
@@ -72,8 +72,8 @@ public class RegistrationOtpService {
         }
     }
 
-    private boolean reserveSend(String email) {
-        String key = email.toLowerCase(Locale.ROOT);
+    private boolean reserveSend(Challenge challenge) {
+        var key = new Destination(challenge.purpose, challenge.email.toLowerCase(Locale.ROOT));
         var allowed = new AtomicBoolean();
         sends.asMap().compute(key, (ignored, window) -> {
             Instant now = clock.instant();
@@ -93,17 +93,27 @@ public class RegistrationOtpService {
         return allowed.get();
     }
 
+    private record Destination(Purpose purpose, String email) {}
+
     private record SendWindow(Instant start, Instant lastSend, int count) {}
+
+    enum Purpose { REGISTRATION, RECOVERY }
 
     public static final class Challenge {
         private final String email;
+        private final Purpose purpose;
         private String hash;
         private Instant expiresAt;
         private int failedAttempts;
         private boolean consumed;
 
         public Challenge(String email) {
+            this(email, Purpose.REGISTRATION);
+        }
+
+        Challenge(String email, Purpose purpose) {
             this.email = email;
+            this.purpose = purpose;
         }
     }
 }

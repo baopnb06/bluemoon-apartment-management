@@ -1,68 +1,85 @@
 package com.example.demo.controller;
 
 import com.example.demo.service.OTPService;
-import org.springframework.beans.factory.annotation.Autowired;
+import com.example.demo.validation.ValidPassword;
+import com.fasterxml.jackson.annotation.JsonProperty;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.core.task.TaskExecutor;
+import org.springframework.core.task.TaskRejectedException;
+import org.springframework.dao.DataAccessException;
 import org.springframework.http.ResponseEntity;
+import org.springframework.mail.MailException;
+import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
-@RequestMapping("/api/auth") // Định nghĩa prefix API
+@RequestMapping("/api/auth")
 @CrossOrigin
 public class ForgotPasswordController {
-    
-    @Autowired
-    private OTPService otpService;
+    private static final Logger log = LoggerFactory.getLogger(ForgotPasswordController.class);
+    private static final String ACCEPTED = "If the account is eligible, a code will be sent to its registered email.";
+    private static final String REJECTED = "Could not reset the password. Check the code or request a new one.";
+    private final OTPService otp;
+    private final TaskExecutor mailExecutor;
+
+    public ForgotPasswordController(OTPService otp, @Qualifier("recoveryMailExecutor") TaskExecutor mailExecutor) {
+        this.otp = otp;
+        this.mailExecutor = mailExecutor;
+    }
 
     @PostMapping("/forgot-password")
-    public ResponseEntity<?> sendOTP(@RequestBody ForgotPasswordRequest request) {
-        try {
-            boolean sent = otpService.sendResetPasswordOTP(request.getUsername());
-            return ResponseEntity.ok(new ApiResponse("OTP sent successfully", sent));
-        } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body(new ApiResponse(e.getMessage(), false));
+    public ResponseEntity<ApiResponse> sendOTP(@Valid @RequestBody ForgotPasswordRequest request, BindingResult validation) {
+        if (validation.hasErrors()) {
+            return ResponseEntity.badRequest().body(new ApiResponse("Enter a valid username.", false));
         }
+        try {
+            mailExecutor.execute(() -> {
+                try {
+                    otp.sendResetPasswordOTP(request.username());
+                } catch (MailException | DataAccessException e) {
+                    log.warn("Password recovery email is temporarily unavailable.");
+                }
+            });
+        } catch (TaskRejectedException e) {
+            // The response is the same when the delivery queue is full.
+        }
+        return ResponseEntity.accepted().body(new ApiResponse(ACCEPTED, true));
     }
 
     @PostMapping("/reset-password")
-    public ResponseEntity<?> resetPassword(@RequestBody ResetPasswordRequest request) {
-        boolean success = otpService.verifyOTPAndChangePassword(
-                request.getUsername(),
-                request.getEmail(),
-                request.getOtp(),
-                request.getNewPassword()
-        );
-        return success ? ResponseEntity.ok(new ApiResponse("Password changed successfully", true)) 
-                       : ResponseEntity.badRequest().body(new ApiResponse("Invalid OTP!", false));
-    }
-}
-
-// DTO classes
-class ForgotPasswordRequest {
-    private String username;
-    public String getUsername() { return username; }
-}
-
-class ResetPasswordRequest {
-    private String username;
-    private String email;
-    private String otp;
-    private String newPassword;
-
-    public String getUsername() { return username; }
-    public String getEmail() { return email; }
-    public String getOtp() { return otp; }
-    public String getNewPassword() { return newPassword; }
-}
-
-class ApiResponse {
-    private String message;
-    private boolean success;
-
-    public ApiResponse(String message, boolean success) {
-        this.message = message;
-        this.success = success;
+    public ResponseEntity<ApiResponse> resetPassword(@Valid @RequestBody ResetPasswordRequest request, BindingResult validation) {
+        if (validation.hasErrors()) {
+            return ResponseEntity.badRequest().body(new ApiResponse(
+                    validation.hasFieldErrors("newPassword") ? "The new password does not meet the requirements." : REJECTED,
+                    false));
+        }
+        if (!otp.verifyOTPAndChangePassword(request.username(), request.email(), request.otp(), request.newPassword())) {
+            return ResponseEntity.badRequest().body(new ApiResponse(REJECTED, false));
+        }
+        return ResponseEntity.ok(new ApiResponse("Password changed successfully.", true));
     }
 
-    public String getMessage() { return message; }
-    public boolean isSuccess() { return success; }
+    @ExceptionHandler(DataAccessException.class)
+    public ResponseEntity<ApiResponse> recoveryUnavailable() {
+        return ResponseEntity.status(503).body(new ApiResponse("Password recovery is temporarily unavailable.", false));
+    }
+
+    public record ForgotPasswordRequest(@NotBlank @Size(max = 255) String username) {}
+
+    public record ResetPasswordRequest(@NotBlank @Size(max = 255) String username,
+            @Size(max = 255) String email,
+            @JsonProperty(access = JsonProperty.Access.WRITE_ONLY) String otp,
+            @ValidPassword @JsonProperty(access = JsonProperty.Access.WRITE_ONLY) String newPassword) {
+        @Override
+        public String toString() {
+            return "ResetPasswordRequest";
+        }
+    }
+
+    public record ApiResponse(String message, boolean success) {}
 }
