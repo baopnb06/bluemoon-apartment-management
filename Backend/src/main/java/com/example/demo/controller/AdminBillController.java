@@ -1,12 +1,22 @@
 package com.example.demo.controller;
 
 import com.example.demo.dto.InvoiceDtos.AdminBillView;
+import com.example.demo.dto.ApartmentChargeRequest;
+import com.example.demo.dto.ApartmentChargeRequest.HouseholdOption;
+import com.example.demo.dto.BillIssuanceDtos.IssueBillOutcome;
+import com.example.demo.dto.BillIssuanceDtos.IssueBillResult;
 import com.example.demo.enums.BillStatus;
+import com.example.demo.security.AccountPrincipal;
+import com.example.demo.service.ApartmentChargeService;
 import com.example.demo.service.InvoiceService;
+import jakarta.validation.Valid;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.YearMonth;
@@ -17,9 +27,31 @@ import java.util.List;
 @PreAuthorize("hasAuthority('ROLE_ADMIN')")
 public class AdminBillController {
     private final InvoiceService invoiceService;
+    private final ApartmentChargeService apartmentCharges;
 
-    public AdminBillController(InvoiceService invoiceService) {
+    public AdminBillController(InvoiceService invoiceService, ApartmentChargeService apartmentCharges) {
         this.invoiceService = invoiceService;
+        this.apartmentCharges = apartmentCharges;
+    }
+
+    @GetMapping("/apartment-charges/households")
+    public List<HouseholdOption> apartmentChargeHouseholds() {
+        return apartmentCharges.eligibleHouseholds();
+    }
+
+    @PostMapping("/apartment-charges")
+    public ResponseEntity<IssueBillResult> issueApartmentCharge(@Valid @RequestBody ApartmentChargeRequest request,
+                                                               @AuthenticationPrincipal AccountPrincipal principal) {
+        IssueBillResult result = apartmentCharges.issue(request, principal.userId());
+        return ResponseEntity.status(result.outcome() == IssueBillOutcome.CREATED ? HttpStatus.CREATED : HttpStatus.OK)
+                .body(result);
+    }
+
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public ProblemDetail invalidApartmentCharge(MethodArgumentNotValidException error) {
+        var field = error.getBindingResult().getFieldError();
+        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST,
+                field == null ? "Dữ liệu khoản thu không hợp lệ." : field.getDefaultMessage());
     }
 
     @GetMapping

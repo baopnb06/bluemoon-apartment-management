@@ -147,6 +147,29 @@ class HouseholdHttpTests {
     }
 
     @Test
+    void movesOccupancyThroughEndAndCreateAndGuardsLegacyVacantUpdate() {
+        jdbc.update("UPDATE apartments SET status = 'VACANT' WHERE id IN (?, ?)", aptA, aptB);
+        long ended = expect(POST, "", createReq(aptA, prefix + "-MOVE-OLD", TODAY.minusDays(10), null, resA, true), CREATED)
+                .path("id").asLong();
+        assertThat(jdbc.queryForObject("SELECT status FROM apartments WHERE id = ?", String.class, aptA))
+                .isEqualTo("OCCUPIED");
+        HttpHeaders headers = new HttpHeaders();
+        headers.setBearerAuth(admin);
+        var legacy = http.exchange("/api/apartments/batch-update-status", POST,
+                new HttpEntity<>(Map.of("ids", List.of(aptA), "status", "VACANT"), headers), JsonNode.class);
+        assertThat(legacy.getStatusCode()).isEqualTo(CONFLICT);
+
+        expect(PUT, "/" + ended + "/end", Map.of("endDate", TODAY), OK);
+        expect(POST, "", createReq(aptB, prefix + "-MOVE-NEW", TODAY, null, resA, true), CREATED);
+        assertThat(jdbc.queryForObject("SELECT status FROM apartments WHERE id = ?", String.class, aptA))
+                .isEqualTo("VACANT");
+        assertThat(jdbc.queryForObject("SELECT status FROM apartments WHERE id = ?", String.class, aptB))
+                .isEqualTo("OCCUPIED");
+        assertThat(jdbc.queryForObject("SELECT end_date FROM memberships WHERE household_id = ?", LocalDate.class, ended))
+                .isEqualTo(TODAY);
+    }
+
+    @Test
     void membershipRulesPrimaryResidenceAndAtomicHeadTransfer() {
         long h1 = expect(POST, "", createReq(aptA, prefix + "-H1", TODAY.minusDays(30), null, resA, true), CREATED)
                 .path("id").asLong();

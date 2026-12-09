@@ -6,7 +6,7 @@
 
 ## 1. Tài liệu và hiện trạng
 
-Đọc cùng [hợp đồng DB V3](../design/database-contract.md), [inventory](../design/database-physical-inventory.md), [audit](../design/database-final-audit.md), [README](../../README.md), `khoi-auth.md`, `hoang-anh-resident.md`, `hieu-fee-payment.md` và các đặc tả VEH trong `docs/project/`. V3 và code thực tế trên main là căn cứ kỹ thuật; các interface mới trong tài liệu này là đề xuất, không khẳng định đã tồn tại. Nếu mâu thuẫn, dừng phần liên quan và báo Leader; không tự đổi schema.
+Đọc cùng [hợp đồng DB V3](../design/database-contract.md), [inventory](../design/database-physical-inventory.md), [audit](../design/database-final-audit.md), [README](../../README.md), [phân công AUTH](13-phan-cong-khoi-auth.md), [phân công RES](hoang-anh-resident.md), [phân công FEE](hieu-fee-payment.md) và các đặc tả VEH trong `docs/project/`. V3 và code thực tế trên main là căn cứ kỹ thuật; các interface mới trong tài liệu này là đề xuất, không khẳng định đã tồn tại. Nếu mâu thuẫn, dừng phần liên quan và báo Leader; không tự đổi schema.
 
 Leader xác nhận VEH-01 và VEH-02 đã merge, VEH-03 chưa bắt đầu. Chưa xác nhận trạng thái thực tế của AUTH-01, RES-01, FEE-01. Sprint 1: 30/11–04/12; Sprint 2: 05–09/12. Không tạo Issue trùng; bổ sung dependency vào Issue hiện có.
 
@@ -104,7 +104,7 @@ Hiếu sở hữu issuance service; Leader sở hữu tính eligibility và dữ
 
 Output: billId, amountDue, sourceKey, created/existing. Cùng khóa và cùng dữ liệu đã chuẩn hóa → trả bill hiện có; cùng khóa khác dữ liệu → 409, không overwrite. Unique campaign+household và sourceKey là hàng rào cuối; retry phải đọc và đối chiếu kết quả, không nuốt lỗi. Caller không được tự ghi bills. Hiếu khóa hộ/đợt/nguồn theo giao thức chung, kiểm tra giá/kỳ/đối tượng, ghi bill, gắn nguồn (utility) và notification trong cùng transaction; rollback toàn bộ nếu lỗi. Không gửi email/provider từ trong DB transaction như thể rollback được; delivery status chỉ cập nhật khi có bằng chứng gửi.
 
-**VEH-03:** giá xe máy 70000 VND/tháng; ô tô 1200000 VND/tháng là cách diễn giải đề bài chưa chốt. Phải xác nhận tính theo đăng ký xe hay hợp đồng thuê đủ điều kiện và ngày chốt. Ví dụ hộ có 2 xe máy + 1 ô tô, tổng dự kiến 1340000 VND nếu các giả định được duyệt. V3 một bill mỗi campaign/hộ và một snapshot đơn giá: không gộp xe khác giá vào một quantity/unitPrice giả. Kiểm tra seed và unique fee type/kỳ; đề xuất campaign riêng theo loại nếu mã fee type/schema thực tế cho phép, nếu không báo blocker để Leader quyết định. Preview có thể code/test với interface giả lập khi FEE-01 chưa merge, nhưng không ghi bill thật hoặc tuyên bố tích hợp PASS.
+**VEH-03.** Tính theo đăng ký xe của từng hộ tại ngày đầu kỳ theo đề bài trang 8. Hợp đồng thuê vị trí đỗ phục vụ VEH-02. Campaign riêng theo loại xe giữ một bill mỗi campaign/hộ và snapshot số lượng, giá. Với đơn giá mẫu 70.000 ₫/xe máy và 1.200.000 ₫/ô tô, hộ có hai xe máy và một ô tô chịu 1.340.000 ₫. [Quy tắc hiện hành](../project/14-veh-03-parking-fees.md)
 
 **UTL-01:** nhận số tiền thông báo nhà cung cấp (ELECTRICITY/WATER/INTERNET), household, kỳ, provider ref, received_at; không tự tính công tơ. V3 một hàng/hộ/loại/kỳ và mỗi bill tối đa một chứng từ; retry không sinh thêm bill. Không sửa giá đã phát hành âm thầm. Nếu thông báo điều chỉnh hoặc nhiều thông báo cùng kỳ, cần policy chung trước khi xử lý.
 

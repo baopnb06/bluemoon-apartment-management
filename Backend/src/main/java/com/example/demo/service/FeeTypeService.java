@@ -4,6 +4,7 @@ import com.example.demo.dto.FeeTypeDtos.CreateRequest;
 import com.example.demo.dto.FeeTypeDtos.Detail;
 import com.example.demo.dto.FeeTypeDtos.UpdateRequest;
 import com.example.demo.entity.FeeType;
+import com.example.demo.enums.ApartmentChargeType;
 import com.example.demo.enums.CalculationBasis;
 import com.example.demo.enums.FeeObligation;
 import com.example.demo.repository.FeeTypeRepository;
@@ -44,6 +45,7 @@ public class FeeTypeService {
     @Transactional
     public Detail create(CreateRequest request, Long actorUserId) {
         String code = normalizeCode(request.code());
+        checkApartmentChargeCode(code);
         validateDefinition(request.obligation(), request.calculationBasis());
         if (feeTypes.existsById(code)) {
             throw new ResponseStatusException(CONFLICT, "Mã loại phí đã tồn tại.");
@@ -64,6 +66,7 @@ public class FeeTypeService {
     @Transactional
     public Detail update(String code, UpdateRequest request) {
         String normalizedCode = normalizeCode(code);
+        checkApartmentChargeCode(normalizedCode);
         FeeType feeType = feeTypes.findById(normalizedCode)
                 .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Không tìm thấy loại phí."));
 
@@ -88,6 +91,12 @@ public class FeeTypeService {
                     BAD_REQUEST,
                     "Tổ hợp obligation và calculationBasis không hợp lệ theo quy tắc V3."
             );
+        }
+    }
+
+    private static void checkApartmentChargeCode(String code) {
+        if (ApartmentChargeType.owns(code)) {
+            throw new ResponseStatusException(CONFLICT, "Danh mục này do chức năng khoản thu riêng quản lý.");
         }
     }
 

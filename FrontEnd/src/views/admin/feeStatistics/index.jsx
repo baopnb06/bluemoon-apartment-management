@@ -6,14 +6,10 @@ import {
 import Card from 'components/card/Card';
 import api from 'services/apiConfig';
 
-const currentMonth = () => {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-};
 const money = (value) => `${Number(value || 0).toLocaleString('vi-VN')} ₫`;
 
 export default function FeeStatistics() {
-  const [filters, setFilters] = useState({ billingMonth: '', paymentMonth: '', campaignId: '', feeTypeCode: '', householdId: '' });
+  const [filters, setFilters] = useState({ billingMonth: '', paymentMonth: '', paymentDate: '', campaignId: '', feeTypeCode: '', householdId: '' });
   const [report, setReport] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -57,9 +53,10 @@ export default function FeeStatistics() {
     <Heading size="lg" mb={2}>Báo cáo tài chính</Heading>
     <Text color="gray.600" mb={5}>Ngày thu tiền và kỳ nghĩa vụ là hai bộ lọc độc lập.</Text>
     <Card mb={5} p={5}>
-      <SimpleGrid columns={{ base: 1, md: 5 }} spacing={4}>
+      <SimpleGrid columns={{ base: 1, md: 3, xl: 6 }} spacing={4}>
         <FormControl><FormLabel>Kỳ nghĩa vụ</FormLabel><Input type="month" value={filters.billingMonth} onChange={update('billingMonth')} /></FormControl>
         <FormControl><FormLabel>Tháng thu tiền</FormLabel><Input type="month" value={filters.paymentMonth} onChange={update('paymentMonth')} /></FormControl>
+        <FormControl><FormLabel htmlFor="stats-payment-date">Ngày thu tiền</FormLabel><Input id="stats-payment-date" type="date" value={filters.paymentDate} onChange={update('paymentDate')} /></FormControl>
         <FormControl><FormLabel>Đợt thu</FormLabel><Select value={filters.campaignId} onChange={update('campaignId')} isDisabled={optionsLoading}>
           <option value="">{optionsLoading ? 'Đang tải danh sách...' : 'Tất cả đợt thu'}</option>
           {options.campaigns.map((campaign) => <option key={campaign.id} value={campaign.id}>

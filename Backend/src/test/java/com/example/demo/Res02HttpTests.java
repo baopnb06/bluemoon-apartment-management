@@ -139,6 +139,32 @@ class Res02HttpTests {
     }
 
     @Test
+    void legacyListAndFilterPreserveUnknownApartmentType() {
+        HttpHeaders admin = authHeaders("ADMIN");
+        String number = prefix + "-UNKNOWN";
+        var request = Map.of("apartmentNumber", number, "roomNumber", "101", "floor", 1,
+                "area", 80, "status", "VACANT");
+        var created = http.exchange(APT_API, POST, new HttpEntity<>(request, admin), JsonNode.class);
+        assertThat(created.getStatusCode()).isEqualTo(CREATED);
+        long id = created.getBody().path("id").asLong();
+        createdApartments.add(id);
+        assertThat(created.getBody().path("type").isNull()).isTrue();
+
+        var legacy = http.exchange("/api/apartments/list", GET, new HttpEntity<>(admin), JsonNode.class);
+        assertThat(legacy.getStatusCode()).isEqualTo(OK);
+        assertThat(legacy.getBody()).filteredOn(row -> row.path("id").asLong() == id)
+                .singleElement().satisfies(row -> assertThat(row.path("type").isNull()).isTrue());
+        var filtered = http.exchange("/api/apartments/filter?apartmentNumber=" + number,
+                GET, new HttpEntity<>(admin), JsonNode.class);
+        assertThat(filtered.getStatusCode()).isEqualTo(OK);
+        assertThat(filtered.getBody()).singleElement().satisfies(row -> {
+            assertThat(row.path("id").asLong()).isEqualTo(id);
+            assertThat(row.path("type").isNull()).isTrue();
+        });
+        assertThat(jdbc.queryForObject("SELECT type FROM apartments WHERE id = ?", String.class, id)).isNull();
+    }
+
+    @Test
     void residentCrudMembershipLookupAndDeleteProtection() {
         HttpHeaders admin = authHeaders("ADMIN");
 

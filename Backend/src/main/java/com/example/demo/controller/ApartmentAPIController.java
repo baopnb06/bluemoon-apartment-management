@@ -17,6 +17,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Arrays;
+import java.util.Objects;
 import java.util.stream.Collectors;
 
 @RestController
@@ -154,8 +155,8 @@ public class ApartmentAPIController {
         dto.put("roomNumber", apartment.getRoomNumber());
         dto.put("floor", apartment.getFloor());
         dto.put("area", apartment.getArea());
-        dto.put("status", apartment.getStatus().name());
-        dto.put("type", apartment.getType().name());
+        dto.put("status", apartment.getStatus() == null ? null : apartment.getStatus().name());
+        dto.put("type", apartment.getType() == null ? null : apartment.getType().name());
         List<String> residentName = new ArrayList<>();
         if (apartment.getResidentIds() != null && !apartment.getResidentIds().isEmpty()) {
             for (Long id : apartment.getResidentIds()) {
@@ -175,6 +176,7 @@ public class ApartmentAPIController {
     public List<Integer> getAvailableFloors() {
         return apartmentService.getAllApartments().stream()
                 .map(Apartment::getFloor)
+                .filter(Objects::nonNull)
                 .distinct()
                 .sorted()
                 .collect(Collectors.toList());
@@ -182,41 +184,21 @@ public class ApartmentAPIController {
 
     @PostMapping("/batch-update-status")
     @PreAuthorize("hasAuthority('ROLE_ADMIN')")
-    public ResponseEntity<?> batchUpdateStatus(@RequestBody Map<String, Object> request) {
-        try {
-            @SuppressWarnings("unchecked")
-            List<Long> ids = (List<Long>) request.get("ids");
-            String status = (String) request.get("status");
-
-            if (ids == null || ids.isEmpty()) {
-                return ResponseEntity.badRequest().body("Danh sách ID căn hộ không được trống");
-            }
-
-            if (status == null || status.isEmpty()) {
-                return ResponseEntity.badRequest().body("Trạng thái không được trống");
-            }
-
-            ApartmentStatus apartmentStatus;
-            try {
-                apartmentStatus = ApartmentStatus.valueOf(status);
-            } catch (IllegalArgumentException e) {
-                return ResponseEntity.badRequest().body("Trạng thái không hợp lệ");
-            }
-
-            List<Apartment> apartments = apartmentService.findAllById(ids);
-            for (Apartment apartment : apartments) {
-                apartment.setStatus(apartmentStatus);
-            }
-
-            apartmentService.save(apartments);
-
-            return ResponseEntity.ok(Map.of(
-                "success", true,
-                "message", "Đã cập nhật trạng thái cho " + apartments.size() + " căn hộ",
-                "updatedCount", apartments.size()
-            ));
-        } catch (Exception e) {
-            return ResponseEntity.badRequest().body("Lỗi khi cập nhật trạng thái: " + e.getMessage());
+    public ResponseEntity<?> batchUpdateStatus(@RequestBody BatchStatusRequest request) {
+        List<Long> ids = request.ids();
+        if (ids == null || ids.isEmpty() || ids.stream().anyMatch(id -> id == null || id <= 0)) {
+            return ResponseEntity.badRequest().body("Danh sách ID căn hộ không hợp lệ");
         }
+        if (request.status() == null) {
+            return ResponseEntity.badRequest().body("Trạng thái không được trống");
+        }
+        int updated = apartmentService.updateStatuses(ids, request.status());
+        return ResponseEntity.ok(Map.of(
+                "success", true,
+                "message", "Đã cập nhật trạng thái cho " + updated + " căn hộ",
+                "updatedCount", updated
+        ));
     }
+
+    public record BatchStatusRequest(List<Long> ids, ApartmentStatus status) {}
 } 

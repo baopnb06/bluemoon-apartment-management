@@ -11,6 +11,7 @@ import com.example.demo.entity.Membership;
 import com.example.demo.entity.Vehicle;
 import com.example.demo.enums.VehicleType;
 import com.example.demo.repository.HouseholdRepository;
+import com.example.demo.repository.BillRepository;
 import com.example.demo.repository.VehicleRepository;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
@@ -41,13 +42,15 @@ public class VehicleService {
 
     private final VehicleRepository vehicles;
     private final HouseholdRepository households;
+    private final BillRepository bills;
     private final EntityManager entities;
     private final TransactionTemplate creation;
 
-    public VehicleService(VehicleRepository vehicles, HouseholdRepository households, EntityManager entities,
+    public VehicleService(VehicleRepository vehicles, HouseholdRepository households, BillRepository bills, EntityManager entities,
                           PlatformTransactionManager transactionManager) {
         this.vehicles = vehicles;
         this.households = households;
+        this.bills = bills;
         this.entities = entities;
         creation = new TransactionTemplate(transactionManager);
         creation.setIsolationLevel(TransactionDefinition.ISOLATION_REPEATABLE_READ);
@@ -160,6 +163,11 @@ public class VehicleService {
         }
         if (!vehicles.lockRentalsBeyondEnd(id, end).isEmpty()) {
             throw new ResponseStatusException(CONFLICT, "Hợp đồng đỗ xe vượt quá ngày kết thúc đăng ký.");
+        }
+        if (bills.hasParkingSnapshotAtAffectedCutoff(vehicle.getHouseholdId(),
+                vehicle.getVehicleType().name() + "_PARKING", end, vehicle.getRegisteredUntil())) {
+            throw new ResponseStatusException(CONFLICT,
+                    "Ngày kết thúc ảnh hưởng kỳ phí gửi xe đã phát hành. Hãy chọn ngày sau mốc chốt đã phát hành.");
         }
         vehicle.setRegisteredUntil(end);
         return detail(vehicle, today);

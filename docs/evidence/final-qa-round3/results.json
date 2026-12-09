@@ -1,0 +1,294 @@
+{
+  "mysql": {
+    "version": "8.4.13",
+    "migrationChecksums": [
+      33931021,
+      2054242632,
+      -459997647
+    ],
+    "restartCounts": "54:12:1:1:12:3:3"
+  },
+  "maven": {
+    "tests": 154,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "build": "PASS"
+  },
+  "browser": {
+    "total": 36,
+    "cases": [
+      {
+        "name": "Anonymous redirect",
+        "result": "PASS"
+      },
+      {
+        "name": "/auth/sign-in",
+        "result": "PASS"
+      },
+      {
+        "name": "/auth/sign-up",
+        "result": "PASS"
+      },
+      {
+        "name": "/auth/forgot-password",
+        "result": "PASS"
+      },
+      {
+        "name": "/auth/verify",
+        "result": "PASS"
+      },
+      {
+        "name": "/auth/verify-forgot-password",
+        "result": "PASS"
+      },
+      {
+        "name": "Admin login",
+        "result": "PASS"
+      },
+      {
+        "name": "Admin navbar polling while idle",
+        "result": "PASS"
+      },
+      {
+        "name": "/admin/data-tables",
+        "result": "PASS"
+      },
+      {
+        "name": "/admin/profile",
+        "result": "PASS"
+      },
+      {
+        "name": "/admin/apartment",
+        "result": "PASS"
+      },
+      {
+        "name": "/admin/households",
+        "result": "PASS"
+      },
+      {
+        "name": "/admin/residents",
+        "result": "PASS"
+      },
+      {
+        "name": "/admin/resident",
+        "result": "PASS"
+      },
+      {
+        "name": "/admin/bill",
+        "result": "PASS"
+      },
+      {
+        "name": "/admin/vehicles",
+        "result": "PASS"
+      },
+      {
+        "name": "/admin/parking",
+        "result": "PASS"
+      },
+      {
+        "name": "/admin/utilities",
+        "result": "PASS"
+      },
+      {
+        "name": "/admin/fee-campaigns",
+        "result": "PASS"
+      },
+      {
+        "name": "/admin/fee-statistics",
+        "result": "PASS"
+      },
+      {
+        "name": "Registered parking vehicles without a rental appear at cutoff",
+        "result": "PASS"
+      },
+      {
+        "name": "Admin records voluntary contribution through ledger UI",
+        "result": "PASS"
+      },
+      {
+        "name": "Admin records an earlier collection date and filters the dashboard",
+        "result": "PASS"
+      },
+      {
+        "name": "UC004 Admin submits a standalone service charge and corrects an invalid due date",
+        "result": "PASS"
+      },
+      {
+        "name": "Admin authenticated user layout",
+        "result": "PASS"
+      },
+      {
+        "name": "Resident login",
+        "result": "PASS"
+      },
+      {
+        "name": "/user/profile-user",
+        "result": "PASS"
+      },
+      {
+        "name": "/user/profile",
+        "result": "PASS"
+      },
+      {
+        "name": "/user/payment",
+        "result": "PASS"
+      },
+      {
+        "name": "/user/billing",
+        "result": "PASS"
+      },
+      {
+        "name": "/user/requests",
+        "result": "PASS"
+      },
+      {
+        "name": "Resident payment uses V3 and discloses that QR is unavailable",
+        "result": "PASS"
+      },
+      {
+        "name": "Navbar notification polling while idle",
+        "result": "PASS"
+      },
+      {
+        "name": "Resident admin route guard",
+        "result": "PASS"
+      },
+      {
+        "name": "Browser sign out",
+        "result": "PASS"
+      },
+      {
+        "name": "UC004 Resident sees the standalone bill and invoice details in the V3 portal",
+        "result": "PASS"
+      }
+    ]
+  },
+  "integration": {
+    "total": 17,
+    "requests": 146,
+    "sqlAssertions": 33,
+    "groups": [
+      {
+        "name": "MySQL fresh, seed, bootstrap",
+        "result": "PASS"
+      },
+      {
+        "name": "A - apartments, rooms, households and memberships",
+        "result": "PASS"
+      },
+      {
+        "name": "QA resident sessions and password change",
+        "result": "PASS"
+      },
+      {
+        "name": "Unsigned and wrong-role HTTP errors",
+        "result": "PASS"
+      },
+      {
+        "name": "B - vehicle, parking rental, monthly preview, issue and replay",
+        "result": "PASS"
+      },
+      {
+        "name": "C - electricity, water and internet issue and replay",
+        "result": "PASS"
+      },
+      {
+        "name": "D - mandatory campaigns, invoice, payment, notifications and statistics",
+        "result": "PASS"
+      },
+      {
+        "name": "E - voluntary participation and ledger contribution",
+        "result": "PASS"
+      },
+      {
+        "name": "F - resident requests profile update, review, history and household boundary",
+        "result": "PASS"
+      },
+      {
+        "name": "Cross-household billing and notification",
+        "result": "PASS"
+      },
+      {
+        "name": "Parking and utility notifications",
+        "result": "PASS"
+      },
+      {
+        "name": "Collection date filter, present and prior days",
+        "result": "PASS"
+      },
+      {
+        "name": "Financial API vs MySQL, independent December totals",
+        "result": "PASS"
+      },
+      {
+        "name": "Contract error for attempting a second payment",
+        "result": "PASS"
+      },
+      {
+        "name": "Parallel retries of settled invoice preserve ledger",
+        "result": "PASS"
+      },
+      {
+        "name": "Resident reads V3 ledger and cannot self-mark payment",
+        "result": "PASS"
+      },
+      {
+        "name": "UC004 and Bai 9.2: one apartment, valid and invalid input, replay, invoice, ledger and reporting",
+        "result": "PASS"
+      }
+    ]
+  },
+  "postBrowserSql": {
+    "charges": [
+      {
+        "feeType": "UC004_FIXED_COST",
+        "apartment": "FQAB",
+        "amount": 500000,
+        "due": "2026-12-27",
+        "billStatus": "PAID",
+        "invoiceStatus": "PAID",
+        "paidPayments": 1,
+        "notices": 2,
+        "noticesOtherHousehold": 0
+      },
+      {
+        "feeType": "UC004_SERVICE_COST",
+        "apartment": "FQAB",
+        "amount": 625000,
+        "due": "2026-12-28",
+        "billStatus": "UNPAID",
+        "invoiceStatus": "-",
+        "paidPayments": 0,
+        "notices": 2,
+        "noticesOtherHousehold": 0
+      }
+    ],
+    "voluntaryPaidCount": 4,
+    "voluntaryAmount": 72000
+  },
+  "images": [
+    "admin-apartment-legacy.png",
+    "admin-apartment.png",
+    "admin-bill.png",
+    "admin-collection-date.png",
+    "admin-dated-payment.png",
+    "admin-fee-campaigns.png",
+    "admin-fee-statistics.png",
+    "admin-households.png",
+    "admin-parking-at-cutoff.png",
+    "admin-parking.png",
+    "admin-residents.png",
+    "admin-uc004-invalid.png",
+    "admin-uc004-issued.png",
+    "admin-utilities.png",
+    "admin-vehicles.png",
+    "admin-voluntary-payment.png",
+    "user-billing.png",
+    "user-payment-v3.png",
+    "user-payment.png",
+    "user-requests.png",
+    "user-uc004-bill.png",
+    "user-uc004-invoice.png"
+  ]
+}

@@ -10,6 +10,7 @@ import com.example.demo.entity.Bill;
 import com.example.demo.entity.FeeCampaign;
 import com.example.demo.entity.FeeType;
 import com.example.demo.enums.CalculationBasis;
+import com.example.demo.enums.ApartmentChargeType;
 import com.example.demo.enums.FeeCampaignStatus;
 import com.example.demo.enums.FeeObligation;
 import com.example.demo.repository.BillRepository;
@@ -132,6 +133,7 @@ public class FeeCampaignService {
     @Transactional
     public Summary create(CreateRequest request, Long actorUserId) {
         String feeTypeCode = normalizeRequiredCode(request.feeTypeCode(), "Mã loại phí");
+        checkApartmentChargeCode(feeTypeCode);
         FeeType feeType = feeTypes.findById(feeTypeCode)
                 .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Không tìm thấy loại phí."));
         if (!feeType.isActive()) {
@@ -183,6 +185,7 @@ public class FeeCampaignService {
     public Summary update(long id, UpdateRequest request) {
         FeeCampaign campaign = campaigns.findLockedById(id)
                 .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Không tìm thấy đợt thu."));
+        checkApartmentChargeCode(campaign.getFeeTypeCode());
 
         if (campaign.getStatus() == FeeCampaignStatus.CLOSED || campaign.getStatus() == FeeCampaignStatus.CANCELLED) {
             throw new ResponseStatusException(CONFLICT, "Đợt thu đã đóng hoặc hủy, không thể chỉnh sửa.");
@@ -190,6 +193,7 @@ public class FeeCampaignService {
 
         long billCount = bills.countByCampaignId(id);
         String requestedFeeTypeCode = normalizeRequiredCode(request.feeTypeCode(), "Mã loại phí");
+        checkApartmentChargeCode(requestedFeeTypeCode);
         String requestedCampaignCode = normalizeRequiredText(request.campaignCode(), "Mã đợt thu", 48);
         String requestedName = normalizeRequiredText(request.name(), "Tên đợt thu", 160);
         String requestedDescription = normalizeOptionalText(request.description(), 500);
@@ -281,6 +285,7 @@ public class FeeCampaignService {
         }
         FeeCampaign campaign = campaigns.findLockedById(id)
                 .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Không tìm thấy đợt thu."));
+        checkApartmentChargeCode(campaign.getFeeTypeCode());
 
         FeeCampaignStatus current = campaign.getStatus();
         if (current == targetStatus) {
@@ -355,6 +360,12 @@ public class FeeCampaignService {
         }
         if (dueDate != null && dueDate.isBefore(startsOn)) {
             throw new ResponseStatusException(BAD_REQUEST, "Hạn thu phải lớn hơn hoặc bằng ngày bắt đầu.");
+        }
+    }
+
+    private static void checkApartmentChargeCode(String code) {
+        if (ApartmentChargeType.owns(code)) {
+            throw new ResponseStatusException(CONFLICT, "Đợt này do chức năng khoản thu riêng quản lý.");
         }
     }
 

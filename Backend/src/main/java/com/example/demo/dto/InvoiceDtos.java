@@ -24,7 +24,8 @@ public final class InvoiceDtos {
 
     public record AdminBillView(Long id, Long householdId, String householdCode, String apartmentNumber,
                                 Long campaignId, String campaignCode, String feeTypeCode, String billingMonth,
-                                BigDecimal amountDue, BillStatus status, Long billingInvoiceId) {}
+                                BigDecimal amountDue, BillStatus status, Long billingInvoiceId,
+                                String description, LocalDate dueDate) {}
 
     public record InvoiceView(Long id, String invoiceNumber, Long householdId, String householdCode,
                               Long apartmentId, String apartmentNumber, InvoiceStatus status,

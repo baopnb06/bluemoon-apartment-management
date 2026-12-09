@@ -88,17 +88,31 @@ class FeeCampaignIssuanceServiceTests {
     }
 
     @Test
-    void excludesVacantApartmentAndRequiresCurrentPreviewConfirmation() {
+    void previewsBothAreaChargesForEffectiveHouseholdEvenWhenApartmentIsMarkedVacant() {
         apartment.setStatus(ApartmentStatus.VACANT);
-        var preview = service.preview(45L);
-        assertThat(preview.eligibleCount()).isZero();
-        assertThat(preview.items().get(0).eligible()).isFalse();
-        assertThat(preview.items().get(0).reason()).contains("trống");
+        apartment.setArea(80.0);
+        campaign.setUnitPrice(new BigDecimal("8000"));
+        var serviceFee = service.preview(45L);
+        assertThat(serviceFee.eligibleCount()).isEqualTo(1);
+        assertThat(serviceFee.totalAmountDue()).isEqualByComparingTo("640000");
+        campaign.setFeeTypeCode("MANAGEMENT");
+        campaign.setUnitPrice(new BigDecimal("7000"));
+        var managementFee = service.preview(45L);
+        assertThat(managementFee.totalAmountDue()).isEqualByComparingTo("560000");
+        assertThat(serviceFee.totalAmountDue().add(managementFee.totalAmountDue()))
+                .isEqualByComparingTo("1200000");
 
         assertThatThrownBy(() -> service.issue(45L, new IssueRequest("stale")))
                 .isInstanceOf(ResponseStatusException.class)
                 .satisfies(ex -> assertThat(((ResponseStatusException) ex).getStatusCode()).isEqualTo(CONFLICT));
         verify(billIssuance, never()).issueBill(org.mockito.ArgumentMatchers.any());
+    }
+
+    @Test
+    void excludesApartmentsWithoutAnEffectiveHousehold() {
+        when(households.findEffectiveOn(LocalDate.of(2026, 12, 1))).thenReturn(List.of());
+        assertThat(service.preview(45L).items()).isEmpty();
+        verify(apartments, never()).findById(9L);
     }
 
     @Test

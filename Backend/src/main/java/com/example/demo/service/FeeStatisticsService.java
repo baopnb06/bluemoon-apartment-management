@@ -37,6 +37,12 @@ public class FeeStatisticsService {
     @Transactional(readOnly = true)
     public Map<String, Object> report(String billingMonth, String paymentMonth, Long campaignId,
                                       String feeTypeCode, Long householdId) {
+        return report(billingMonth, paymentMonth, null, campaignId, feeTypeCode, householdId);
+    }
+
+    @Transactional(readOnly = true)
+    public Map<String, Object> report(String billingMonth, String paymentMonth, LocalDate paymentDate, Long campaignId,
+                                      String feeTypeCode, Long householdId) {
         LocalDate billingDate = parseMonth(billingMonth, "billingMonth");
         YearMonth paymentPeriod = paymentMonth == null || paymentMonth.isBlank() ? null : parseYearMonth(paymentMonth);
         Map<Long, FeeCampaign> campaignById = new HashMap<>();
@@ -72,6 +78,7 @@ public class FeeStatisticsService {
         for (Payment p : allPayments) {
             if (p.getStatus() != PaymentStatus.PAID || p.getPaidAt() == null) continue;
             if (paymentPeriod != null && !YearMonth.from(p.getPaidAt()).equals(paymentPeriod)) continue;
+            if (paymentDate != null && !p.getPaidAt().toLocalDate().equals(paymentDate)) continue;
             if (p.getInvoiceId() != null) {
                 if (!processedInvoicePayments.add(p.getInvoiceId())) continue;
                 if (!paidInvoiceIds.contains(p.getInvoiceId())) continue;
@@ -139,7 +146,8 @@ public class FeeStatisticsService {
         });
         Map<String, Object> response = new LinkedHashMap<>();
         response.put("filters", Map.of("billingMonth", billingMonth == null ? "" : billingMonth,
-                "paymentMonth", paymentMonth == null ? "" : paymentMonth));
+                "paymentMonth", paymentMonth == null ? "" : paymentMonth,
+                "paymentDate", paymentDate == null ? "" : paymentDate.toString()));
         response.put("totalReceivable", receivable);
         response.put("verifiedCollected", verifiedCollected);
         response.put("mandatoryDebt", debt);

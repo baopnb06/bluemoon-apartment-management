@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useRef } from 'react';
 import {
   Avatar,
   Button,
@@ -58,6 +58,7 @@ export default function HeaderLinks(props) {
   });
   const [deletingIds, setDeletingIds] = useState({});
   const [markAllStatus, setMarkAllStatus] = useState('idle'); // Thêm state cho Mark all read
+  const lastUnreadIds = useRef(new Set());
 
   // Fetch notifications
   const fetchNotifications = useCallback(async () => {
@@ -71,14 +72,13 @@ export default function HeaderLinks(props) {
           Authorization: `Bearer ${token}`,
         },
       });
+      if (!response.ok) throw new Error('Notification request failed.');
       const data = await response.json();
 
-      // Check for new notifications
       const newUnread = data.unreadNotifications.filter(
-        (newNotif) => !notifications.unreadNotifications.some(
-          (oldNotif) => oldNotif.id === newNotif.id
-        )
+        (notification) => !lastUnreadIds.current.has(notification.id)
       );
+      lastUnreadIds.current = new Set(data.unreadNotifications.map((notification) => notification.id));
       if (newUnread.length > 0) {
         toast({
           title: `You have ${newUnread.length} new notification${newUnread.length > 1 ? 's' : ''}`,
@@ -90,9 +90,9 @@ export default function HeaderLinks(props) {
 
       setNotifications(data);
     } catch (error) {
-      console.error('Error fetching notifications:', error);
+      console.error('Error fetching notifications.');
     }
-  }, [notifications.unreadNotifications, toast]);
+  }, [toast]);
 
   // Initial fetch and polling
   useEffect(() => {

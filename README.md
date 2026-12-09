@@ -1,6 +1,29 @@
-# BlueMoon — Apartment Management System
+# BlueMoon v1.0.0 MVP
 
-BlueMoon là dự án nhóm môn Công nghệ phần mềm dùng để quản lý căn hộ, hộ gia đình, cư dân, khoản thu, thanh toán, phương tiện, tiện ích và thông báo. Nhóm dùng chung schema V3, mỗi thành viên có database local riêng.
+BlueMoon là ứng dụng web quản lý chung cư của nhóm môn Công nghệ phần mềm. Ban quản trị quản lý dữ liệu cư trú và thu phí. Cư dân dùng tài khoản đã cấp để gửi yêu cầu và tra cứu dữ liệu của hộ mình. [Release notes v1.0.0](docs/project/release-v1.0.0.md)
+
+| Module | Chức năng đã triển khai |
+|---|---|
+| AUTH | Đăng nhập, đổi mật khẩu, quản lý tài khoản và phân quyền Admin/cư dân. Đăng ký và khôi phục qua OTP có luồng xử lý, còn giao email thật chưa được nghiệm thu. |
+| RES | Căn hộ, phòng, hộ, nhân khẩu, lịch sử biến động, tạm trú/tạm vắng, yêu cầu cập nhật thông tin và phản ánh. |
+| FEE | Danh mục và đợt thu, phí dịch vụ và quản lý, khoản phí riêng theo căn, đóng góp tự nguyện, hóa đơn, ghi nhận thu trực tiếp, thông báo trong ứng dụng và báo cáo. |
+| VEH | Phương tiện, vị trí đỗ, hợp đồng thuê và phí tháng theo đăng ký có hiệu lực tại ngày chốt kỳ. |
+| UTL | Nhập và phát hành khoản thu điện, nước, Internet theo số tiền từ nhà cung cấp. |
+
+## Kiến trúc
+
+```mermaid
+flowchart LR
+    A[Quản trị viên và cư dân] --> UI[React SPA · Chakra UI]
+    UI -->|REST API · JSON · JWT| API[Spring Boot monolith]
+    API --> S[Spring Security → Controller → Service]
+    S --> JPA[Spring Data JPA · Hibernate]
+    JPA --> DB[(MySQL 8.4 · schema V3)]
+    F[Flyway] --> DB
+    S -.-> SMTP[SMTP cho OTP · chưa nghiệm thu]
+```
+
+`FrontEnd/` chứa giao diện Admin và cư dân. `Backend/` phục vụ REST API, kiểm tra quyền theo vai trò và hộ, phát hành bill qua service dùng chung và ghi giao dịch vào payment ledger. `mysql/` chứa cấu hình Docker Compose local. Flyway áp các migration trước khi Hibernate kiểm tra schema. [Hợp đồng dữ liệu V3](docs/design/database-contract.md)
 
 ## 1. Công cụ và cổng local
 
@@ -9,9 +32,9 @@ Hướng dẫn dùng Windows PowerShell 5.1 trở lên. Cài Git, JDK 17, Node.j
 | Thành phần | Phiên bản hoặc cấu hình |
 |---|---|
 | Java | JDK 17. Đặt `JAVA_HOME` trỏ tới thư mục JDK, trước thư mục `bin`. |
-| Backend | Spring Boot 3.4.3, Maven Wrapper 3.3.2 tự tải Maven 3.9.9, Flyway 10.20.1. |
-| Frontend | Node.js 22.17.0 và npm 10.9.2 là cặp đã kiểm chứng. Lockfile v3 khóa React 18.3.1 và React Scripts 5.0.1. |
-| Database | Docker Compose v2 dùng image `mysql:8.4`. Các ca migration V3 đã chạy trên MySQL 8.4.13. |
+| Backend | Spring Boot 3.4.3, Spring Security/JWT, Spring Data JPA/Hibernate, Flyway 10.20.1. Maven Wrapper 3.3.2 tự tải Maven 3.9.9. |
+| Frontend | React 18.3.1, Chakra UI, React Router, Axios và React Scripts 5.0.1. Node.js 22.17.0 và npm 10.9.2 là cặp đã kiểm chứng. |
+| Database | Docker Desktop với Docker Compose CLI và image `mysql:8.4`. Các ca migration V3 đã chạy trên MySQL 8.4.13. |
 
 | Dịch vụ | Địa chỉ |
 |---|---|
@@ -32,18 +55,16 @@ Nếu `java -version` và Maven báo Java khác nhau, chạy `Set-Location Backe
 
 ## 2. Clone và chọn nhánh
 
-Đăng nhập GitHub bằng tài khoản đã được cấp quyền vào repository riêng của nhóm.
+Nếu nhận bàn giao dưới dạng checkout local, mở thư mục được bàn giao và chạy `git branch --show-current` để xác nhận `release/v1.0.0`. Khi nhánh release đã được người phụ trách công bố lên GitHub, dùng tài khoản đã được cấp quyền và clone trực tiếp nhánh đó.
 
 ```powershell
-git clone https://github.com/baopnb06/bluemoon-apartment-management.git
+git clone --branch release/v1.0.0 https://github.com/baopnb06/bluemoon-apartment-management.git
 Set-Location bluemoon-apartment-management
-git fetch origin
-git switch main
-git pull --ff-only origin main
+git branch --show-current
 Test-Path .\Backend\src\main\resources\db\migration\V3__schema_freeze.sql
 ```
 
-Kết quả `True` cho biết nhánh hiện tại có V3. Nếu V3 chưa có trên `main` và nhóm đang onboarding từ nhánh schema, dùng `git switch --track origin/chore/db-business-schema` khi chưa có nhánh local hoặc `git switch chore/db-business-schema` nếu đã có. Nếu đã clone, dùng thư mục hiện có và lưu công việc đang làm trước khi chuyển nhánh. Trên nhánh nhiệm vụ đã được giao, dùng `git switch ten-nhanh` nếu đã có nhánh local hoặc `git switch --track origin/ten-nhanh` nếu mới có nhánh remote. Thay `ten-nhanh` bằng tên thật trên GitHub Issue.
+Kết quả mong đợi là `release/v1.0.0` và `True`. Trong giai đoạn chuẩn bị bàn giao, các thay đổi MVP đang ở working tree trên nhánh release local. Clone từ remote chỉ lấy được nội dung đã công bố.
 
 ## 3. Tạo cấu hình local
 
@@ -84,6 +105,7 @@ Mỗi dòng dùng `KEY=value`. Đặt chú thích trên dòng riêng bắt đầ
 | `ADMIN_USERNAME`, `ADMIN_PASSWORD` | Tên đăng nhập, mặc định `admin` trong mẫu, và mật khẩu riêng ít nhất 12 ký tự. |
 | `ADMIN_FULL_NAME`, `ADMIN_PHONE`, `ADMIN_EMAIL` | Điền đủ khi bật bootstrap. Mẫu đặt tên `System Administrator`. Dùng email chưa có trong bảng cư dân của DB đó. |
 | `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD` | Mẫu dùng `smtp.gmail.com`, `587` và để trống credential. Cấu hình SMTP khi thử email hoặc OTP. Bootstrap admin chạy được khi SMTP chưa cấu hình. |
+| `PARKING_FEE_MOTORBIKE_UNIT_PRICE`, `PARKING_FEE_CAR_UNIT_PRICE` | Tùy chọn, mặc định 70.000 và 1.200.000 VND. Khi đợt thu đã có đơn giá, phí dùng đơn giá của đợt đó. |
 
 Để tạo JWT key và ghi thẳng vào dòng `JWT_SECRET=` còn trống, chạy từ thư mục gốc. Lệnh giữ nguyên key đã điền.
 
@@ -149,6 +171,9 @@ Chờ service `mysql` báo `healthy`. Có thể chạy lại `docker compose ps`
 Database trống đi thẳng qua Flyway khi Backend khởi động. Các lệnh restore và baseline dưới đây dành cho database đã có dữ liệu.
 
 ### Trường hợp 2 · Database cũ cần lên V3
+
+<details>
+<summary>Quy trình nâng cấp database legacy trên bản sao có kiểm chứng</summary>
 
 Dừng Backend, tác vụ ghi dữ liệu và thao tác chỉnh sửa trong Workbench. Giữ MySQL chạy. Trong `Backend/.env.local`, đặt `DEMO_SEED_APARTMENTS=false`, `DEMO_SEED_BUSINESS=false`, `ADMIN_BOOTSTRAP_ENABLED=false`. Giữ `spring.jpa.hibernate.ddl-auto=validate` và `spring.flyway.baseline-on-migrate=false` như cấu hình repo.
 
@@ -398,6 +423,8 @@ try {
 
 Dọn file giải mã tạm sau khi xác minh restore. Khi xong các bước đối chứng, dừng và dọn đúng container thử `bluemoon-mysql-verify`. Cả hai schema trên container đó dùng `tmpfs`, dữ liệu thử mất khi container dừng.
 
+</details>
+
 ## 5. Chạy Backend và tạo admin
 
 Từ thư mục gốc:
@@ -457,11 +484,23 @@ powershell -NoProfile -File .\scripts\smoke-test.ps1
 $LASTEXITCODE
 ```
 
-Runner dùng credential admin local trong bộ nhớ. Nếu admin đang dùng mật khẩu khác file env, chạy `& .\scripts\smoke-test.ps1 -AdminCredential (Get-Credential)`. Exit `0` là các HTTP check đã chạy đều qua, `1` là có lỗi, `2` là có mục bị chặn và không có lỗi. Xem [kế hoạch smoke test](docs/testing/smoke-test-plan.md) và [known issues](docs/testing/known-issues.md). Luồng thu tiền V3, QR thật và một số quy tắc Service đang thuộc các module triển khai tiếp.
+Runner dùng credential admin local trong bộ nhớ. Nếu admin đang dùng mật khẩu khác file env, chạy `& .\scripts\smoke-test.ps1 -AdminCredential (Get-Credential)`. Exit `0` là các HTTP check đã chạy đều qua, `1` là có lỗi, `2` là có mục bị chặn và không có lỗi. [Kế hoạch smoke test](docs/testing/smoke-test-plan.md) · [Kết quả QA V3](docs/testing/final-qa-retest.md)
+
+### Sử dụng các chức năng chính
+
+| Vai trò | Thao tác |
+|---|---|
+| Admin · Cấp tài khoản | Mở **Resident Management** tại `/admin/resident` để tạo tài khoản cư dân. Luồng tạo thủ công cũng tạo hồ sơ cư dân. Với tài khoản mới, dùng chính hồ sơ đó trong `/admin/households` để gắn thành viên vào hộ có hiệu lực trước khi thử cổng tra cứu. |
+| Admin · Cư trú | Tạo căn và phòng ở `/admin/apartment`. Tạo hộ ở `/admin/households`, sau đó thêm thành viên và quản lý hồ sơ ở `/admin/residents`. Dùng hồ sơ cư trú để theo dõi chuyển hộ, tạm trú và tạm vắng. |
+| Admin · Xe và tiện ích | Đăng ký xe ở `/admin/vehicles`, quản lý vị trí và hợp đồng ở `/admin/parking`. Tab phí xe tính theo đăng ký có hiệu lực tại ngày chốt, kể cả xe chưa có hợp đồng. Nhập và phát hành tiền điện, nước, Internet ở `/admin/utilities`. |
+| Admin · Đợt thu và khoản riêng | Tạo và mở đợt thu tại `/admin/fee-campaigns`, xem đối tượng dự kiến rồi phát hành. Với khoản riêng, vào `/admin/bill` → **Khoản thu (Bill)** → **Tạo khoản thu riêng**. Chọn căn có hộ hiệu lực, nhập mô tả, loại phí cố định hoặc dịch vụ, số VND nguyên dương và hạn nộp sau ngày hiện tại. |
+| Admin · Hóa đơn và thu tiền | Trong `/admin/bill`, gom khoản bắt buộc chưa có hóa đơn theo hộ rồi phát hành. Tab **Thanh toán** nhận tiền mặt hoặc chuyển khoản đã đối soát. Chọn người nộp, nhập ngày nộp theo giờ Việt Nam và ghi nhận. Với đóng góp tự nguyện, tạo đợt, thêm hộ rồi ghi từng khoản trực tiếp qua ledger. |
+| Admin · Báo cáo | Mở `/admin/fee-statistics` và lọc theo kỳ nghĩa vụ, ngày hoặc tháng thu. Số thực thu dựa trên thanh toán xác thực. Đóng góp tự nguyện được ghi nhận vào thực thu và nằm ngoài công nợ bắt buộc. |
+| Cư dân | Đăng nhập bằng tài khoản đã cấp. Xem thông báo, khoản thu, hóa đơn và lịch sử ở `/user/billing` hoặc `/user/payment`. Gửi và theo dõi yêu cầu hoặc phản ánh ở `/user/requests`. |
 
 ## 8. Database demo và chạy test riêng
 
-### Đồng bộ nhánh và database thử nghiệm
+### Database thử nghiệm độc lập
 
 Dùng MySQL riêng khi thử seed, chạy test có ghi hoặc chuyển nhánh có Flyway history khác. Tạo file `mysql-sandbox.env` ngoài repo từ `mysql/.env.example`, ví dụ trong thư mục `%LOCALAPPDATA%\BlueMoon`. Đặt `MYSQL_DATABASE=bluemoon_sandbox`, `MYSQL_USER=bluemoon_sandbox_app` và mật khẩu riêng cho `MYSQL_ROOT_PASSWORD`, `MYSQL_PASSWORD`.
 
@@ -497,19 +536,32 @@ Dừng Backend demo trước khi chạy Maven tests. Trong cùng phiên sandbox,
 $env:DEMO_SEED_APARTMENTS = 'false'
 $env:DEMO_SEED_BUSINESS = 'false'
 $env:ADMIN_BOOTSTRAP_ENABLED = 'false'
-.\mvnw.cmd -B package
+.\mvnw.cmd -B verify
 ```
 
-`package` chạy cả Spring context và các test database. Có thể chạy `.\mvnw.cmd -B compile` khi chỉ cần biên dịch. Trong `FrontEnd/`, dùng `npm.cmd run build` để tạo `build/`. Đóng terminal sandbox sau khi làm xong để bỏ credential khỏi môi trường process. Dữ liệu sandbox dùng `tmpfs` và mất khi container dừng.
+`verify` chạy Maven suite, gồm Spring context, API và kiểm thử tích hợp MySQL. Trong `FrontEnd/`, chạy `npm.cmd ci` rồi `npm.cmd run build` để tạo `build/`. Dùng [smoke runner](scripts/smoke-test.ps1) với URL API sandbox để kiểm tra HTTP hoặc mở Chrome với bản Frontend trỏ tới sandbox rồi thực hiện các ca trong báo cáo retest. Bộ chạy Chrome và HTTP/SQL đầy đủ của Final QA thực thi trong workspace kiểm thử riêng. Kết quả từng ca và ảnh minh chứng được lưu cùng tài liệu nghiệm thu. Đóng terminal sandbox sau khi làm xong để bỏ credential khỏi môi trường process. Dữ liệu sandbox dùng `tmpfs` và mất khi container dừng. [Kết quả Chrome và HTTP/SQL](docs/evidence/final-qa-round3/results.json)
+
+### Kết quả FINAL QA
+
+| Kiểm thử | Kết quả nghiệm thu vòng 3 |
+|---|---|
+| Maven trên MySQL Community 8.4.13 riêng | **154/154 PASS**, 0 lỗi, 0 bỏ qua. |
+| Chrome trên production bundle | **36/36 PASS**. |
+| HTTP/SQL với Backend đóng gói | **17/17 nhóm PASS**, gồm 146 request và 33 đối soát SQL. |
+| Khởi động và build | Flyway V1–V3, Hibernate validate, seed, Admin bootstrap, restart và Frontend production build đều **PASS**. |
+
+[Báo cáo kiểm thử lại](docs/testing/final-qa-retest.md) · [Ma trận truy vết](docs/testing/requirements-traceability.md) · [Danh sách lỗi](docs/testing/final-defect-list.md)
 
 ## 9. Làm việc theo nhánh và sở hữu schema
 
 | Thành viên | Module |
 |---|---|
-| Khôi | Authentication, tài khoản, phân quyền |
-| Hoàng Anh | Căn hộ, hộ, cư dân, biến động, yêu cầu |
-| Hiếu | Khoản thu, invoice, payment, thống kê, thông báo |
-| Leader | Xe, chỗ đỗ, tiện ích, tích hợp |
+| Khôi | AUTH-01–05. Xác thực, tài khoản, OTP, phân quyền và kiểm thử bảo mật. |
+| Hoàng Anh | RES-01–05. Căn hộ, phòng, hộ, cư dân, biến động và yêu cầu của cư dân. |
+| Hiếu | FEE-01–06. Khoản thu, hóa đơn, thanh toán, thống kê và thông báo. |
+| Leader | VEH-01–03, UTL-01. Xe, chỗ đỗ, tiện ích, Flyway, cấu hình và tích hợp chung. |
+
+[Phân công AUTH](docs/assignments/13-phan-cong-khoi-auth.md) · [Phân công RES](docs/assignments/hoang-anh-resident.md) · [Phân công FEE](docs/assignments/hieu-fee-payment.md) · [Hợp đồng tích hợp](docs/assignments/team-integration-contract.md)
 
 Lưu thay đổi đang làm trước khi đồng bộ. Khi V3 đã vào `main`, cập nhật nhánh nhiệm vụ bằng `git fetch origin` và `git merge origin/main` theo quy trình nhóm. Chỉ stage file thuộc nhiệm vụ, kiểm thử lại nếu có xung đột hoặc thay đổi migration, rồi mở PR để review. Quản lý schema bằng migration Flyway. Giữ nguyên migration đã chia sẻ và trao đổi với Leader khi cần cấp version mới.
 
@@ -531,12 +583,15 @@ Dữ liệu nghiệp vụ mới dùng `households`, `memberships`, `bills.amount
 
 ## 11. Tài liệu và bàn giao
 
+- [Release notes v1.0.0 và phạm vi MVP](docs/project/release-v1.0.0.md)
 - [ERD V1](docs/design/erd-as-is.md) và [ERD V3](docs/design/erd-to-be.md)
 - [Data Dictionary](docs/design/database-physical-inventory.md) và [hợp đồng dữ liệu, chủ sở hữu](docs/design/database-contract.md)
 - [DATABASE-01 và kiểm thử baseline](docs/testing/database-01.md), [báo cáo V2](docs/testing/database-02.md) và [Final Audit V3](docs/design/database-final-audit.md)
 - [Smoke test](docs/testing/smoke-test-plan.md) và [checklist bảo mật](docs/security/pre-baseline-security-checklist.md)
 
 Onboarding hoàn tất khi MySQL healthy, Flyway history đúng V1–V3, Backend và Frontend chạy, admin đăng nhập được và Git không chứa file secret. Báo lỗi theo GitHub Issue với log đã che mật khẩu, token và dữ liệu cá nhân.
+
+**Giới hạn của MVP.** SMTP thật chưa nghiệm thu nên đăng ký, khôi phục tự phục vụ và email thông báo ở trạng thái **BLOCKED**. QR và callback của nhà cung cấp thực cũng **BLOCKED**. Admin ghi nhận thu trực tiếp sau đối soát và cư dân nhận thông báo trong ứng dụng. Schema V3 cho tối đa một khoản riêng mỗi loại, mỗi hộ, mỗi tháng lập. Hóa đơn và khoản đã phát hành giữ snapshot. Kết luận là **GO** cho bàn giao MVP quản trị, thu trực tiếp và tra cứu bằng tài khoản đã cấp, **NO-GO** cho nghiệm thu đầy đủ đề bài. [Phạm vi và giới hạn](docs/project/release-v1.0.0.md)
 
 ## 12. Template attribution và license
 

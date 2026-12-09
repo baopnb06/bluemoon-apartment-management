@@ -23,7 +23,9 @@ import static org.springframework.http.HttpStatus.INTERNAL_SERVER_ERROR;
 @RestControllerAdvice(assignableTypes = {
         AdminFeeTypeController.class,
         AdminFeeCampaignController.class,
+        AdminBillController.class,
         AdminInvoiceController.class,
+        AdminPaymentController.class,
         ResidentBillingController.class,
         NotificationController.class
 })

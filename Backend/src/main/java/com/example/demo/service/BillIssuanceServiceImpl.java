@@ -150,6 +150,14 @@ public class BillIssuanceServiceImpl implements BillIssuanceService {
             );
         }
 
+        if (campaign.getCalculationBasis() == CalculationBasis.AREA) {
+            LocalDate cutoff = cmd.billingMonth().atDay(1);
+            if (household.getStartDate().isAfter(cutoff)
+                    || (household.getEndDate() != null && !household.getEndDate().isAfter(cutoff))) {
+                throw new ResponseStatusException(CONFLICT, "Hộ không còn thuộc danh sách hiệu lực tại ngày chốt kỳ.");
+            }
+        }
+
         if (campaign.getStatus() != FeeCampaignStatus.OPEN) {
             throw new ResponseStatusException(
                     CONFLICT,
@@ -481,6 +489,8 @@ public class BillIssuanceServiceImpl implements BillIssuanceService {
             return BillType.CONTRIBUTION;
         }
         return switch (feeTypeCode) {
+            case "UC004_FIXED_COST" -> BillType.FIXED_COST;
+            case "UC004_SERVICE_COST" -> BillType.SERVICE_COST;
             case "SERVICE", "MANAGEMENT" -> BillType.SERVICE_COST;
             case "ELECTRICITY" -> BillType.ELECTRICITY;
             case "WATER" -> BillType.WATER;

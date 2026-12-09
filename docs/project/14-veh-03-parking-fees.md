@@ -1,13 +1,14 @@
 # VEH-03 — Monthly Parking Fee Calculation
 
 ## 1. Phạm vi
-Leader; Epic #4; Sprint 1; P0; 5 SP; hạn đề xuất 04/12/2026. Phụ thuộc VEH-01, VEH-02 và FEE-01 (#7). Không sửa migration V1–V3, không tạo hệ thống thu phí thứ hai.
+Leader; Epic #4. Phí theo đăng ký thuộc VEH-01 và phát hành qua FEE-01. VEH-02 quản lý thuê vị trí đỗ. [Đề bài trang 7–8](Tai%20lieu%20bai%20tap%20%282%29.pdf) · [Kết quả retest](../testing/final-qa-retest.md)
 
-## 2. Quy tắc nghiệp vụ đề xuất cần Hiếu xác nhận
+## 2. Quy tắc tính phí
 - Kỳ là YearMonth YYYY-MM; dùng ngày đầu tháng cho billing_month, múi giờ Asia/Ho_Chi_Minh.
-- MVP đề xuất chốt theo ngày đầu tháng: xe có đăng ký và hợp đồng thuê hợp lệ, đã kích hoạt (ACTIVE hoặc lịch sử ENDED chứng minh đã kích hoạt) bao phủ ngày chốt. Khoảng nửa mở [start,end); không tính CANCELLED hoặc RESERVED chưa kích hoạt. Kiểm tra khả năng phân biệt ENDED đã kích hoạt từ dữ liệu thực tế; nếu không đủ chứng cứ, báo blocker thay vì suy diễn. Hợp đồng lịch sử phải được xét theo kỳ, không chỉ trạng thái hiện tại.
-- Mỗi xe tối đa một lần mỗi kỳ; xác định hộ chịu phí từ dữ liệu hiệu lực tại ngày chốt. Không tính theo số dòng hợp đồng. Không prorate MVP; xe phát sinh sau ngày chốt chuyển sang kỳ tiếp theo nếu đủ điều kiện. Chính sách này cần xác nhận vì đề bài có thể yêu cầu tính mọi xe đăng ký thay vì chỉ xe thuê chỗ.
-- Mức tham khảo: MOTORBIKE 70000 VND/tháng, CAR 1200000 VND/tháng (cách diễn giải đề bài cần xác nhận). Lấy đơn giá từ cấu hình/đợt thu hợp lệ thuộc FEE-01, không hard-code mức tiền để phát hành. BigDecimal, VND nguyên, không dùng double. Nếu thiếu giá hoặc chiến dịch hợp lệ, không phát hành.
+- Hộ và đăng ký phương tiện phải có hiệu lực tại ngày đầu kỳ, theo khoảng `[start,end)`. Hộ có xe chưa thuê chỗ vẫn nằm trong diện thu. Trạng thái và số hợp đồng thuê không tham gia phép tính.
+- Mỗi biển số chuẩn hóa được tính một lần. Khi chuyển hộ đúng ngày chốt, hộ mới chịu phí. Với dữ liệu lịch sử có nhiều đăng ký hiệu lực cùng biển số, ưu tiên ngày bắt đầu mới nhất. Xe phát sinh sau ngày chốt được xét ở kỳ sau, không chia phí theo ngày.
+- Đổi thời hạn đăng ký qua API bị chặn nếu rút ngắn khoảng hiệu lực qua ngày chốt đã có bill gửi xe cho hộ và loại xe đó. Trường hợp cần điều chỉnh kỳ đã phát hành phải được đối soát trước. Snapshot số lượng, đơn giá và số tiền của bill cũ được giữ nguyên.
+- Đơn giá phát hành lấy từ campaign FEE-01 theo từng loại xe. Cấu hình tham khảo cho preview khi chưa có campaign là 70.000 ₫/xe máy/tháng và 1.200.000 ₫/ô tô/tháng. Bản PDF lặp đơn vị ở giá ô tô. Số tiền dùng `BigDecimal`, VND nguyên.
 - Tách nhóm theo hộ và loại xe; đối chiếu mã fee_types và mô hình campaign thực tế, không tự đặt mã mới. Nếu cùng campaign chỉ cho một bill mỗi hộ thì không phát hành hai bill trái unique constraint; thống nhất cách biểu diễn hai đơn giá với Hiếu trước khi ghi.
 - Ví dụ: 2 xe máy + 1 ô tô đủ điều kiện, theo mức tham khảo = 1340000 VND.
 
@@ -28,8 +29,8 @@ Nếu service FEE-01 chưa có: làm calculator và preview độc lập, kiểm
 
 ## 6. Kiểm thử nghiệm thu
 1. Hộ có 2 xe máy + 1 ô tô, tổng đúng theo đơn giá cấu hình.
-2. Xe bắt đầu đúng ngày chốt được tính; kết thúc đúng ngày chốt không tính; bắt đầu sau ngày chốt không tính theo chính sách đề xuất.
-3. Hợp đồng CANCELLED/RESERVED chưa kích hoạt không tính; ENDED có hiệu lực tại kỳ lịch sử được xử lý đúng khi đủ chứng cứ.
+2. Xe bắt đầu đúng ngày chốt được tính. Xe kết thúc đúng ngày chốt hoặc bắt đầu sau ngày chốt bị loại.
+3. Đăng ký hiệu lực được tính dù chưa có hợp đồng hoặc có hợp đồng ở bất kỳ trạng thái nào. Chuyển đăng ký đúng mốc chốt chỉ tính ở hộ mới.
 4. Xe/hộ không hợp lệ, thiếu campaign/giá, tháng sai: lỗi rõ ràng, không ghi bill.
 5. Nhiều hợp đồng không tính trùng xe; hộ không có xe không tạo khoản thu 0 (trừ chính sách được xác nhận khác).
 6. Preview không ghi DB; số tiền client bị sửa không được tin cậy.

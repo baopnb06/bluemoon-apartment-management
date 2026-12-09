@@ -78,11 +78,13 @@ public class AdminInvoiceController {
     public InvoiceView get(@PathVariable long id) { return service.get(id); }
 
     @GetMapping("/{id}/payers")
-    public List<PayerOption> payers(@PathVariable long id) {
+    public List<PayerOption> payers(@PathVariable long id,
+                                    @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate paidOn) {
         Invoice invoice = invoices.findById(id).orElseThrow(() ->
                 new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND, "Không tìm thấy hóa đơn."));
+        LocalDate date = paidOn == null ? LocalDate.now(java.time.ZoneId.of("Asia/Ho_Chi_Minh")) : paidOn;
         List<MembershipRepository.HouseholdResidentOption> householdResidents =
-                memberships.findCurrentResidentsByHouseholdId(invoice.getHouseholdId(), LocalDate.now());
+                memberships.findCurrentResidentsByHouseholdId(invoice.getHouseholdId(), date);
         Long defaultId = invoice.getPayerResidentId();
         if (defaultId == null && !householdResidents.isEmpty()) defaultId = householdResidents.get(0).getId();
         Long finalDefaultId = defaultId;

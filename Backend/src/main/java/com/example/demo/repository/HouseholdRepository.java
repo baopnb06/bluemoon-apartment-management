@@ -83,7 +83,15 @@ public interface HouseholdRepository extends JpaRepository<Household, Long> {
     @Query("select h from Household h where h.id = :id")
     Optional<Household> findForUtilityEntry(@Param("id") Long id);
 
-    @Query("SELECT h FROM Household h WHERE h.startDate <= :effectiveDate "
-            + "AND (h.endDate IS NULL OR h.endDate >= :effectiveDate) ORDER BY h.id")
+    String EFFECTIVE_ON = "h.startDate <= :effectiveDate AND (h.endDate IS NULL OR h.endDate > :effectiveDate)";
+
+    @Query("SELECT h FROM Household h WHERE " + EFFECTIVE_ON + " ORDER BY h.id")
     List<Household> findEffectiveOn(@Param("effectiveDate") LocalDate effectiveDate);
+
+    @Query("select count(h) > 0 from Household h where h.apartmentId = :apartmentId and " + EFFECTIVE_ON)
+    boolean hasEffectiveHousehold(@Param("apartmentId") Long apartmentId, @Param("effectiveDate") LocalDate effectiveDate);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select h from Household h where h.apartmentId = :apartmentId and " + EFFECTIVE_ON)
+    List<Household> findEffectiveForApartment(Long apartmentId, LocalDate effectiveDate);
 }

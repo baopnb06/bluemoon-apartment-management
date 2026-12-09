@@ -70,7 +70,7 @@ const formatDateTime = (value) => {
   return parsed.toLocaleString('vi-VN');
 };
 
-export default function ResidentBillingPortal() {
+export default function ResidentBillingPortal({ initialTab = 0 }) {
   const toast = useToast();
   const cardBg = useColorModeValue('white', 'navy.800');
 
@@ -200,6 +200,14 @@ export default function ResidentBillingPortal() {
         </HStack>
       </Flex>
 
+      <Alert status="info" borderRadius="lg" mb={4}>
+        <AlertIcon />
+        <AlertDescription>
+          Thanh toán qua QR hiện chưa được hỗ trợ. Ban quản lý ghi nhận tiền mặt hoặc chuyển khoản đã đối soát.
+          Trạng thái hóa đơn cập nhật sau khi giao dịch được ghi nhận.
+        </AlertDescription>
+      </Alert>
+
       {error && (
         <Alert status="error" borderRadius="lg" mb={4}>
           <AlertIcon />
@@ -248,7 +256,7 @@ export default function ResidentBillingPortal() {
           </SimpleGrid>
 
           <Card bg={cardBg} p={5}>
-            <Tabs colorScheme="brand" variant="enclosed">
+            <Tabs colorScheme="brand" variant="enclosed" defaultIndex={initialTab}>
               <TabList flexWrap="wrap">
                 <Tab fontWeight="600">
                   Thông báo{' '}
@@ -408,7 +416,10 @@ export default function ResidentBillingPortal() {
                           {bills.map((bill) => (
                             <Tr key={bill.id}>
                               <Td fontWeight="600">{bill.apartmentNumber}</Td>
-                              <Td>{bill.feeTypeName || bill.feeTypeCode || '—'}</Td>
+                              <Td>
+                                {bill.feeTypeName || bill.feeTypeCode || '—'}
+                                {bill.description && <Text fontSize="sm" color="gray.500">{bill.description}</Text>}
+                              </Td>
                               <Td>{bill.billingMonth || '—'}</Td>
                               <Td isNumeric>
                                 {bill.areaM2 != null ? `${bill.areaM2} m²` : bill.quantity != null ? bill.quantity : '—'}
@@ -542,7 +553,10 @@ export default function ResidentBillingPortal() {
                   <Tbody>
                     {(activeInvoice.bills || []).map((b) => (
                       <Tr key={b.id}>
-                        <Td>{b.feeTypeName || b.feeTypeCode || '—'}</Td>
+                        <Td>
+                          {b.feeTypeName || b.feeTypeCode || '—'}
+                          {b.description && <Text fontSize="sm" color="gray.500">{b.description}</Text>}
+                        </Td>
                         <Td>{b.billingMonth || '—'}</Td>
                         <Td isNumeric>{formatVnd(b.amountDue)}</Td>
                         <Td>

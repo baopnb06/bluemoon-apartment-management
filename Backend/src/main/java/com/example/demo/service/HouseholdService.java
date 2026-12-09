@@ -16,6 +16,7 @@ import com.example.demo.entity.Apartment;
 import com.example.demo.entity.Household;
 import com.example.demo.entity.Membership;
 import com.example.demo.entity.Resident;
+import com.example.demo.enums.ApartmentStatus;
 import com.example.demo.repository.ApartmentRepository;
 import com.example.demo.repository.BillRepository;
 import com.example.demo.repository.HouseholdRepository;
@@ -181,7 +182,9 @@ public class HouseholdService {
             head.setEndDate(saved.getEndDate());
             memberships.saveAndFlush(head);
 
-            return buildDetail(saved, today());
+            LocalDate asOf = today();
+            syncApartmentOccupancy(apartment, saved, false, asOf);
+            return buildDetail(saved, asOf);
         });
     }
 
@@ -197,6 +200,8 @@ public class HouseholdService {
             Apartment apartment = apartments.findLockedById(current.getApartmentId())
                     .orElseThrow(HouseholdService::missingApartment);
             Household household = households.findLockedById(id).orElseThrow(HouseholdService::missingHousehold);
+            LocalDate asOf = today();
+            boolean wasActive = lifecycle(household.getStartDate(), household.getEndDate(), asOf) == LifecycleStatus.ACTIVE;
             if (!Objects.equals(request.apartmentId(), apartment.getId())) {
                 throw conflict("Không thể đổi căn hộ của hộ hiện có; hãy kết thúc hộ và tạo hộ mới.");
             }
@@ -214,7 +219,8 @@ public class HouseholdService {
 
             validateHouseholdInvariants(household, householdMembers);
             Household saved = households.saveAndFlush(household);
-            return buildDetail(saved, today());
+            syncApartmentOccupancy(apartment, saved, wasActive, asOf);
+            return buildDetail(saved, asOf);
         });
     }
 
@@ -227,8 +233,11 @@ public class HouseholdService {
 
         return write(() -> {
             Household current = households.findById(id).orElseThrow(HouseholdService::missingHousehold);
-            apartments.findLockedById(current.getApartmentId()).orElseThrow(HouseholdService::missingApartment);
+            Apartment apartment = apartments.findLockedById(current.getApartmentId())
+                    .orElseThrow(HouseholdService::missingApartment);
             Household household = households.findLockedById(id).orElseThrow(HouseholdService::missingHousehold);
+            LocalDate asOf = today();
+            boolean wasActive = lifecycle(household.getStartDate(), household.getEndDate(), asOf) == LifecycleStatus.ACTIVE;
             validateInterval(household.getStartDate(), endDate);
             if (endDate.equals(household.getEndDate())) {
                 return buildDetail(household, today());
@@ -260,8 +269,19 @@ public class HouseholdService {
             }
             validateHouseholdInvariants(household, householdMembers);
             entities.flush();
-            return buildDetail(household, today());
+            syncApartmentOccupancy(apartment, household, wasActive, asOf);
+            return buildDetail(household, asOf);
         });
+    }
+
+    private void syncApartmentOccupancy(Apartment apartment, Household household, boolean wasActive, LocalDate asOf) {
+        boolean active = lifecycle(household.getStartDate(), household.getEndDate(), asOf) == LifecycleStatus.ACTIVE;
+        if (active && (apartment.getStatus() == null || apartment.getStatus() == ApartmentStatus.VACANT)) {
+            apartment.setStatus(ApartmentStatus.OCCUPIED);
+        } else if (wasActive && !active && (apartment.getResidentIds() == null || apartment.getResidentIds().isEmpty())
+                && !households.hasEffectiveHousehold(apartment.getId(), asOf)) {
+            apartment.setStatus(ApartmentStatus.VACANT);
+        }
     }
 
     /** Adds a member to an existing household within its effective interval. */

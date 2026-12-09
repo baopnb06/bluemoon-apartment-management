@@ -18,8 +18,8 @@ import com.example.demo.enums.FeeObligation;
 import com.example.demo.enums.VehicleType;
 import com.example.demo.repository.BillRepository;
 import com.example.demo.repository.FeeCampaignRepository;
-import com.example.demo.repository.ParkingRentalRepository;
-import com.example.demo.repository.ParkingRentalRepository.FeeVehicleCount;
+import com.example.demo.repository.VehicleRepository;
+import com.example.demo.repository.VehicleRepository.FeeVehicleCount;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
@@ -51,18 +51,18 @@ public class ParkingFeeService {
     private static final String CAR = "CAR_PARKING";
     private static final List<String> FEE_CODES = List.of(MOTORBIKE, CAR);
 
-    private final ParkingRentalRepository rentals;
+    private final VehicleRepository vehicles;
     private final FeeCampaignRepository campaigns;
     private final BillRepository bills;
     private final BillIssuanceService issuance;
     private final BigDecimal motorbikePrice;
     private final BigDecimal carPrice;
 
-    public ParkingFeeService(ParkingRentalRepository rentals, FeeCampaignRepository campaigns,
+    public ParkingFeeService(VehicleRepository vehicles, FeeCampaignRepository campaigns,
                              BillRepository bills, BillIssuanceService issuance,
                              @Value("${app.parking-fees.motorbike-unit-price}") BigDecimal motorbikePrice,
                              @Value("${app.parking-fees.car-unit-price}") BigDecimal carPrice) {
-        this.rentals = rentals;
+        this.vehicles = vehicles;
         this.campaigns = campaigns;
         this.bills = bills;
         this.issuance = issuance;
@@ -125,7 +125,7 @@ public class ParkingFeeService {
         Map<Long, BillState> carBills = billStates(carRate);
         var cutoff = month.atDay(1);
         Map<Long, HouseholdCounts> grouped = new LinkedHashMap<>();
-        for (FeeVehicleCount row : rentals.countFeeVehiclesByHousehold(cutoff)) {
+        for (FeeVehicleCount row : vehicles.countFeeVehiclesByHousehold(cutoff)) {
             grouped.computeIfAbsent(row.getHouseholdId(), id -> new HouseholdCounts(row))
                     .quantities.put(row.getVehicleType(), row.getQuantity());
         }

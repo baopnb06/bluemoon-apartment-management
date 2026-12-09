@@ -11,23 +11,32 @@ import com.example.demo.enums.BillStatus;
 import com.example.demo.enums.BillType;
 import com.example.demo.repository.ApartmentRepository;
 import com.example.demo.repository.BillRepository;
+import com.example.demo.repository.HouseholdRepository;
 import com.example.demo.repository.ResidentRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.*;
 import java.util.stream.Collectors;
+import static org.springframework.http.HttpStatus.CONFLICT;
+import static org.springframework.http.HttpStatus.NOT_FOUND;
 
 @Service
 public class ApartmentService {
+    private static final ZoneId BUSINESS_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
 
     @Autowired
     private ApartmentRepository apartmentRepository;
     @Autowired
     private ResidentRepository residentRepository;
+    @Autowired
+    private HouseholdRepository households;
 
     // Lấy danh sách tất cả các căn hộ
     public List<Apartment> getAllApartments() {
@@ -76,8 +85,11 @@ public class ApartmentService {
         apartmentRepository.save(apartment);
     }
 
+    @Transactional
     public void updateApartment(ApartmentDTO apartmentDTO) {
-        Apartment apartment = getApartmentByNumber(apartmentDTO.getApartmentNumber());
+        Apartment apartment = apartmentRepository.findLockedByNumber(apartmentDTO.getApartmentNumber())
+                .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Không tìm thấy căn hộ."));
+        checkVacantStatus(apartment.getId(), apartmentDTO.getStatus());
         apartment.setRoomNumber(apartmentDTO.getRoomNumber());
         apartment.setFloor(apartmentDTO.getFloor());
         apartment.setArea(apartmentDTO.getArea());
@@ -86,17 +98,40 @@ public class ApartmentService {
         apartmentRepository.save(apartment);
     }
 
+    @Transactional
+    public int updateStatuses(List<Long> ids, ApartmentStatus status) {
+        List<Apartment> apartments = ids.stream().distinct().sorted()
+                .map(apartmentRepository::findLockedById)
+                .flatMap(Optional::stream)
+                .toList();
+        for (Apartment apartment : apartments) {
+            checkVacantStatus(apartment.getId(), status);
+            apartment.setStatus(status);
+        }
+        return apartments.size();
+    }
+
+    private void checkVacantStatus(Long apartmentId, ApartmentStatus status) {
+        if ((status == null || status == ApartmentStatus.VACANT) && households.hasEffectiveHousehold(
+                apartmentId, LocalDate.now(BUSINESS_ZONE))) {
+            throw new ResponseStatusException(CONFLICT, "Căn hộ đang có hộ gia đình hoạt động.");
+        }
+    }
+
+    @Transactional
     public void deleteResident(Set<String> apartmentNumbers, Resident resident) {
         resident.getApartmentNumbers().removeAll(apartmentNumbers);
-        for (String apartmentNumber : apartmentNumbers) {
-            Apartment apartment = getApartmentByNumber(apartmentNumber);
+        for (String apartmentNumber : apartmentNumbers.stream().sorted().toList()) {
+            Apartment apartment = apartmentRepository.findLockedByNumber(apartmentNumber).orElse(null);
+            if (apartment == null) continue;
 
             Set<Long> residentIds = apartment.getResidentIds();
             if (residentIds != null) {
                 residentIds.remove(resident.getId());
                 apartment.setResidentIds(residentIds);
 
-                if (residentIds.isEmpty() && apartment.getStatus() == ApartmentStatus.RENT) {
+                if (residentIds.isEmpty() && apartment.getStatus() == ApartmentStatus.RENT
+                        && !households.hasEffectiveHousehold(apartment.getId(), LocalDate.now(BUSINESS_ZONE))) {
                     apartment.setStatus(ApartmentStatus.VACANT);
                 }
 
@@ -129,6 +164,7 @@ public class ApartmentService {
         }
     }
     
+    @Transactional
     public void updateResident(Resident resident, ResidentDTO userDTO) {
         Set<String> A = resident.getApartmentNumbers();
         Set<String> B = userDTO.getApartmentNumbers();

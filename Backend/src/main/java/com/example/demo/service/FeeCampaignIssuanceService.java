@@ -60,7 +60,6 @@ public class FeeCampaignIssuanceService {
             String reason = null;
             BigDecimal area = null;
             if (apartment == null) reason = "Không tìm thấy căn hộ.";
-            else if (apartment.getStatus() == null || apartment.getStatus().name().equals("VACANT")) reason = "Căn hộ trống tại ngày đầu kỳ.";
             else if (apartment.getArea() == null || !Double.isFinite(apartment.getArea()) || apartment.getArea() <= 0) reason = "Diện tích căn hộ thiếu hoặc không hợp lệ.";
             else {
                 BigDecimal areaValue = BigDecimal.valueOf(apartment.getArea());
@@ -79,7 +78,7 @@ public class FeeCampaignIssuanceService {
         BigDecimal total = items.stream().filter(PreviewItem::eligible).map(PreviewItem::amountDue)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
         return new Preview(campaignId, YearMonth.from(campaign.getBillingMonth()).toString(),
-                "Hộ hiệu lực ngày đầu tháng; không prorate; căn trống bị loại.", items,
+                "Chỉ tính hộ hiệu lực ngày đầu tháng; không chia phí theo ngày.", items,
                 items.stream().filter(PreviewItem::eligible).count(), total, token);
     }
 
