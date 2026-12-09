@@ -71,7 +71,7 @@ public class InvoiceService {
                     b.getCampaignId(), campaign == null ? null : campaign.getCampaignCode(),
                     campaign == null ? null : campaign.getFeeTypeCode(),
                     campaign == null || campaign.getBillingMonth() == null ? null : YearMonth.from(campaign.getBillingMonth()).toString(),
-                    b.getAmountDue(), b.getStatus(), b.getBillingInvoiceId());
+                    b.getAmountDue(), b.getStatus(), b.getBillingInvoiceId(), b.getDescription(), b.getDueDate());
         }).toList();
     }
 

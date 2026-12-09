@@ -132,7 +132,7 @@ export default function ParkingFees() {
       {preview && (
         <>
           <Alert status="success" mt={4} role="status">
-            <AlertIcon />Đã tính phí kỳ {preview.month}. Ngày chốt {preview.cutoffDate} theo giờ Việt Nam.
+            <AlertIcon />Tính theo xe đăng ký còn hiệu lực vào ngày chốt {preview.cutoffDate} theo giờ Việt Nam.
           </Alert>
           <SimpleGrid columns={{ base: 2, md: 4 }} spacing={4} my={5}>
             <Stat><StatLabel>Tổng số hộ</StatLabel><StatNumber>{preview.summary.householdCount}</StatNumber></Stat>

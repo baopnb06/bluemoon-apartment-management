@@ -27,7 +27,6 @@ import {
 import Profile from 'views/admin/profile';
 import UserProfile from 'views/user/profile';
 import Bill from "views/admin/bill";
-import UserPay from 'views/user/payment';
 // Auth Imports
 import SignInCentered from 'views/auth/signIn';
 import SignUpCentered from 'views/auth/signUp';
@@ -160,11 +159,11 @@ export const userRoutes = [
     component: <UserHomePage />,
   },
   {
-    name: 'Bill Payment Service',
+    name: 'Thanh toán & hóa đơn',
     layout: '/user',
     path: '/payment',
     icon: <Icon as={MdPayment} width="20px" height="20px" color="inherit" />,
-    component: <UserPay />,
+    component: <ResidentBillingPortal key="resident-payment" initialTab={1} />,
   },
   {
     name: 'Khoản thu & Thông báo',

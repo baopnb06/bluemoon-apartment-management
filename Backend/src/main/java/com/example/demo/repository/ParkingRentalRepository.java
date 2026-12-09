@@ -76,34 +76,6 @@ public interface ParkingRentalRepository extends JpaRepository<ParkingRental, Lo
             """)
     List<Long> occupiedLots(Collection<Long> lots, LocalDate from, LocalDate until);
 
-    interface FeeVehicleCount {
-        Long getHouseholdId();
-        String getHouseholdCode();
-        Long getApartmentId();
-        String getApartmentNumber();
-        VehicleType getVehicleType();
-        long getQuantity();
-    }
-
-    @Query("""
-            select h.id as householdId, h.householdCode as householdCode, a.id as apartmentId,
-                a.apartmentNumber as apartmentNumber, v.vehicleType as vehicleType, count(v) as quantity
-            from Vehicle v join Household h on h.id = v.householdId
-            join Apartment a on a.id = h.apartmentId
-            where h.startDate <= :cutoff and (h.endDate is null or h.endDate > :cutoff)
-              and v.registeredFrom <= :cutoff and (v.registeredUntil is null or v.registeredUntil > :cutoff)
-              and exists (
-                select 1 from ParkingRental r
-                where r.vehicleId = v.id and r.householdId = h.id and r.vehicleType = v.vehicleType
-                  and r.status in (com.example.demo.enums.ParkingRentalStatus.ACTIVE,
-                                   com.example.demo.enums.ParkingRentalStatus.ENDED)
-                  and r.startsOn <= :cutoff and (r.endsOn is null or r.endsOn > :cutoff)
-              )
-            group by h.id, h.householdCode, a.id, a.apartmentNumber, v.vehicleType
-            order by h.householdCode, h.id, v.vehicleType
-            """)
-    List<FeeVehicleCount> countFeeVehiclesByHousehold(LocalDate cutoff);
-
     String OVERLAP = """
              AND id <> ?4 AND status <> 'CANCELLED' AND (?3 IS NULL OR starts_on < ?3)
                 AND (ends_on IS NULL OR ends_on > ?2) ORDER BY id LIMIT 1 FOR UPDATE

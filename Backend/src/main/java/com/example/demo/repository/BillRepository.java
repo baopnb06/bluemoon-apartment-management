@@ -191,8 +191,17 @@ public interface BillRepository extends JpaRepository<Bill, Long>, JpaSpecificat
             JOIN fee_campaigns c ON c.id = b.campaign_id
             WHERE b.household_id = :householdId
               AND (LAST_DAY(c.billing_month) < :newStart
+                   OR (b.calculation_basis = 'AREA' AND c.billing_month < :newStart)
                    OR (:newEnd IS NOT NULL AND c.billing_month >= :newEnd))
             ORDER BY b.id LIMIT 1 FOR UPDATE
             """, nativeQuery = true)
     List<Long> lockConflictingForHousehold(long householdId, LocalDate newStart, LocalDate newEnd);
+
+    @Query("""
+            select count(b) > 0 from Bill b join FeeCampaign c on c.id = b.campaignId
+            where b.householdId = :householdId and c.feeTypeCode = :feeTypeCode
+              and c.billingMonth >= :newEnd and (:previousEnd is null or c.billingMonth < :previousEnd)
+            """)
+    boolean hasParkingSnapshotAtAffectedCutoff(Long householdId, String feeTypeCode, LocalDate newEnd,
+                                               LocalDate previousEnd);
 }

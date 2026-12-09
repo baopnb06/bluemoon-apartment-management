@@ -111,7 +111,7 @@ public class AdminApartmentRoomService {
 
     @Transactional
     public ApartmentDetail update(long id, ApartmentRequest request) {
-        Apartment apartment = apartments.findById(id)
+        Apartment apartment = apartments.findLockedById(id)
                 .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Không tìm thấy căn hộ."));
         String aptNum = request.apartmentNumber().trim();
         Apartment existing = apartments.findByApartmentNumber(aptNum);

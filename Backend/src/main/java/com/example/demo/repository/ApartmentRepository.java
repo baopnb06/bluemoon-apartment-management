@@ -24,6 +24,10 @@ public interface ApartmentRepository extends JpaRepository<Apartment, Long>, Jpa
     @Query("SELECT a FROM Apartment a WHERE a.id = :id")
     Optional<Apartment> findLockedById(@Param("id") Long id);
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select a from Apartment a where a.apartmentNumber = :number")
+    Optional<Apartment> findLockedByNumber(@Param("number") String number);
+
     List<Apartment> findAllByOrderByApartmentNumberAscIdAsc();
     @Query("SELECT a FROM Apartment a WHERE :residentId MEMBER OF a.residentIds")
     List<Apartment> findByResidentIdsContaining(@Param("residentId") Long residentId);

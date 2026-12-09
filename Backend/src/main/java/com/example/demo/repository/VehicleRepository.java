@@ -18,6 +18,33 @@ import java.util.Optional;
 public interface VehicleRepository extends JpaRepository<Vehicle, Long> {
     List<Vehicle> findByHouseholdIdOrderByRegisteredFromDesc(Long householdId);
 
+    interface FeeVehicleCount {
+        Long getHouseholdId();
+        String getHouseholdCode();
+        Long getApartmentId();
+        String getApartmentNumber();
+        VehicleType getVehicleType();
+        long getQuantity();
+    }
+
+    @Query("""
+            select h.id as householdId, h.householdCode as householdCode, a.id as apartmentId,
+                a.apartmentNumber as apartmentNumber, v.vehicleType as vehicleType, count(v) as quantity
+            from Vehicle v join Household h on h.id = v.householdId
+            join Apartment a on a.id = h.apartmentId
+            where h.startDate <= :cutoff and (h.endDate is null or h.endDate > :cutoff)
+              and v.registeredFrom <= :cutoff and (v.registeredUntil is null or v.registeredUntil > :cutoff)
+              and not exists (
+                select 1 from Vehicle newer join Household owner on owner.id = newer.householdId
+                where newer.licensePlate = v.licensePlate and newer.registeredFrom > v.registeredFrom
+                  and newer.registeredFrom <= :cutoff and (newer.registeredUntil is null or newer.registeredUntil > :cutoff)
+                  and owner.startDate <= :cutoff and (owner.endDate is null or owner.endDate > :cutoff)
+              )
+            group by h.id, h.householdCode, a.id, a.apartmentNumber, v.vehicleType
+            order by h.householdCode, h.id, v.vehicleType
+            """)
+    List<FeeVehicleCount> countFeeVehiclesByHousehold(LocalDate cutoff);
+
     @Query("""
             select v from Vehicle v
             where (:plate is null or v.licensePlate like concat('%', :plate, '%'))

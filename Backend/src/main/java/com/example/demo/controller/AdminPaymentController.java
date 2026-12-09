@@ -8,10 +8,15 @@ import com.example.demo.service.PaymentLedgerService;
 import com.example.demo.repository.UserRepository;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.ProblemDetail;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 import java.util.List;
+
+import static org.springframework.http.HttpStatus.BAD_REQUEST;
+import static org.springframework.http.HttpStatus.CONFLICT;
+import static org.springframework.http.HttpStatus.FORBIDDEN;
 
 @RestController
 @RequestMapping("/api/admin/payments")
@@ -33,7 +38,22 @@ public class AdminPaymentController {
         return ledger.recentPayments(actor(authentication)).stream().map(p -> new PaymentHistoryItem(
                 p.getReceiptNumber(), p.getInvoiceId() == null ? "VOLUNTARY_BILL" : "INVOICE",
                 p.getInvoiceId() == null ? p.getBillId() : p.getInvoiceId(), p.getAmount(),
-                p.getMethod(), p.getPaymentChannel(), p.getPaidAt())).toList();
+                p.getMethod(), p.getPaymentChannel(), p.getPaidAt(), p.getRecordedAt())).toList();
+    }
+
+    @ExceptionHandler(IllegalArgumentException.class)
+    ProblemDetail invalidPayment(IllegalArgumentException error) {
+        return ProblemDetail.forStatusAndDetail(BAD_REQUEST, error.getMessage());
+    }
+
+    @ExceptionHandler(IllegalStateException.class)
+    ProblemDetail conflictingPayment(IllegalStateException error) {
+        return ProblemDetail.forStatusAndDetail(CONFLICT, error.getMessage());
+    }
+
+    @ExceptionHandler(SecurityException.class)
+    ProblemDetail forbiddenPayment() {
+        return ProblemDetail.forStatusAndDetail(FORBIDDEN, "Tài khoản không có quyền ghi nhận thanh toán.");
     }
 
     private AccountPrincipal actor(Authentication authentication) {

@@ -85,6 +85,9 @@ public class NotificationService {
         String campaignLabel = campaign != null && campaign.getName() != null
                 ? campaign.getName()
                 : (campaign != null ? campaign.getFeeTypeCode() : "Khoản thu");
+        if (campaign != null && com.example.demo.enums.ApartmentChargeType.owns(campaign.getFeeTypeCode())) {
+            campaignLabel = bill.getDescription();
+        }
         String amountText = bill.getAmountDue() != null
                 ? String.format("%,.0f VNĐ", bill.getAmountDue())
                 : "Đóng góp tự nguyện";

@@ -182,7 +182,7 @@ const generateColumns = (
 
           return (
             <Text color={textColor} fontSize="sm" fontWeight="700">
-              {cellValue}
+              {cellValue ?? ((accessor === 'type' || accessor === 'status') ? 'Chưa xác định' : '—')}
             </Text>
           );
         },
@@ -192,7 +192,7 @@ const generateColumns = (
   ];
 };
 
-export default function ColumnTable({ tableData, columnsConfig, refreshData }) {
+export default function ColumnTable({ tableData, columnsConfig, refreshData, listError }) {
   const [userList, setUserList] = React.useState([]);
   const [isUserListOpen, setUserListOpen] = React.useState(false);
   const [sorting, setSorting] = React.useState([]);
@@ -721,7 +721,9 @@ export default function ColumnTable({ tableData, columnsConfig, refreshData }) {
 
       {isVisible && (
         <>
-          {isLoading || !tableData || tableData.length === 0 ? (
+          {listError ? (
+            <Text role="alert" color="red.500" py="20px">{listError}</Text>
+          ) : isLoading || tableData == null ? (
             <Flex 
               justify="center" 
               align="center" 
@@ -741,6 +743,8 @@ export default function ColumnTable({ tableData, columnsConfig, refreshData }) {
                 Loading apartment data...
               </Text>
             </Flex>
+          ) : paginatedRows.length === 0 ? (
+            <Text color={textColor} py="20px">No apartments found.</Text>
           ) : (
             <>
               <Table variant="simple" color="gray.500" mb="24px" mt="12px">

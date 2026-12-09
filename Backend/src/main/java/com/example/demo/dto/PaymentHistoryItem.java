@@ -7,4 +7,4 @@ import java.time.LocalDateTime;
 
 public record PaymentHistoryItem(String receiptNumber, String targetType, Long targetId,
                                  BigDecimal amount, PaymentMethod method,
-                                 PaymentChannel channel, LocalDateTime paidAt) {}
+                                 PaymentChannel channel, LocalDateTime paidAt, LocalDateTime recordedAt) {}

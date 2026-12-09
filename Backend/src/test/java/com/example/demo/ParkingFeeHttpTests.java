@@ -3,10 +3,11 @@ package com.example.demo;
 import com.example.demo.enums.VehicleType;
 import com.example.demo.repository.BillRepository;
 import com.example.demo.repository.FeeCampaignRepository;
-import com.example.demo.repository.ParkingRentalRepository;
+import com.example.demo.repository.VehicleRepository;
 import com.example.demo.service.BillIssuanceService;
 import com.example.demo.service.JwtService;
 import com.example.demo.service.ParkingFeeService;
+import com.example.demo.service.VehicleService;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.AfterEach;
@@ -25,6 +26,7 @@ import java.math.BigDecimal;
 import java.sql.Statement;
 import java.time.LocalDate;
 import java.time.YearMonth;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -40,6 +42,7 @@ import static com.example.demo.enums.VehicleType.CAR;
 import static com.example.demo.enums.VehicleType.MOTORBIKE;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.http.HttpMethod.GET;
 import static org.springframework.http.HttpMethod.POST;
 import static org.springframework.http.HttpStatus.BAD_REQUEST;
@@ -61,7 +64,9 @@ class ParkingFeeHttpTests {
     @Autowired private JdbcTemplate jdbc;
     @Autowired private JwtService jwt;
     @Autowired private ObjectMapper json;
-    @Autowired private ParkingRentalRepository rentals;
+    @Autowired private VehicleRepository vehicles;
+    @Autowired private VehicleService registrations;
+    @Autowired private ParkingFeeService parkingFees;
     @Autowired private FeeCampaignRepository campaigns;
     @Autowired private BillRepository bills;
     @Autowired private BillIssuanceService issuance;
@@ -135,7 +140,7 @@ class ParkingFeeHttpTests {
     }
 
     @Test
-    void usesHalfOpenIntervalsAndCountsHistoricalActivatedVehicleOnlyOnce() throws Exception {
+    void usesHalfOpenIntervalsAndCountsRegistrationOnceRegardlessOfRentalStatus() throws Exception {
         long home = household("MAIN", BEFORE, null);
         long endedHouse = household("ENDED", BEFORE, CUTOFF);
         long futureHouse = household("FUTURE", CUTOFF.plusDays(1), null);
@@ -152,8 +157,39 @@ class ParkingFeeHttpTests {
         park(endedHouse, "9", CAR, BEFORE, null);
         park(futureHouse, "10", CAR, BEFORE, null);
         JsonNode result = preview();
-        assertRow(result, home, 1, 0, "70000", "0", "70000");
+        assertRow(result, home, 1, 5, "70000", "6000000", "6070000");
         assertThat(result.path("households")).hasSize(1);
+    }
+
+    @Test
+    void transferAtCutoffCountsOnlyNewHouseholdAndDeduplicatesOverlappingLegacyPlate() throws Exception {
+        long prior = household("PRIOR", BEFORE, null);
+        long next = household("NEXT", BEFORE, null);
+        vehicle(prior, "MOVE", MOTORBIKE, BEFORE, CUTOFF);
+        vehicle(next, "MOVE", MOTORBIKE, CUTOFF, null);
+        vehicle(prior, "OLD", CAR, BEFORE, AFTER);
+        vehicle(next, "OLD", CAR, CUTOFF, null);
+        JsonNode result = preview();
+        assertThat(result.path("households")).hasSize(1);
+        assertRow(result, next, 1, 1, "70000", "1200000", "1270000");
+    }
+
+    @Test
+    void blocksRegistrationTransferAcrossAnIssuedCutoffAndPreservesSnapshot() {
+        YearMonth month = YearMonth.now(ZoneId.of("Asia/Ho_Chi_Minh")).plusMonths(1);
+        long home = household("SNAPSHOT", month.minusMonths(1).atDay(1), null);
+        var vehicle = vehicle(home, "END", MOTORBIKE, month.minusMonths(1).atDay(1), null);
+        long campaign = campaign("MOTORBIKE_PARKING", "OPEN", "70000", month.atDay(1));
+        var preview = parkingFees.preview(month);
+        assertThat(parkingFees.issue(month, preview.confirmationToken()).created()).isEqualTo(1);
+
+        assertThatThrownBy(() -> registrations.endRegistration(vehicle.id(), month.atDay(1)))
+                .isInstanceOf(org.springframework.web.server.ResponseStatusException.class)
+                .satisfies(error -> assertThat(((org.springframework.web.server.ResponseStatusException) error)
+                        .getStatusCode()).isEqualTo(CONFLICT));
+        assertThat(vehicles.findById(vehicle.id()).orElseThrow().getRegisteredUntil()).isNull();
+        assertThat(registrations.endRegistration(vehicle.id(), month.atDay(2)).registeredUntil()).isEqualTo(month.atDay(2));
+        assertSnapshot(home, campaign, "70000");
     }
 
     @Test
@@ -161,13 +197,13 @@ class ParkingFeeHttpTests {
         long home = household("MIX", BEFORE, null);
         park(home, "1", MOTORBIKE, BEFORE, null);
         park(home, "2", CAR, BEFORE, null);
-        var repriced = new ParkingFeeService(rentals, campaigns, bills, issuance,
+        var repriced = new ParkingFeeService(vehicles, campaigns, bills, issuance,
                 new BigDecimal("81000"), new BigDecimal("1300400.0")).preview(MONTH);
         assertThat(repriced.summary().totalAmount()).isEqualByComparingTo("1381400");
         assertThat(repriced.households().get(0).carAmount()).isEqualByComparingTo("1300400");
         for (String badPrice : List.of("-1", "1.01", "1000000000000000")) {
             assertThatIllegalArgumentException().isThrownBy(
-                    () -> new ParkingFeeService(rentals, campaigns, bills, issuance,
+                    () -> new ParkingFeeService(vehicles, campaigns, bills, issuance,
                             new BigDecimal(badPrice), BigDecimal.ONE));
         }
     }
@@ -266,11 +302,16 @@ class ParkingFeeHttpTests {
     }
 
     private long campaign(String code, String status, String price) {
+        return campaign(code, status, price, CUTOFF);
+    }
+
+    private long campaign(String code, String status, String price, LocalDate cutoff) {
         return insert("""
                 INSERT INTO fee_campaigns (fee_type_code,campaign_code,name,billing_month,starts_on,ends_on,due_date,
                     obligation,calculation_basis,unit_price,status)
                 VALUES (?,?,?,?,?,?,?,'MANDATORY','VEHICLE_COUNT',?,?)
-                """, code, prefix + code, code, CUTOFF, CUTOFF, AFTER, AFTER, new BigDecimal(price), status);
+                """, code, prefix + code, code, cutoff, cutoff, cutoff.plusMonths(1), cutoff.plusMonths(1),
+                new BigDecimal(price), status);
     }
 
     private void assertSnapshot(long household, long campaign, String amount) {

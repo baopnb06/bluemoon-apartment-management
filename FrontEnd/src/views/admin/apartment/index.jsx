@@ -10,7 +10,8 @@ import { columnsAppartmentDataColumns } from "./ColumnsData";
 const API_BASE_URL = process.env.REACT_APP_API_BASE_URL;
 
 export default function Settings() {
-  const [tableComplaintData, setTableComplaintData] = useState([]);
+  const [tableComplaintData, setTableComplaintData] = useState(null);
+  const [listError, setListError] = useState('');
   const pollingIntervalRef = useRef(null);
   const { isOpen: isFilterOpen, onOpen: onFilterOpen, onClose: onFilterClose } = useDisclosure();
 
@@ -18,7 +19,7 @@ export default function Settings() {
     try {
       const token = localStorage.getItem("token");
       if (!token) {
-        console.error("Token not found");
+        setListError("Sign in to load apartments.");
         return;
       }
 
@@ -29,13 +30,15 @@ export default function Settings() {
       });
 
       setTableComplaintData(response.data.data || response.data);
+      setListError('');
     } catch {
-      console.error("Could not retrieve the apartment list.");
+      setListError("Could not retrieve the apartment list.");
     }
   }, []);
 
   const handleFilterSuccess = (newData) => {
     setTableComplaintData(newData);
+    setListError('');
   };
 
   useEffect(() => {
@@ -72,6 +75,7 @@ export default function Settings() {
         <ApartmentTable
           columnsConfig={columnsAppartmentDataColumns}
           tableData={tableComplaintData}
+          listError={listError}
           refreshData={fetchComplaintData}
         />
       </SimpleGrid>
