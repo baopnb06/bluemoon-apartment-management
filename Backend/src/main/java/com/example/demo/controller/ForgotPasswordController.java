@@ -1,19 +1,16 @@
 package com.example.demo.controller;
 
 import com.example.demo.service.OTPService;
+import com.example.demo.service.OtpMailDispatcher;
 import com.example.demo.validation.ValidPassword;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.core.task.TaskExecutor;
-import org.springframework.core.task.TaskRejectedException;
 import org.springframework.dao.DataAccessException;
 import org.springframework.http.ResponseEntity;
-import org.springframework.mail.MailException;
 import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.*;
 
@@ -21,34 +18,28 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/api/auth")
 @CrossOrigin
 public class ForgotPasswordController {
-    private static final Logger log = LoggerFactory.getLogger(ForgotPasswordController.class);
-    private static final String ACCEPTED = "If the account is eligible, a code will be sent to its registered email.";
+    private static final String ACCEPTED = "Request received. If the account is eligible, check its registered inbox.";
     private static final String REJECTED = "Could not reset the password. Check the code or request a new one.";
     private final OTPService otp;
     private final TaskExecutor mailExecutor;
+    private final OtpMailDispatcher delivery;
 
-    public ForgotPasswordController(OTPService otp, @Qualifier("recoveryMailExecutor") TaskExecutor mailExecutor) {
+    public ForgotPasswordController(OTPService otp, @Qualifier("recoveryMailExecutor") TaskExecutor mailExecutor,
+                                    OtpMailDispatcher delivery) {
         this.otp = otp;
         this.mailExecutor = mailExecutor;
+        this.delivery = delivery;
     }
 
     @PostMapping("/forgot-password")
-    public ResponseEntity<ApiResponse> sendOTP(@Valid @RequestBody ForgotPasswordRequest request, BindingResult validation) {
+    public ResponseEntity<?> sendOTP(@Valid @RequestBody ForgotPasswordRequest request, BindingResult validation) {
         if (validation.hasErrors()) {
             return ResponseEntity.badRequest().body(new ApiResponse("Enter a valid username.", false));
         }
-        try {
-            mailExecutor.execute(() -> {
-                try {
-                    otp.sendResetPasswordOTP(request.username());
-                } catch (MailException | DataAccessException e) {
-                    log.warn("Password recovery email is temporarily unavailable.");
-                }
-            });
-        } catch (TaskRejectedException e) {
-            // The response is the same when the delivery queue is full.
+        if (!delivery.submit(mailExecutor, () -> otp.sendResetPasswordOTP(request.username()))) {
+            return ResponseEntity.status(503).body(new ApiResponse("Email code delivery is temporarily unavailable. Try again later.", false));
         }
-        return ResponseEntity.accepted().body(new ApiResponse(ACCEPTED, true));
+        return ResponseEntity.accepted().body(new DeliveryResponse(ACCEPTED, true));
     }
 
     @PostMapping("/reset-password")
@@ -82,4 +73,5 @@ public class ForgotPasswordController {
     }
 
     public record ApiResponse(String message, boolean success) {}
+    public record DeliveryResponse(String message, boolean accepted) {}
 }

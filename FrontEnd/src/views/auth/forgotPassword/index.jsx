@@ -25,7 +25,8 @@ export default function ForgotPassword() {
         body: JSON.stringify({ username }),
       });
       if (!response.ok) {
-        setError('Could not request a code. Check your username and try again.');
+        setError(response.status === 503 ? 'Email code delivery is temporarily unavailable. Try again later.'
+          : 'Could not request a code. Check your username and try again.');
         return;
       }
       navigate('/auth/verify-forgot-password', { state: { username } });

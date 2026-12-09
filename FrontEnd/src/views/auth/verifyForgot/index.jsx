@@ -7,7 +7,7 @@ import DefaultAuth from 'layouts/auth/Default';
 import illustration from 'assets/img/auth/auth.png';
 
 const API_BASE_URL = process.env.REACT_APP_API_BASE_URL;
-const DELIVERY_NOTICE = 'If the account is eligible, a code will be sent to its registered email. Check your inbox and spam folder.';
+const DELIVERY_NOTICE = 'Request received. If the account is eligible, check its registered inbox and spam folder.';
 
 export default function VerifyForgotPassword() {
   const { state } = useLocation();

@@ -87,7 +87,8 @@ export default function VerifyRegistration() {
           navigate('/auth/sign-up', { replace: true });
           return;
         }
-        setError('Could not request a new code. Try again.');
+        setError(response.status === 503 ? 'Email code delivery is temporarily unavailable. Try again later.'
+          : 'Could not request a new code. Try again.');
         return;
       }
       const timestamp = Date.now();
@@ -105,7 +106,7 @@ export default function VerifyRegistration() {
       <Flex width="100%" maxW="420px" mx="auto" px="4" py="12" direction="column">
         <Heading size="lg" mb="3">Verify your registration</Heading>
         <Text mb="6">
-          If your profile is eligible, you’ll receive a code at your registered email. Codes expire after five minutes.
+          If your profile is eligible, check your registered inbox and spam folder. Codes expire after five minutes.
           Contact building management if you need to add or update your email.
         </Text>
         <Stack as="form" spacing="4" onSubmit={verify}>

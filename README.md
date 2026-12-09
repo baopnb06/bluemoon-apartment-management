@@ -104,7 +104,7 @@ Mỗi dòng dùng `KEY=value`. Đặt chú thích trên dòng riêng bắt đầ
 | `ADMIN_BOOTSTRAP_ENABLED` | Mặc định `false`. Đặt `true` cho lần tạo admin đầu tiên trên database mới. |
 | `ADMIN_USERNAME`, `ADMIN_PASSWORD` | Tên đăng nhập, mặc định `admin` trong mẫu, và mật khẩu riêng ít nhất 12 ký tự. |
 | `ADMIN_FULL_NAME`, `ADMIN_PHONE`, `ADMIN_EMAIL` | Điền đủ khi bật bootstrap. Mẫu đặt tên `System Administrator`. Dùng email chưa có trong bảng cư dân của DB đó. |
-| `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD` | Mẫu dùng `smtp.gmail.com`, `587` và để trống credential. Cấu hình SMTP khi thử email hoặc OTP. Bootstrap admin chạy được khi SMTP chưa cấu hình. |
+| `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD` | Gmail SMTP dùng `smtp.gmail.com`, cổng `587`, địa chỉ Gmail gửi thư và Google App Password. Xem hướng dẫn bên dưới. Bootstrap Admin chạy được khi SMTP chưa cấu hình. |
 | `PARKING_FEE_MOTORBIKE_UNIT_PRICE`, `PARKING_FEE_CAR_UNIT_PRICE` | Tùy chọn, mặc định 70.000 và 1.200.000 VND. Khi đợt thu đã có đơn giá, phí dùng đơn giá của đợt đó. |
 
 Để tạo JWT key và ghi thẳng vào dòng `JWT_SECRET=` còn trống, chạy từ thư mục gốc. Lệnh giữ nguyên key đã điền.
@@ -133,6 +133,23 @@ if ($backendEnv -ccontains 'JWT_SECRET=') {
     }
 }
 ```
+
+### Gmail SMTP cho đăng ký và khôi phục mật khẩu
+
+1. Bật xác minh hai bước cho tài khoản Google dùng để gửi thư và tạo một App Password cho BlueMoon. Nếu Google không cung cấp tùy chọn này cho tài khoản, dùng một tài khoản được phép theo chính sách quản trị. [Hướng dẫn Google về App Password](https://support.google.com/accounts/answer/185833)
+2. Tự điền giá trị trong `Backend/.env.local`. Dùng đầy đủ địa chỉ Gmail ở `MAIL_USERNAME` và App Password ở `MAIL_PASSWORD`, bỏ khoảng trắng phân nhóm do Google hiển thị. Giữ file này ngoài Git và không chia sẻ nội dung qua chat. Backend lấy địa chỉ người gửi từ `MAIL_USERNAME`, buộc STARTTLS và kiểm tra tên máy chủ trong chứng chỉ. [Thông số Gmail SMTP](https://support.google.com/mail/answer/7104828)
+
+   ```dotenv
+   MAIL_HOST=smtp.gmail.com
+   MAIL_PORT=587
+   MAIL_USERNAME=
+   MAIL_PASSWORD=
+   ```
+
+3. Khởi động lại Backend. Trên database thử nghiệm riêng, tạo hồ sơ cư dân chưa liên kết tài khoản với `residents.email` là hộp thư thử mà bạn kiểm soát. Tại `/auth/sign-up`, nhập email đã khai báo, kiểm tra inbox/spam và dùng OTP nhận được để hoàn tất đăng ký. OTP gửi đến địa chỉ đã lưu trong hồ sơ.
+4. Đăng nhập, giữ phiên cũ ở một cửa sổ khác, rồi dùng `/auth/forgot-password` với username vừa đăng ký. Nhận OTP mới, đổi mật khẩu, xác nhận phiên cũ bị từ chối và đăng nhập bằng mật khẩu mới. Không ghi OTP, mật khẩu hay JWT vào ảnh hoặc báo cáo.
+
+Yêu cầu gửi trả HTTP 202 khi đã được tiếp nhận để xử lý, kể cả khi hồ sơ không đủ điều kiện. HTTP 503 báo thiếu cấu hình hoặc hệ thống gửi đang bận. Nếu sau khi tiếp nhận mà không nhận được mã, kiểm tra hộp thư rác và log Backend. Log phân biệt lỗi xác thực SMTP và lỗi gửi, với nội dung đã lược bỏ thông tin nhạy cảm. Mã có hiệu lực 5 phút, gửi lại cách ít nhất 60 giây, tối đa 3 lần gửi trong 15 phút và tối đa 5 lần nhập sai cho mỗi mã. [Báo cáo SMTP-01](docs/testing/smtp-01.md)
 
 ### Frontend · `FrontEnd/.env`
 
