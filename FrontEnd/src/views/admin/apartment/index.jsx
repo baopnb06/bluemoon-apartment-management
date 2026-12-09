@@ -1,4 +1,6 @@
-import { Box, SimpleGrid, Button, useDisclosure } from "@chakra-ui/react";
+import { Box, SimpleGrid, Tab, TabList, TabPanel, TabPanels, Tabs, useDisclosure } from "@chakra-ui/react";
+import Card from "components/card/Card";
+import ApartmentRoomsPanel from "./ApartmentRoomsPanel";
 import ApartmentTable from "./ApartmentTable";
 import ApartmentFilterModal from "./FilterModal"; // Import modal filter
 import { useEffect, useState, useCallback, useRef } from "react";
@@ -50,6 +52,18 @@ export default function Settings() {
 
   return (
     <Box pt={{ base: "130px", md: "80px", xl: "80px" }}>
+      <Tabs variant="enclosed" colorScheme="brand" isLazy>
+        <TabList>
+          <Tab>Căn hộ &amp; phòng</Tab>
+          <Tab>Danh sách / Import - Export</Tab>
+        </TabList>
+        <TabPanels>
+          <TabPanel px={0}>
+            <Card p={{ base: 4, md: 6 }}>
+              <ApartmentRoomsPanel />
+            </Card>
+          </TabPanel>
+          <TabPanel px={0}>
       <SimpleGrid
         mb="20px"
         columns={{ sm: 1, md: 1 }}
@@ -66,6 +80,9 @@ export default function Settings() {
         onClose={onFilterClose}
         onFilterSuccess={handleFilterSuccess}
       />
+          </TabPanel>
+        </TabPanels>
+      </Tabs>
     </Box>
   );
 }

@@ -23,9 +23,9 @@
 | Hạng mục | Lệnh chạy | Kết quả | Chi tiết |
 |---|---|---|---|
 | Integration Test RES-01 (`HouseholdHttpTests`) | Chạy trong `.\mvnw.cmd -B test` | **PASS (5/5)** | `Failures: 0, Errors: 0, Skipped: 0` (6.084 s) |
-| Toàn bộ Maven Test Suite (24 test class) | `.\mvnw.cmd -B test` trên MySQL 8.4 | **PASS (104/104)** | `Failures: 0, Errors: 0, Skipped: 0` (01:01 min) |
-| Frontend Production Build | `cd FrontEnd; npm.cmd run build` | **PASS** | `main.91e2fc5b.js` (313.96 kB gzip), 0 lỗi, 0 warning ở `views/admin/households/*` |
-| Browser Smoke Test (`http://localhost:3000`) | Chạy Backend (`9090`) + bản build Frontend (`3000`) | **PASS** | Đăng nhập admin, đủ 10 menu sidebar, `/admin/households` và dialog `"Tạo hộ gia đình mới"` render & đóng mở bình thường |
+| Toàn bộ Maven Test Suite (30 test class) | `.\mvnw.cmd -B test` trên MySQL 8.4 | **PASS (123/123)** | `Failures: 0, Errors: 0, Skipped: 0` (02:45 min) |
+| Frontend Production Build | `cd FrontEnd; npm.cmd run build` | **PASS** | 0 lỗi build, 0 warning ở `views/admin/households/*` |
+| HTTP & Browser Smoke Test (`http://localhost:3000`) | `scripts\smoke-test.ps1` + kiểm thử trình duyệt (`9090` + `3000`) | **PASS** | `SMOKE_EXIT 0`; đăng nhập admin/cư dân, đủ 12 menu sidebar, `/admin/households` hiển thị bình thường |
 
 ### Chi tiết các kịch bản đã kiểm chứng trong `HouseholdHttpTests` (5/5 PASS)
 1. `crudSearchFilterAndApartmentIntervalRules`: CRUD hộ, tìm kiếm theo mã hộ/cư dân/căn hộ/trạng thái, chặn trùng mã hộ (`409`), chặn đổi `apartmentId` (`409`), kiểm tra khoảng hữu hạn liền kề `[T-20, T)` và `[T, T+20)` hợp lệ, chồng lấn trả `409`.
@@ -43,7 +43,7 @@
 ## 4. Xác nhận Schema V3 và không ảnh hưởng module khác
 - Không chỉnh sửa bất kỳ migration V1–V3 nào; `SchemaFreezeTests` (4/4) và `BusinessDatabaseTests` (3/3) đều PASS.
 - Toàn bộ test của các module khác (`LoginHttpTests`, `ResidentRegistrationHttpTests`, `AccountAdministrationHttpTests`, `VehicleHttpTests`, `ParkingHttpTests`, `ParkingFeeHttpTests`, `UtilityChargeHttpTests`, `Fee*`, `BillIssuance*`) đều PASS.
-- Trên trình duyệt, đủ 10 menu admin trong sidebar, `/admin/vehicles` hoạt động bình thường.
+- Trên trình duyệt, đủ 12 menu admin trong sidebar (bao gồm cả `Báo cáo tài chính` từ `origin/main` và `Nhân khẩu & cư trú`).
 
 ## 5. Giới hạn thực tế
 - Browser smoke test ghi nhận 1 lỗi console có sẵn ở `NavbarLinksAdmin` legacy (`Error fetching notifications: TypeError: Cannot read properties of undefined (reading 'filter')`), không thuộc phạm vi RES-01.

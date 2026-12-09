@@ -14,7 +14,9 @@
     - Tổng số căn hộ (`totalApartments`), số căn hộ đang có hộ hoạt động, số hộ gia đình đang hoạt động (`activeHouseholds`).
     - Số cư dân đang cư trú (`distinctActiveResidents`, dùng `COUNT(DISTINCT m.resident_id)` tránh đếm trùng khi 1 cư dân có nhiều membership).
     - Số tạm trú (`temporaryStayCount`), tạm vắng (`temporaryAbsenceCount`) tại ngày chốt và tổng biến động trong kỳ.
-- **Tests:** `Res05HttpTests.java`, `ResAuth02IntegrationTests.java`, và toàn bộ regression suite 24 class.
+- **Tests:** `Res05HttpTests.java`, `ResAuth02IntegrationTests.java`, và toàn bộ regression suite 30 class (sau khi đồng bộ `origin/main`).
+- **Frontend V3:**
+  - `FrontEnd/src/views/admin/residents/ResidentStatisticsPanel.jsx` tại tab `"Thống kê"` của `/admin/residents`: chọn `asOfDate`, `fromDate`, `toDate` và hiển thị 6 thẻ thống kê kết nối `/api/admin/resident-statistics`.
 
 ## 3. Kết quả kiểm thử tổng hợp (Full Regression trên MySQL 8.4)
 
@@ -23,7 +25,7 @@ Lệnh chạy từ `Backend/` (sau khi nạp `Backend/.env.local`):
 .\mvnw.cmd -B test
 ```
 
-**Tổng kết Surefire:** **104/104 PASS · 0 Failures · 0 Errors · 0 Skipped** (01:01 min).
+**Tổng kết Surefire:** **123/123 PASS · 0 Failures · 0 Errors · 0 Skipped** (02:45 min trên 30 test class sau khi merge `origin/main`).
 
 | Nhóm / Module | Test Class | Kết quả |
 |---|---|---|
@@ -36,19 +38,19 @@ Lệnh chạy từ `Backend/` (sau khi nạp `Backend/.env.local`):
 | Schema V3 & DB Integrity | `SchemaFreezeTests` (4), `BusinessDatabaseTests` (3), `DemoApplicationTests` (1) | **PASS (8/8)** |
 | AUTH (AUTH-01/02/03) | `LoginHttpTests` (11), `ResidentRegistrationHttpTests` (6), `RegistrationOtpTests` (5), `AccountAdministrationHttpTests` (5), `SensitiveAuthenticationLoggingTests` (2) | **PASS (29/29)** |
 | VEH & UTL (VEH-01/02/03, UTL-01) | `VehicleHttpTests` (7), `ParkingHttpTests` (8), `ParkingFeeHttpTests` (7), `UtilityChargeHttpTests` (11) | **PASS (33/33)** |
-| FEE (FEE-01) | `FeeControllerMockMvcTests` (2), `BillIssuanceConcurrencyTests` (1), `BillIssuanceServiceTests` (9), `FeeCampaignIssuanceRollbackTests` (1), `FeeCampaignIssuanceServiceTests` (3), `FeeTypeAndCampaignServiceTests` (4) | **PASS (20/20)** |
+| FEE (FEE-01..06 từ `origin/main`) | `FeeControllerMockMvcTests` (2), `BillIssuanceConcurrencyTests` (1), `BillIssuanceServiceTests` (9), `FeeCampaignIssuanceRollbackTests` (1), `FeeCampaignIssuanceServiceTests` (3), `FeeTypeAndCampaignServiceTests` (4), `Fee05IntegrationTests` (2), `FeeContributionServiceIntegrationTests` (3), `FeeStatisticsServiceTests` (2), `InvoiceServiceIntegrationTests` (3), `NotificationAndResidentPortalTests` (4), `PaymentLedgerServiceTests` (5) | **PASS (39/39)** |
 
-## 4. Kết quả Frontend Production Build & Browser Smoke Test
-- **Frontend Production Build** (`cd FrontEnd; npm.cmd run build`): **PASS** (`build/static/js/main.91e2fc5b.js` 313.96 kB gzip, `main.876b3300.css` 833 B; 0 lỗi build, 0 cảnh báo ESLint trong `views/admin/households/*`).
+## 4. Kết quả Frontend Production Build, HTTP Smoke Test & Browser Smoke Test
+- **Frontend Production Build** (`cd FrontEnd; npm.cmd run build`): **PASS** (0 lỗi build, 0 cảnh báo ESLint trong toàn bộ các file RES mới ở `views/admin/households/*`, `views/admin/apartment/ApartmentRoomsPanel.jsx`, `views/admin/residents/*`, `views/user/requests/*`).
+- **HTTP Smoke Test** (`powershell -ExecutionPolicy Bypass -File .\scripts\smoke-test.ps1` + probe toàn bộ API V3): **PASS (`SMOKE_EXIT 0`)** — `ST-001..ST-008`, `ENV-CORS` và các endpoint `/api/admin/apartments`, `/api/admin/households`, `/api/admin/residents`, `/api/admin/residence-events`, `/api/admin/resident-requests`, `/api/admin/resident-statistics`, `/api/admin/fee-statistics` đều trả `HTTP 200`.
 - **Browser Smoke Test** (`http://localhost:3000` kết nối Backend `http://localhost:9090` + MySQL 8.4):
-  - Đăng nhập tài khoản admin kiểm thử tổng hợp (`smoke_admin`) → chuyển hướng `/admin/data-tables` thành công (**PASS**).
-  - Xác nhận giữ nguyên toàn bộ 10 menu sidebar: `Admin Main Dashboard`, `Profile`, `Apartment Management`, `Quản lý hộ gia đình`, `Resident Management`, `Bill Management`, `Quản lý phương tiện`, `Quản lý đỗ xe`, `Điện, nước và Internet`, `Fee Campaigns` (**PASS**).
-  - Mở `/admin/households` (`Quản lý hộ gia đình`): hiển thị đúng bộ lọc, bảng dữ liệu, mở/đóng modal `"Tạo hộ gia đình mới"` không lỗi (**PASS**).
-  - Mở `/admin/vehicles` (`Quản lý phương tiện`): hiển thị bình thường (**PASS**).
-  - Mở `/admin/apartment`: layout hiển thị bình thường, không làm vỡ route.
+  - Đăng nhập admin → chuyển hướng `/admin/data-tables` thành công (**PASS**).
+  - Xác nhận đầy đủ 12 menu sidebar Admin (giữ nguyên toàn bộ menu cũ & menu `Báo cáo tài chính` từ `origin/main`, bổ sung `Quản lý hộ gia đình` và `Nhân khẩu & cư trú`) (**PASS**).
+  - Mở `/admin/apartment`: hiển thị cả 2 tab `"Căn hộ & phòng"` (RES-02 V3) và `"Danh sách / Import - Export"`, đóng/mở modal `"Thêm căn hộ"` không lỗi (**PASS**).
+  - Mở `/admin/households` (RES-01): tải danh sách không lỗi (**PASS**).
+  - Mở `/admin/residents`: kiểm tra đủ 4 tab `"Hồ sơ nhân khẩu"` (RES-02), `"Biến động cư trú"` (RES-03), `"Yêu cầu & phản ánh"` (RES-04), `"Thống kê"` (RES-05, đủ 6 thẻ chỉ số) — tất cả hiển thị & mở modal không lỗi (**PASS**).
+  - Đăng nhập cư dân và mở `/user/requests` (RES-04): gửi yêu cầu `UPDATE_INFO` thành công, bản ghi xuất hiện trong `"Yêu cầu của tôi"` và mở rộng chi tiết với 0 lỗi console (**PASS**).
 
-## 5. Xác nhận Schema V3 và giới hạn thực tế
-- **Schema V3:** Không chỉnh sửa migration V1–V3, không bật `ddl-auto=update`, không sửa/xóa chức năng của các module AUTH/VEH/PARK/UTL/FEE (xác nhận qua `git diff --stat origin/main` và `SchemaFreezeTests` 4/4 PASS).
-- **Giới hạn thực tế:**
-  - Giao diện React mới trên branch hiện mới triển khai cho RES-01 (`/admin/households`); các endpoint V3 của RES-02, RES-03, RES-04, RES-05 đã hoàn thiện và kiểm thử ở tầng Backend API + Integration Tests.
-  - Ghi nhận lỗi console legacy có sẵn ở `NavbarLinksAdmin` (`Error fetching notifications: TypeError: Cannot read properties of undefined (reading 'filter')`), không phát sinh từ thay đổi của nhánh này.
+## 5. Xác nhận Schema V3 & đồng bộ `origin/main`
+- **Schema V3 & tích hợp `origin/main`:** Không chỉnh sửa migration V1–V3, giữ nguyên toàn bộ repository method của FEE (`lockInvoiceHousehold`), VEH và UTL (`utilityOptions`, `findForUtilityEntry`, `findEffectiveOn`) trong `HouseholdRepository.java`; `SchemaFreezeTests` (4/4) và toàn bộ 123 bài kiểm thử đều PASS.
+- **Hoàn thiện Frontend RES-01..05:** Toàn bộ RES-01 đến RES-05 đã có đầy đủ giao diện React kết nối API V3, tận dụng hệ thống component Chakra UI / Horizon UI có sẵn mà không thiết kế lại hay làm vỡ các trang hiện hữu.

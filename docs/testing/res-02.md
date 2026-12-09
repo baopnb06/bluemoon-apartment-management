@@ -13,6 +13,9 @@
   - `AdminApartmentRoomService.java` + `AdminApartmentController.java` (`/api/admin/apartments`): CRUD căn hộ và phòng (`apartments`, `apartment_rooms`), kiểm tra mã căn hộ duy nhất, mã phòng duy nhất trong căn hộ, nhất quán trạng thái căn hộ (chặn chuyển sang `VACANT` khi còn hộ hoạt động), chặn xóa cứng khi có tham chiếu, tra cứu cư dân hiện tại qua `memberships` hiệu lực.
   - `AdminResidentService.java` + `AdminResidentController.java` (`/api/admin/residents`): CRUD hồ sơ nhân khẩu (`residents`), kiểm tra email duy nhất **không phân biệt hoa/thường sau trim** (đồng bộ quy tắc chuẩn hóa `LOWER(TRIM(email))` với AUTH-02), kiểm tra ngày sinh/năm sinh hợp lệ, tra cứu theo căn hộ/hộ qua `memberships` hiệu lực, chặn xóa cứng khi còn tham chiếu (`memberships`, `users`, `vehicles`, `residence_events`, `resident_requests`).
 - **Tests:** `Res02HttpTests.java`, `ResAuth02IntegrationTests.java`.
+- **Frontend V3:**
+  - `FrontEnd/src/views/admin/apartment/ApartmentRoomsPanel.jsx` tích hợp vào tab `"Căn hộ & phòng"` tại `/admin/apartment` (giữ nguyên tab `"Danh sách / Import - Export"` legacy): tìm kiếm/lọc căn hộ, thêm/sửa/xóa căn hộ, xem chi tiết & CRUD phòng (`apartment_rooms`), xem danh sách cư dân đang ở.
+  - `FrontEnd/src/views/admin/residents/ResidentProfilesPanel.jsx` tại tab `"Hồ sơ nhân khẩu"` của `/admin/residents`: tìm kiếm/lọc theo tình trạng cư trú, thêm/sửa/xóa hồ sơ nhân khẩu, xem danh sách hộ/căn hộ đang cư trú.
 
 ## 3. Kết quả kiểm thử thực tế
 
@@ -20,8 +23,9 @@
 |---|---|---|---|
 | Integration Test RES-02 (`Res02HttpTests`) | Chạy trong `.\mvnw.cmd -B test` | **PASS (3/3)** | `Failures: 0, Errors: 0, Skipped: 0` (0.486 s) |
 | Integration Test RES ↔ AUTH-02 (`ResAuth02IntegrationTests`) | Chạy trong `.\mvnw.cmd -B test` | **PASS (1/1)** | `Failures: 0, Errors: 0, Skipped: 0` (2.042 s) |
-| Toàn bộ Maven Test Suite (24 test class) | `.\mvnw.cmd -B test` trên MySQL 8.4 | **PASS (104/104)** | `Failures: 0, Errors: 0, Skipped: 0` |
-| Frontend Production Build | `cd FrontEnd; npm.cmd run build` | **PASS** | Build thành công (`main.91e2fc5b.js`) |
+| Toàn bộ Maven Test Suite (30 test class) | `.\mvnw.cmd -B test` trên MySQL 8.4 | **PASS (123/123)** | `Failures: 0, Errors: 0, Skipped: 0` |
+| Frontend Production Build | `cd FrontEnd; npm.cmd run build` | **PASS** | 0 lỗi build, 0 warning ESLint ở các file RES mới |
+| HTTP & Browser Smoke Test | `scripts\smoke-test.ps1` + trình duyệt `http://localhost:3000` | **PASS** | `/admin/apartment` (tab `"Căn hộ & phòng"` + modal `"Thêm căn hộ"`) và `/admin/residents` (tab `"Hồ sơ nhân khẩu"` + modal `"Thêm nhân khẩu"`) hoạt động không lỗi |
 
 ### Chi tiết các kịch bản đã kiểm chứng
 - **`Res02HttpTests` (3/3 PASS):**
@@ -36,4 +40,4 @@
 
 ## 4. Xác nhận Schema V3 và giới hạn thực tế
 - Giữ nguyên schema V3 (không sửa migration; `SchemaFreezeTests` 4/4 PASS).
-- **Giới hạn Frontend:** Phạm vi RES-02 trên branch hiện tại đã hoàn thiện đầy đủ Backend V3 API và kiểm thử tích hợp; giao diện React riêng cho quản lý phòng (`apartment_rooms`) và hồ sơ nhân khẩu V3 chưa thay thế trang legacy `/admin/apartment`, `/admin/resident` (giữ nguyên trang cũ để không làm mất chức năng đang có).
+- **Tương thích giao diện có sẵn:** Tận dụng layout Chakra UI / Horizon UI hiện có; tích hợp quản lý phòng V3 vào `/admin/apartment` theo tab để giữ nguyên chức năng Import/Export ở tab cũ, và giữ nguyên `/admin/resident` cho quản trị tài khoản AUTH-03.

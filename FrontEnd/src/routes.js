@@ -20,6 +20,7 @@ import {
   MdLocationCity,
   MdDirectionsCar,
   MdGroups,
+  MdAssignmentInd,
 } from 'react-icons/md';
 
 // Admin, user Imports
@@ -44,6 +45,8 @@ import ResidentBillingPortal from 'views/user/billing';
 import UserHomePage from 'views/user/homepage';
 import AdminHomePage from 'views/admin/homepage';
 import FeeStatistics from 'views/admin/feeStatistics';
+import AdminResidents from 'views/admin/residents';
+import ResidentRequestsPage from 'views/user/requests';
 // Admin routes
 export const adminRoutes = [
   {
@@ -81,6 +84,13 @@ export const adminRoutes = [
     path: '/households',
     icon: <Icon as={MdGroups} width="20px" height="20px" color="inherit" />,
     component: <AdminHouseholds />,
+  },
+  {
+    name: 'Nhân khẩu & cư trú',
+    layout: '/admin',
+    path: '/residents',
+    icon: <Icon as={MdAssignmentInd} width="20px" height="20px" color="inherit" />,
+    component: <AdminResidents />,
   },
   {
     name: 'Resident Management',
@@ -162,6 +172,13 @@ export const userRoutes = [
     path: '/billing',
     icon: <Icon as={MdNotifications} width="20px" height="20px" color="inherit" />,
     component: <ResidentBillingPortal />,
+  },
+  {
+    name: 'Yêu cầu & phản ánh',
+    layout: '/user',
+    path: '/requests',
+    icon: <Icon as={MdFeedback} width="20px" height="20px" color="inherit" />,
+    component: <ResidentRequestsPage />,
   },
 ];
 

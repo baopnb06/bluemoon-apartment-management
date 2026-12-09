@@ -15,14 +15,18 @@
   - Khóa `PESSIMISTIC_WRITE` trên bản ghi `resident_requests` chống duyệt đồng thời 2 lần (`409 CONFLICT`).
   - Khi duyệt `UPDATE_INFO`: chỉ cập nhật các trường whitelist (`fullName`, `phone`, `email`, `gender`, `birthDate`, `birthYear`), bỏ qua các trường hệ thống/nhạy cảm (`role`, `password`, v.v.); kiểm tra trùng `email` không phân biệt hoa/thường đồng bộ với AUTH-02.
 - **Tests:** `Res04HttpTests.java`.
+- **Frontend V3:**
+  - Giao diện cư dân `FrontEnd/src/views/user/requests/index.jsx` tại `/user/requests` (`"Yêu cầu & phản ánh"`): form gửi `COMPLAINT`, `SUGGESTION`, `UPDATE_INFO` (nhập các trường đề nghị cập nhật) và danh sách `"Yêu cầu của tôi"` kèm xem chi tiết/phản hồi kết nối `/api/resident/requests`.
+  - Giao diện quản trị `FrontEnd/src/views/admin/residents/ResidentRequestsPanel.jsx` tại tab `"Yêu cầu & phản ánh"` của `/admin/residents`: tìm kiếm, lọc theo trạng thái/loại yêu cầu, và modal xử lý duyệt/từ chối/giải quyết kết nối `/api/admin/resident-requests`.
 
 ## 3. Kết quả kiểm thử thực tế
 
 | Hạng mục | Lệnh chạy | Kết quả | Chi tiết |
 |---|---|---|---|
 | Integration Test RES-04 (`Res04HttpTests`) | Chạy trong `.\mvnw.cmd -B test` | **PASS (1/1)** | `Failures: 0, Errors: 0, Skipped: 0` (0.171 s) |
-| Toàn bộ Maven Test Suite (24 test class) | `.\mvnw.cmd -B test` trên MySQL 8.4 | **PASS (104/104)** | `Failures: 0, Errors: 0, Skipped: 0` |
-| Frontend Production Build | `cd FrontEnd; npm.cmd run build` | **PASS** | Build thành công (`main.91e2fc5b.js`) |
+| Toàn bộ Maven Test Suite (30 test class) | `.\mvnw.cmd -B test` trên MySQL 8.4 | **PASS (123/123)** | `Failures: 0, Errors: 0, Skipped: 0` |
+| Frontend Production Build | `cd FrontEnd; npm.cmd run build` | **PASS** | 0 lỗi build, 0 warning ESLint ở các file RES mới |
+| Browser E2E Smoke Test | Trình duyệt `http://localhost:3000/user/requests` & `/admin/residents` | **PASS** | Cư dân gửi yêu cầu `UPDATE_INFO` thành công, hiển thị ở `"Yêu cầu của tôi"` và mở rộng chi tiết 0 lỗi console; tab quản trị `"Yêu cầu & phản ánh"` hiển thị không lỗi |
 
 ### Chi tiết các kịch bản đã kiểm chứng trong `Res04HttpTests` (1/1 PASS)
 1. Cư dân 1 gửi yêu cầu `UPDATE_INFO` kèm cả `phone` (trong whitelist) và `role: "ADMIN"` (ngoài whitelist) → `201 CREATED`.
@@ -33,4 +37,4 @@
 
 ## 4. Xác nhận Schema V3 và giới hạn thực tế
 - Giữ nguyên schema V3 và không sửa `SecurityConfig` / JWT chung của module AUTH; `SchemaFreezeTests` (4/4) và toàn bộ test AUTH đều PASS.
-- **Giới hạn Frontend:** Đã hoàn thiện Backend API và kiểm thử tích hợp; màn hình UI cư dân/admin cho yêu cầu phản ánh sẽ bổ sung ở đợt UI tiếp theo.
+- Đã hoàn thiện đầy đủ cả Backend V3 API, Integration Tests và giao diện Frontend cho cả cư dân (`/user/requests`) lẫn quản trị viên (`/admin/residents`).

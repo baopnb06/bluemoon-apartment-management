@@ -17,14 +17,17 @@
   - `RELATIONSHIP_CHANGE`: cập nhật `relationship_to_head` và ghi event nguyên tử; chặn đổi quan hệ của chủ hộ (`409`).
   - Tìm kiếm, lọc theo `householdId`, `residentId`, `eventType`, `fromDate`, `toDate`, phân trang.
 - **Tests:** `Res03HttpTests.java` (kết hợp `HouseholdHttpTests.java` cho luồng đóng hộ có xe/hợp đồng thuê/tiện ích/khoản thu).
+- **Frontend V3:**
+  - `FrontEnd/src/views/admin/residents/ResidenceEventsPanel.jsx` tại tab `"Biến động cư trú"` của `/admin/residents`: tìm kiếm, lọc theo loại biến động & khoảng ngày, phân trang, và modal `"Ghi nhận biến động"` kết nối `/api/admin/residence-events` (tra cứu cư dân → chọn membership hiệu lực → ghi nhận tạm trú, tạm vắng, đổi quan hệ chủ hộ, chuyển đến/chuyển đi...).
 
 ## 3. Kết quả kiểm thử thực tế
 
 | Hạng mục | Lệnh chạy | Kết quả | Chi tiết |
 |---|---|---|---|
 | Integration Test RES-03 (`Res03HttpTests`) | Chạy trong `.\mvnw.cmd -B test` | **PASS (3/3)** | `Failures: 0, Errors: 0, Skipped: 0` (0.508 s) |
-| Toàn bộ Maven Test Suite (24 test class) | `.\mvnw.cmd -B test` trên MySQL 8.4 | **PASS (104/104)** | `Failures: 0, Errors: 0, Skipped: 0` |
-| Frontend Production Build | `cd FrontEnd; npm.cmd run build` | **PASS** | Build thành công (`main.91e2fc5b.js`) |
+| Toàn bộ Maven Test Suite (30 test class) | `.\mvnw.cmd -B test` trên MySQL 8.4 | **PASS (123/123)** | `Failures: 0, Errors: 0, Skipped: 0` |
+| Frontend Production Build | `cd FrontEnd; npm.cmd run build` | **PASS** | 0 lỗi build, 0 warning ESLint ở các file RES mới |
+| Browser Smoke Test | Trình duyệt `http://localhost:3000/admin/residents` | **PASS** | Tab `"Biến động cư trú"` và modal `"Ghi nhận biến động"` tải danh sách cư dân & hiển thị không lỗi |
 
 ### Chi tiết các kịch bản đã kiểm chứng trong `Res03HttpTests` (3/3 PASS)
 1. `enforcesAdminAuthorization`: Chặn `ROLE_USER` (`403 FORBIDDEN`).
@@ -44,4 +47,4 @@
 
 ## 4. Xác nhận Schema V3 và giới hạn thực tế
 - Giữ nguyên schema V3; không tạo sự kiện giả cho dữ liệu cũ; `SchemaFreezeTests` (4/4) PASS.
-- **Giới hạn Frontend:** Đã hoàn thiện Backend API và kiểm thử tích hợp; màn hình UI riêng cho lịch sử biến động cư trú sẽ bổ sung ở đợt UI tiếp theo.
+- Đã hoàn thiện đầy đủ cả Backend V3 API, Integration Tests và màn hình Frontend quản trị biến động cư trú tại `/admin/residents`.
