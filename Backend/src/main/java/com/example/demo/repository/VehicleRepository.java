@@ -66,6 +66,24 @@ public interface VehicleRepository extends JpaRepository<Vehicle, Long> {
             """, nativeQuery = true)
     List<Long> lockRentalsBeyondEnd(long vehicleId, LocalDate registrationEnd);
 
+    @Query(value = """
+            SELECT id FROM vehicles FORCE INDEX (ix_vehicles_household_dates)
+            WHERE household_id = :householdId
+              AND (registered_from < :newStart
+                   OR (:newEnd IS NOT NULL AND (registered_until IS NULL OR registered_until > :newEnd)))
+            ORDER BY id LIMIT 1 FOR UPDATE
+            """, nativeQuery = true)
+    List<Long> lockConflictingForHousehold(long householdId, LocalDate newStart, LocalDate newEnd);
+
+    @Query(value = """
+            SELECT id FROM vehicles
+            WHERE registered_by_membership_id = :membershipId
+              AND (registered_from < :newStart
+                   OR (:newEnd IS NOT NULL AND (registered_until IS NULL OR registered_until > :newEnd)))
+            ORDER BY id LIMIT 1 FOR UPDATE
+            """, nativeQuery = true)
+    List<Long> lockConflictingForMembership(long membershipId, LocalDate newStart, LocalDate newEnd);
+
     @Query("""
             select new com.example.demo.dto.VehicleDtos$HouseholdOption(h.id, h.householdCode,
                 a.apartmentNumber, h.startDate, h.endDate)
