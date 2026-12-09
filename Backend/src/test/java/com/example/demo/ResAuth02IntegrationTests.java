@@ -23,6 +23,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 
+import static com.example.demo.TestTokens.tokenFor;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
@@ -188,6 +189,6 @@ class ResAuth02IntegrationTests {
         jdbc.update("INSERT INTO users (name, password, role, activation) VALUES (?, ?, 'ADMIN', 1)",
                 adminUser, "fixture-not-used-for-login");
         createdUsers.add(adminUser);
-        return jwt.generateToken(adminUser, "ROLE_ADMIN");
+        return tokenFor(jwt, jdbc, adminUser, "ROLE_ADMIN");
     }
 }

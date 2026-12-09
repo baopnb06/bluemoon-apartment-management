@@ -1,6 +1,7 @@
 package com.example.demo.controller;
 
 import com.example.demo.entity.User;
+import com.example.demo.security.LoginAccount;
 import com.example.demo.service.JwtService;
 
 import java.util.Collection;
@@ -14,7 +15,6 @@ import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
-import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.*;
@@ -41,11 +41,11 @@ public class AuthController {
         Authentication authentication = authenticationManager.authenticate(
                 new UsernamePasswordAuthenticationToken(loginRequest.getUsername(), loginRequest.getPassword())
         );
-        UserDetails userDetails = (UserDetails) authentication.getPrincipal();
+        LoginAccount userDetails = (LoginAccount) authentication.getPrincipal();
         Collection<? extends GrantedAuthority> authorities = userDetails.getAuthorities();
         String role = authorities.iterator().next().getAuthority();
 
-        String jwt = jwtService.generateToken(userDetails.getUsername(), role);
+        String jwt = jwtService.generateToken(userDetails.getUsername(), role, userDetails.credentialStamp());
 
         return ResponseEntity.ok(jwt);
     }

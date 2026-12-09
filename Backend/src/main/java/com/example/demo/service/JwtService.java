@@ -2,11 +2,16 @@
 package com.example.demo.service;
 
 import java.util.Date;
-import java.util.HashMap;
-import java.util.Map;
+import java.nio.charset.StandardCharsets;
+import java.security.GeneralSecurityException;
+import java.security.MessageDigest;
+import java.util.Base64;
 import java.util.function.Function;
 
 import javax.crypto.SecretKey;
+import javax.crypto.Mac;
+
+import com.example.demo.entity.User;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -44,15 +49,33 @@ public class JwtService {
         this.jwtExpiration = jwtExpiration;
     }
 
-    public String generateToken(String username, String role) {
-        Map<String, Object> claims = new HashMap<>();
+    public String credentialStamp(User account) {
+        return credentialStamp(account.getId(), account.getPassword());
+    }
 
-        claims.put("role", role);
+    public String credentialStamp(Long userId, String passwordHash) {
+        try {
+            var mac = Mac.getInstance("HmacSHA256");
+            mac.init(signingKey);
+            var input = ("bluemoon:credential:" + userId + ":" + passwordHash).getBytes(StandardCharsets.UTF_8);
+            return Base64.getUrlEncoder().withoutPadding().encodeToString(mac.doFinal(input));
+        } catch (GeneralSecurityException e) {
+            throw new IllegalStateException("Credential stamp unavailable.", e);
+        }
+    }
 
+    public boolean matchesCredentials(String stamp, User account) {
+        return stamp != null && account.getPassword() != null
+                && MessageDigest.isEqual(credentialStamp(account).getBytes(StandardCharsets.UTF_8),
+                                         stamp.getBytes(StandardCharsets.UTF_8));
+    }
+
+    public String generateToken(String username, String role, String credentialStamp) {
         long currentTime = System.currentTimeMillis();
 
         return Jwts.builder()
-                .claims(claims)
+                .claim("role", role)
+                .claim("cs", credentialStamp)
                 .subject(username)
                 .issuedAt(new Date(currentTime))
                 .expiration(new Date(currentTime + jwtExpiration))
@@ -80,7 +103,7 @@ public class JwtService {
         return claimsResolver.apply(claims);
     }
 
-    private Claims extractAllClaims(String token) {
+    public Claims extractAllClaims(String token) {
         return Jwts.parser()
                 .verifyWith(signingKey)
                 .build()

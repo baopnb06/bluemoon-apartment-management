@@ -35,6 +35,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.StreamSupport;
 
+import static com.example.demo.TestTokens.tokenFor;
 import static com.example.demo.enums.VehicleType.CAR;
 import static com.example.demo.enums.VehicleType.MOTORBIKE;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -313,7 +314,7 @@ class ParkingFeeHttpTests {
     private String token(String role) {
         String username = prefix + "-" + role;
         jdbc.update("INSERT INTO users (name,password,role,activation) VALUES (?,?,?,1)", username, "unused-fixture", role);
-        return jwt.generateToken(username, "ROLE_" + role);
+        return tokenFor(jwt, jdbc, username, "ROLE_" + role);
     }
 
     private long household(String suffix, LocalDate from, LocalDate until) {

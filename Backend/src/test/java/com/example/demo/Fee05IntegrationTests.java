@@ -36,6 +36,7 @@ import java.time.ZoneId;
 import java.util.List;
 import java.util.UUID;
 
+import static com.example.demo.TestTokens.tokenFor;
 import static org.assertj.core.api.Assertions.assertThat;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
@@ -92,10 +93,10 @@ class Fee05IntegrationTests {
         insertUser(prefix + "-UA2", "USER", resA2);
         insertUser(prefix + "-UB1", "USER", resB1);
 
-        tokenA1 = jwt.generateToken(prefix + "-UA1", "ROLE_USER");
-        tokenA2 = jwt.generateToken(prefix + "-UA2", "ROLE_USER");
-        tokenB1 = jwt.generateToken(prefix + "-UB1", "ROLE_USER");
-        tokenAdmin = jwt.generateToken(prefix + "-ADMIN", "ROLE_ADMIN");
+        tokenA1 = tokenFor(jwt, jdbc, prefix + "-UA1", "ROLE_USER");
+        tokenA2 = tokenFor(jwt, jdbc, prefix + "-UA2", "ROLE_USER");
+        tokenB1 = tokenFor(jwt, jdbc, prefix + "-UB1", "ROLE_USER");
+        tokenAdmin = tokenFor(jwt, jdbc, prefix + "-ADMIN", "ROLE_ADMIN");
 
         campaignId = insertCampaign(prefix + "-SVC", "SERVICE", MONTH_START);
         oldBillId = insertLegacyMovedOutBill(oldHouseholdA, prefix + "A", campaignId);

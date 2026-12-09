@@ -44,18 +44,10 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             token = token.substring(7); 
 
             try {
-                String username = jwtService.extractUsername(token);
-                String role = jwtService.extractRole(token);
-
-                var principals = username == null ? Collections.<AccountPrincipal>emptyList()
-                        : users.findAccountPrincipals(username);
-                if (principals.size() == 1 && principals.get(0).active()
-                        && ("ROLE_ADMIN".equals(role) || "ROLE_USER".equals(role))
-                        && role.equals("ROLE_" + principals.get(0).role())) {
-                    Authentication authentication =
-                            new UsernamePasswordAuthenticationToken(principals.get(0), null,
-                                    Collections.singleton(new SimpleGrantedAuthority(role)));
-
+                var principal = authenticatedAccount(token);
+                if (principal != null) {
+                    Authentication authentication = new UsernamePasswordAuthenticationToken(principal, null,
+                            Collections.singleton(new SimpleGrantedAuthority("ROLE_" + principal.role())));
                     SecurityContextHolder.getContext().setAuthentication(authentication);
                 }
             } catch (JwtException | IllegalArgumentException e) {
@@ -63,5 +55,25 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             }
         }
         chain.doFilter(request, response);
+    }
+
+    private AccountPrincipal authenticatedAccount(String token) {
+        var claims = jwtService.extractAllClaims(token);
+        var username = claims.getSubject();
+        var role = claims.get("role", String.class);
+        var stamp = claims.get("cs", String.class);
+        if (username == null || stamp == null || !("ROLE_ADMIN".equals(role) || "ROLE_USER".equals(role))) {
+            return null;
+        }
+        var accounts = users.findTop2ByName(username);
+        if (accounts.size() != 1) {
+            return null;
+        }
+        var account = accounts.get(0);
+        if (!account.isActivation() || !username.equals(account.getName())
+                || !role.equals("ROLE_" + account.getRole()) || !jwtService.matchesCredentials(stamp, account)) {
+            return null;
+        }
+        return new AccountPrincipal(account.getId(), account.getResidentId(), username, account.getRole(), true);
     }
 }

@@ -4,6 +4,7 @@ import com.example.demo.controller.AuthController;
 import com.example.demo.exception.GlobalExceptionHandler;
 import com.example.demo.security.JwtAuthenticationFilter;
 import com.example.demo.repository.UserRepository;
+import com.example.demo.service.CustomUserDetailsService;
 import com.example.demo.service.JwtService;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
@@ -20,9 +21,7 @@ import org.springframework.security.authentication.AuthenticationServiceExceptio
 import org.springframework.security.authentication.ProviderManager;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.core.userdetails.User;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
-import org.springframework.security.provisioning.InMemoryUserDetailsManager;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -31,9 +30,11 @@ import java.security.SecureRandom;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.Date;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 import static org.springframework.http.MediaType.APPLICATION_JSON;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -51,12 +52,13 @@ class LoginHttpTests {
         jwtService = new JwtService(Base64.getEncoder().encodeToString(signingKey), 60_000);
 
         var passwordEncoder = new BCryptPasswordEncoder();
-        var active = User.withUsername("active-user")
-                .password(passwordEncoder.encode("fixture-password")).roles("USER").build();
-        var disabled = User.withUserDetails(active).username("disabled-user").disabled(true).build();
-        var admin = User.withUserDetails(active).username("active-admin").roles("ADMIN").build();
+        var users = mock(UserRepository.class);
+        String hash = passwordEncoder.encode("fixture-password");
+        stubAccount(users, 1L, "active-user", "USER", true, hash);
+        stubAccount(users, 2L, "disabled-user", "USER", false, hash);
+        stubAccount(users, 3L, "active-admin", "ADMIN", true, hash);
         var provider = new DaoAuthenticationProvider(passwordEncoder);
-        provider.setUserDetailsService(new InMemoryUserDetailsManager(active, disabled, admin));
+        provider.setUserDetailsService(new CustomUserDetailsService(users, jwtService));
         mvc = createMvc(new ProviderManager(provider));
     }
 
@@ -70,7 +72,18 @@ class LoginHttpTests {
         String token = response.getContentAsString();
         assertThat(jwtService.extractUsername(token)).isEqualTo(username);
         assertThat(jwtService.extractRole(token)).isEqualTo(role);
+        assertThat(jwtService.extractAllClaims(token).get("cs", String.class)).isNotBlank();
         assertThat(token).doesNotContain("fixture-password");
+    }
+
+    private static void stubAccount(UserRepository users, long id, String name, String role, boolean active, String hash) {
+        var account = new com.example.demo.entity.User();
+        account.setId(id);
+        account.setName(name);
+        account.setRole(role);
+        account.setActivation(active);
+        account.setPassword(hash);
+        when(users.findTop2ByName(name)).thenReturn(List.of(account));
     }
 
     @ParameterizedTest

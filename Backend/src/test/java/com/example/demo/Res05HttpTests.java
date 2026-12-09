@@ -16,6 +16,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
+import static com.example.demo.TestTokens.tokenFor;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.http.HttpMethod.GET;
 import static org.springframework.http.HttpStatus.FORBIDDEN;
@@ -97,7 +98,7 @@ class Res05HttpTests {
         jdbc.update("INSERT INTO users (name, password, role, activation) VALUES (?, ?, ?, 1)",
                 username, "fixture-not-used-for-login", role);
         users.add(username);
-        String token = jwt.generateToken(username, "ROLE_" + role);
+        String token = tokenFor(jwt, jdbc, username, "ROLE_" + role);
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(token);
         return headers;

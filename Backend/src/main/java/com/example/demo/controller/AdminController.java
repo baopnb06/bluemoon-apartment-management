@@ -2,8 +2,10 @@ package com.example.demo.controller;
 
 import com.example.demo.security.AccountPrincipal;
 import com.example.demo.service.AdminAccountService;
+import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -33,7 +35,8 @@ public class AdminController {
 
     @PostMapping("/change-password")
     public ResponseEntity<Map<String, String>> changePassword(@AuthenticationPrincipal AccountPrincipal account,
-                                                              @RequestBody UserController.PasswordChange request) {
-        return profile.changePassword(account, request);
+                                                              @Valid @RequestBody UserController.PasswordChange request,
+                                                              BindingResult validation) {
+        return profile.changePassword(account, request, validation);
     }
 }
