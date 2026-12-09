@@ -118,7 +118,9 @@ class FeeContributionServiceIntegrationTests {
             assertThat(participant.contributionStatus()).isEqualTo("NO_TRANSACTION");
             assertThat(participant.payments()).isEmpty();
         });
-        assertThat(contributions.participantOptions(campaignId, null)).isEmpty();
+        var participantOptions = contributions.participantOptions(campaignId, null);
+        assertThat(participantOptions).allSatisfy(option ->
+                assertThat(householdIds).doesNotContain(option.householdId()));
     }
 
     @Test

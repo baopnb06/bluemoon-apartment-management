@@ -20,6 +20,11 @@ import java.util.Optional;
 public interface FeeCampaignRepository extends JpaRepository<FeeCampaign, Long> {
     List<FeeCampaign> findByBillingMonthAndFeeTypeCode(LocalDate billingMonth, String feeTypeCode);
 
+    List<FeeCampaign> findByObligationAndStatusOrderByBillingMonthDescIdDesc(
+            FeeObligation obligation,
+            FeeCampaignStatus status
+    );
+
     List<FeeCampaign> findByBillingMonthInAndFeeTypeCodeInAndObligation(
             Collection<LocalDate> months, Collection<String> feeTypeCodes, FeeObligation obligation);
 

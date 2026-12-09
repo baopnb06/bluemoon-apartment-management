@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { MdDelete, MdCheckCircle, MdEdit, MdVisibility } from 'react-icons/md';
-import { Icon, IconButton, Spinner, Flex, Text, Button, Modal, ModalOverlay, ModalContent, ModalHeader, ModalFooter, ModalBody, ModalCloseButton, useDisclosure } from '@chakra-ui/react';
+import { Icon, IconButton, Spinner, Flex, Text } from '@chakra-ui/react';
 import { createColumnHelper } from '@tanstack/react-table';
 
 const columnHelper = createColumnHelper();
@@ -8,8 +8,6 @@ const API_BASE_URL = process.env.REACT_APP_API_BASE_URL;
 
 const ActionsCell = ({ row, setData, toast, handleEdit, handleView }) => {
   const [status, setStatus] = useState('idle'); // "idle" | "loading" | "success"
-  const [verifyStatus, setVerifyStatus] = useState('idle'); // For verify button
-  const { isOpen, onOpen, onClose } = useDisclosure();
 
   const handleDelete = async () => {
     try {
@@ -53,56 +51,6 @@ const ActionsCell = ({ row, setData, toast, handleEdit, handleView }) => {
     }
   };
 
-  const handleVerify = async () => {
-    try {
-      setVerifyStatus('loading');
-      const token = localStorage.getItem('token');
-      if (!token) {
-        console.log('Authentication failed: No token found!');
-        return;
-      }
-
-      const response = await fetch(`${API_BASE_URL}/api/admin/bills/${row.id}/confirm-payment`, {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${token}`,
-          'Content-Type': 'application/json',
-        },
-      });
-
-      if (!response.ok) {
-        throw new Error('Failed to confirm payment');
-      }
-
-      setVerifyStatus('success');
-      setData((prevData) =>
-        prevData.map((item) =>
-          item.id === row.id ? { ...item, status: 'PAID' } : item
-        )
-      );
-
-      toast({
-        title: 'Payment confirmed',
-        description: `Payment for bill ID: ${row.id} has been confirmed successfully.`,
-        status: 'success',
-        duration: 2000,
-        isClosable: true,
-      });
-    } catch (error) {
-      console.error('Error confirming payment:', error);
-      setVerifyStatus('idle');
-      toast({
-        title: 'Confirmation failed!',
-        description: 'An error occurred while confirming the payment.',
-        status: 'error',
-        duration: 2000,
-        isClosable: true,
-      });
-    } finally {
-      onClose();
-    }
-  };
-
   return (
     <>
       <Flex gap={2} alignItems="center">
@@ -136,50 +84,10 @@ const ActionsCell = ({ row, setData, toast, handleEdit, handleView }) => {
           onClick={handleDelete}
           isDisabled={status === 'loading'}
         />
-        {row.status === 'UNPAID' ? (
-          <Button
-            fontSize="sm"
-            fontWeight="500"
-            borderRadius="10px"
-            px="15px"
-            py="5px"
-
-            colorScheme="green"
-            onClick={onOpen}
-            isLoading={verifyStatus === 'loading'}
-          >
-            Verify
-          </Button>
-        ) : (
-          <Button             fontSize="sm"
-          fontWeight="500"
-          borderRadius="10px"
-          px="15px"
-          py="5px" colorScheme="green" 
- isDisabled>
-            Verified
-          </Button>
-        )}
+        <Text fontSize="xs" color={row.status === 'PAID' ? 'green.600' : 'orange.600'}>
+          {row.status === 'PAID' ? 'PAID' : 'Dùng biểu mẫu ledger'}
+        </Text>
       </Flex>
-
-      <Modal isOpen={isOpen} onClose={onClose}>
-        <ModalOverlay />
-        <ModalContent>
-          <ModalHeader>Confirm Payment</ModalHeader>
-          <ModalCloseButton />
-          <ModalBody>
-            <Text>Do you want to confirm payment for this bill?</Text>
-          </ModalBody>
-          <ModalFooter>
-            <Button variant="ghost" onClick={onClose} mr={3}>
-              Cancel
-            </Button>
-            <Button colorScheme="green" onClick={handleVerify} isLoading={verifyStatus === 'loading'}>
-              Confirm
-            </Button>
-          </ModalFooter>
-        </ModalContent>
-      </Modal>
     </>
   );
 };

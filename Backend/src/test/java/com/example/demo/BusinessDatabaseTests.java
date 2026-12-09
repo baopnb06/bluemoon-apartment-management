@@ -46,6 +46,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -240,23 +241,25 @@ class BusinessDatabaseTests {
     @Test
     void legacyBillingAndNotificationActionsRemainCompatible() {
         var business = createBill(createCampaign("WATER"), new BigDecimal("180000"));
-        var legacy = new Bill();
-        legacy.setApartmentNumber(APARTMENT);
-        legacy.setBillType(BillType.WATER);
-        legacy.setAmount(450.125);
-        legacy.setStatus(BillStatus.UNPAID);
-        legacyBilling.save(legacy);
+        String legacyApartment = APARTMENT + "-" + UUID.randomUUID();
+        jdbc.update("INSERT INTO bills (apartment_number, bill_type, amount, status) VALUES (?, 'WATER', 450.125, 'UNPAID')",
+                legacyApartment);
+        long legacyId = jdbc.queryForObject("SELECT id FROM bills WHERE apartment_number = ? AND description IS NULL",
+                Long.class, legacyApartment);
+        var legacy = legacyBilling.getBillById(legacyId);
 
         assertThat(legacyBilling.getAllBills()).contains(legacy).doesNotContain(business);
-        assertThat(legacyBilling.filterBills(Map.of("apartmentNumber", APARTMENT, "filterLogic", "AND")))
+        assertThat(legacyBilling.filterBills(Map.of("apartmentNumber", legacyApartment, "filterLogic", "AND")))
                 .containsExactly(legacy);
-        assertThat(legacyBilling.filterBills(Map.of("apartmentNumber", APARTMENT, "filterLogic", "OR")))
+        assertThat(legacyBilling.filterBills(Map.of("apartmentNumber", legacyApartment, "filterLogic", "OR")))
                 .containsExactly(legacy);
         assertThat(legacyBilling.findByIdIn(Set.of(legacy.getId(), business.getId()))).containsExactly(legacy);
         assertThat(legacyBilling.getBillById(business.getId())).isNull();
         assertThatThrownBy(() -> legacyBilling.confirmPayment(business.getId(), "fixture", true))
                 .isInstanceOf(RuntimeException.class);
-        legacyBilling.deleteBillById(business.getId());
+        assertThatThrownBy(() -> legacyBilling.deleteBillById(business.getId()))
+                .isInstanceOf(org.springframework.web.server.ResponseStatusException.class)
+                .hasMessageContaining("405 METHOD_NOT_ALLOWED");
         assertThat(bills.existsById(business.getId())).isTrue();
         assertThat(legacyBilling.getBillById(legacy.getId()).getAmount()).isEqualTo(450.125);
 
