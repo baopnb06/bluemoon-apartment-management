@@ -2,10 +2,11 @@ import {
   Button, FormControl, FormLabel, Input, Select, SimpleGrid, Td, Tr,
 } from '@chakra-ui/react';
 import { useState } from 'react';
-import { businessToday, formatDate, householdLabel } from '../vehicles/vehicleDisplay';
+import { businessToday, formatDate } from '../vehicles/vehicleDisplay';
 import { LoadError, Options, ParkingList, StatusBadge } from './ParkingComponents';
 import RentalCreateDialog from './RentalCreateDialog';
 import RentalDetailDialog from './RentalDetailDialog';
+import SearchableHouseholdInput from 'components/fields/SearchableHouseholdInput';
 import { householdsEndpoint, rentalPeriod, rentalsEndpoint, rentalStatuses, useParkingQuery, withQuery } from './parkingDisplay';
 
 const emptyFilters = { q: '', householdId: '', status: '' };
@@ -33,11 +34,8 @@ export default function Rentals() {
         <FormControl><FormLabel>Tìm theo biển số, vị trí hoặc mã hộ</FormLabel>
           <Input name="q" value={filters.q} onChange={change} />
         </FormControl>
-        <FormControl><FormLabel>Hộ</FormLabel>
-          <Select name="householdId" placeholder="Tất cả" value={filters.householdId} onChange={change}>
-            {households.data?.map((household) => <option key={household.id} value={household.id}>{householdLabel(household)}</option>)}
-          </Select>
-        </FormControl>
+        <SearchableHouseholdInput id="rental-household-filter" label="Hộ" value={filters.householdId}
+          options={households.data || []} placeholder="Tất cả hộ" onChange={(householdId) => setFilters((current) => ({ ...current, householdId }))} />
         <FormControl><FormLabel>Trạng thái hợp đồng</FormLabel>
           <Select name="status" placeholder="Tất cả" value={filters.status} onChange={change}>
             <Options values={rentalStatuses} />

@@ -13,7 +13,7 @@ export default function Banner(props) {
     "#111C44 !important"
   );
   return (
-    <Card mb={{ base: "0px", lg: "20px" }} align='center' w="800px" h="400px">
+    <Card mb={{ base: "0px", lg: "20px" }} align='center' w="100%" minW={0} minH="400px" h="auto" px={{ base: 4, md: 6 }}>
       <Box
         bg={`url(${banner})`}
         bgSize='cover'
@@ -30,7 +30,7 @@ export default function Banner(props) {
         border='4px solid'
         borderColor={borderColor}
       />
-      <Text color={textColorPrimary} fontWeight='bold' fontSize='xl' mt='10px'>
+      <Text color={textColorPrimary} fontWeight='bold' fontSize='xl' mt='10px' textAlign="center" wordBreak="normal" overflowWrap="anywhere">
         {name}
       </Text>
       <Text color={textColorSecondary} fontSize='sm'>

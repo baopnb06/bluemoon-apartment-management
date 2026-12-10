@@ -16,7 +16,6 @@ export const columnsDataDevelopment = [
       accessor: "progress",
     },
   ];
-  
   export const columnsDataCheck = [
     {
       Header: "NAME",
@@ -35,22 +34,22 @@ export const columnsDataDevelopment = [
       accessor: "date",
     },
   ];
-  
+
   export const columnsDataColumns = [
     {
-      Header: "ID",
+          Header: "MÃ TÀI KHOẢN",
       accessor: "id",
     },
     {
-      Header: "USERNAME",
+          Header: "TÊN ĐĂNG NHẬP",
       accessor: "name",
     },
     {
-      Header: "ROLE",
+          Header: "VAI TRÒ",
       accessor: "role",
     },
     {
-        Header: "PHONE",
+        Header: "ĐIỆN THOẠI",
         accessor: "phone",
       },
     {
@@ -58,11 +57,11 @@ export const columnsDataDevelopment = [
         accessor: "email"
       },
       {
-        Header: "RESIDENT STATUS",
+        Header: "TÌNH TRẠNG CƯ TRÚ",
         accessor: "status"
       },
     {
-      Header: "ACCOUNT STATUS",
+      Header: "TRẠNG THÁI TÀI KHOẢN",
       accessor: "activation"
     },
 
@@ -152,4 +151,4 @@ export const columnsDataDevelopment = [
       accessor: "progress",
     },
   ];
-  
+

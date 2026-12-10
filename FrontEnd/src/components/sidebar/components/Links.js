@@ -19,8 +19,9 @@ export function SidebarLinks(props) {
   const { routes } = props;
 
   // verifies if routeName is the one active (in browser input)
-  const activeRoute = (routeName) => {
-    return location.pathname.includes(routeName);
+  const activeRoute = (route) => {
+    const path = `${route.layout}${route.path}`.replace(/\/$/, '');
+    return location.pathname === path || location.pathname.startsWith(`${path}/`);
   };
 
   // this function creates the links from the secondary accordions (for example auth -> sign-in -> default)
@@ -59,14 +60,14 @@ export function SidebarLinks(props) {
               <Box>
                 <HStack
                   spacing={
-                    activeRoute(route.path.toLowerCase()) ? "22px" : "26px"
+                    activeRoute(route) ? "22px" : "26px"
                   }
                   py='5px'
                   ps='10px'>
                   <Flex w='100%' alignItems='center' justifyContent='center'>
                     <Box
                       color={
-                        activeRoute(route.path.toLowerCase())
+                        activeRoute(route)
                           ? activeIcon
                           : textColor
                       }
@@ -76,12 +77,12 @@ export function SidebarLinks(props) {
                     <Text
                       me='auto'
                       color={
-                        activeRoute(route.path.toLowerCase())
+                        activeRoute(route)
                           ? activeColor
                           : textColor
                       }
                       fontWeight={
-                        activeRoute(route.path.toLowerCase())
+                        activeRoute(route)
                           ? "bold"
                           : "normal"
                       }>
@@ -92,7 +93,7 @@ export function SidebarLinks(props) {
                     h='36px'
                     w='4px'
                     bg={
-                      activeRoute(route.path.toLowerCase())
+                        activeRoute(route)
                         ? brandColor
                         : "transparent"
                     }
@@ -104,19 +105,19 @@ export function SidebarLinks(props) {
               <Box>
                 <HStack
                   spacing={
-                    activeRoute(route.path.toLowerCase()) ? "22px" : "26px"
+                    activeRoute(route) ? "22px" : "26px"
                   }
                   py='5px'
                   ps='10px'>
                   <Text
                     me='auto'
                     color={
-                      activeRoute(route.path.toLowerCase())
+                      activeRoute(route)
                         ? activeColor
                         : inactiveColor
                     }
                     fontWeight={
-                      activeRoute(route.path.toLowerCase()) ? "bold" : "normal"
+                      activeRoute(route) ? "bold" : "normal"
                     }>
                     {route.name}
                   </Text>

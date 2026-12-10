@@ -102,7 +102,8 @@ function LotDialog({ id, close, onSaved }) {
           </SimpleGrid>}
           {form && <SimpleGrid columns={{ base: 1, sm: 2 }} spacing={3}>
             <FormControl isRequired><FormLabel>Mã vị trí</FormLabel>
-              <Input name="lotCode" value={form.lotCode} onChange={change} />
+              <Input name="lotCode" value={form.lotCode} onChange={change}
+                pattern="(?!-[0-9]+$).+" title="Mã vị trí không được là số âm" />
             </FormControl>
             <FormControl><FormLabel>Khu vực</FormLabel>
               <Input name="location" value={form.location} onChange={change} />

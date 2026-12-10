@@ -4,6 +4,7 @@ import {
 } from '@chakra-ui/react';
 import { useState } from 'react';
 import api from 'services/apiConfig';
+import SearchableHouseholdInput from 'components/fields/SearchableHouseholdInput';
 import { errorMessage } from '../vehicles/vehicleDisplay';
 import { businessNow, endpoint, feeTypes, formatAmount, householdLabel } from './utilityDisplay';
 
@@ -92,15 +93,9 @@ export default function UtilityChargeDialog({ charge, households, month, onClose
                 <Input id="utility-form-month" name="billingMonth" type="month" min="1000-01" max="9999-12"
                   value={form.billingMonth} onChange={change} />
               </FormControl>
-              <FormControl isRequired>
-                <FormLabel htmlFor="utility-form-household">Hộ gia đình</FormLabel>
-                <Select id="utility-form-household" name="householdId" placeholder="Chọn hộ"
-                  value={form.householdId} onChange={change}>
-                  {households.filter((household) => overlapsMonth(household, form.billingMonth)).map((household) => (
-                    <option key={household.id} value={household.id}>{householdLabel(household)}</option>
-                  ))}
-                </Select>
-              </FormControl>
+              <SearchableHouseholdInput id="utility-form-household" label="Hộ gia đình" value={form.householdId} isRequired
+                options={households.filter((household) => overlapsMonth(household, form.billingMonth))}
+                placeholder="Chọn hộ gia đình" onChange={(householdId) => setForm((current) => ({ ...current, householdId }))} />
               <FormControl isRequired>
                 <FormLabel htmlFor="utility-form-type">Loại phí</FormLabel>
                 <Select id="utility-form-type" name="feeTypeCode" value={form.feeTypeCode} onChange={change}>

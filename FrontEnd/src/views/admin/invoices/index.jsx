@@ -2,9 +2,11 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   Badge, Box, Button, Checkbox, Flex, FormControl, FormLabel, Heading, Input, Modal,
   ModalBody, ModalCloseButton, ModalContent, ModalFooter, ModalHeader, ModalOverlay,
-  Select, Spinner, Table, Tbody, Td, Text, Th, Thead, Tr, useDisclosure, useToast,
+  Select, Spinner, Table, TableContainer, Tbody, Td, Text, Th, Thead, Tr, useDisclosure, useToast,
 } from '@chakra-ui/react';
 import api from 'services/apiConfig';
+import { CompactId, EnumBadge, formatVnd } from 'utils/formatters';
+import SearchableHouseholdInput from 'components/fields/SearchableHouseholdInput';
 
 const normalizeAmount = (amount) => String(amount || '0').replace(/[^0-9-]/g, '') || '0';
 const addAmounts = (left, right) => {
@@ -38,10 +40,10 @@ const addAmounts = (left, right) => {
   }
   return `${carry || ''}${result}`.replace(/^0+(?=\d)/, '');
 };
-const money = (amount) => `${normalizeAmount(amount).replace(/\B(?=(\d{3})+(?!\d))/g, '.')} ₫`;
+const money = (amount) => formatVnd(normalizeAmount(amount));
 const monthNow = new Date().toISOString().slice(0, 7);
 
-export default function AdminInvoices({ embedded = false }) {
+export default function AdminInvoices({ embedded = false, focusInvoiceId, onFocused = () => {} }) {
   const toast = useToast();
   const createDialog = useDisclosure();
   const [rows, setRows] = useState([]);
@@ -74,6 +76,14 @@ export default function AdminInvoices({ embedded = false }) {
 
   useEffect(() => { load(); // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useEffect(() => {
+    if (focusInvoiceId) {
+      openDetail(focusInvoiceId);
+      onFocused();
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focusInvoiceId]);
 
   async function loadAvailable(id = householdId, month = billingMonth) {
     setHouseholdId(id);
@@ -127,9 +137,8 @@ export default function AdminInvoices({ embedded = false }) {
     </Flex>
     <Flex gap={3} mb={4} wrap="wrap">
       <Input type="month" maxW="180px" value={filters.billingMonth} onChange={(e) => setFilters({ ...filters, billingMonth: e.target.value })} />
-      <Select maxW="200px" placeholder="Mọi hộ" value={filters.householdId} onChange={(e) => setFilters({ ...filters, householdId: e.target.value })}>
-        {households.map((h) => <option key={h.id} value={h.id}>{h.householdCode}</option>)}
-      </Select>
+      <SearchableHouseholdInput id="invoice-household-filter" value={filters.householdId} options={households}
+        placeholder="Tất cả hộ" onChange={(householdId) => setFilters({ ...filters, householdId })} />
       <Select maxW="180px" placeholder="Mọi căn hộ" value={filters.apartmentId} onChange={(e) => setFilters({ ...filters, apartmentId: e.target.value })}>
         {[...new Map(households.map((h) => [h.apartmentId, h.apartmentNumber])).entries()].map(([id, number]) => <option key={id} value={id}>{number}</option>)}
       </Select>
@@ -139,22 +148,23 @@ export default function AdminInvoices({ embedded = false }) {
       <Input maxW="260px" placeholder="Tìm mã hóa đơn, hộ, căn hộ" value={filters.q} onChange={(e) => setFilters({ ...filters, q: e.target.value })} />
       <Button onClick={load}>Lọc</Button>
     </Flex>
-    {loading ? <Flex justify="center" py={10}><Spinner /></Flex> : <Box overflowX="auto" bg="white" borderRadius="lg">
-      <Table size="sm"><Thead><Tr><Th>Mã hóa đơn</Th><Th>Hộ</Th><Th>Căn hộ</Th><Th>Trạng thái</Th><Th isNumeric>Tổng tiền</Th><Th>Ngày tạo</Th></Tr></Thead>
-        <Tbody>{rows.map((invoice) => <Tr key={invoice.id} cursor="pointer" onClick={() => openDetail(invoice.id)}>
-          <Td color="blue.600">{invoice.invoiceNumber}</Td><Td>{invoice.householdCode || invoice.householdId}</Td>
-          <Td>{invoice.apartmentNumber || invoice.apartmentId}</Td><Td><Badge>{invoice.status}</Badge></Td>
-          <Td isNumeric>{money(invoice.totalAmount)}</Td><Td>{invoice.createdAt ? new Date(invoice.createdAt).toLocaleDateString('vi-VN') : '—'}</Td>
+    {loading ? <Flex justify="center" py={10}><Spinner /></Flex> : <TableContainer overflowX="auto" w="100%" bg="white" borderRadius="lg">
+      <Table size="sm" minW="900px"><Thead><Tr><Th>Mã hóa đơn</Th><Th>Hộ</Th><Th>Căn hộ</Th><Th>Trạng thái</Th><Th isNumeric>Tổng tiền</Th><Th>Ngày tạo</Th><Th>Thao tác</Th></Tr></Thead>
+        <Tbody>{rows.map((invoice) => <Tr key={invoice.id}>
+          <Td color="blue.600" whiteSpace="nowrap">{invoice.invoiceNumber?.length > 24 ? <CompactId value={invoice.invoiceNumber} /> : invoice.invoiceNumber}</Td><Td whiteSpace="nowrap">{invoice.householdCode || invoice.householdId}</Td>
+          <Td whiteSpace="nowrap">{invoice.apartmentNumber || invoice.apartmentId}</Td><Td><EnumBadge value={invoice.status} /></Td>
+          <Td isNumeric whiteSpace="nowrap">{money(invoice.totalAmount)}</Td><Td whiteSpace="nowrap">{invoice.createdAt ? new Date(invoice.createdAt).toLocaleDateString('vi-VN') : '—'}</Td>
+          <Td><Button size="xs" variant="outline" onClick={() => openDetail(invoice.id)}>Chi tiết / in</Button></Td>
         </Tr>)}</Tbody>
       </Table>{!rows.length && <Text p={6} textAlign="center">Chưa có hóa đơn phù hợp.</Text>}
-    </Box>}
+    </TableContainer>}
 
     <Modal isOpen={createDialog.isOpen} onClose={createDialog.onClose} size="5xl">
       <ModalOverlay /><ModalContent><ModalHeader>Tạo hóa đơn nháp</ModalHeader><ModalCloseButton />
         <ModalBody>
           <Flex gap={4} wrap="wrap" mb={4}>
-            <FormControl maxW="420px"><FormLabel>Hộ / căn hộ</FormLabel><Select placeholder="Chọn hộ" value={householdId}
-              onChange={(e) => loadAvailable(e.target.value)}>{households.map((h) => <option key={h.id} value={h.id}>{h.householdCode} — căn {h.apartmentNumber}</option>)}</Select></FormControl>
+            <SearchableHouseholdInput id="invoice-create-household" label="Hộ / căn hộ" value={householdId} options={households} isRequired
+              placeholder="Chọn hộ gia đình" onChange={(id) => loadAvailable(id)} />
             <FormControl maxW="190px"><FormLabel>Kỳ thu</FormLabel><Input type="month" value={billingMonth} onChange={(e) => { setBillingMonth(e.target.value); if (householdId) loadAvailable(householdId, e.target.value); }} /></FormControl>
           </Flex>
           <Box overflowX="auto" maxH="45vh"><Table size="sm"><Thead><Tr><Th></Th><Th>Khoản thu</Th><Th>Kỳ</Th><Th>Hạn thu</Th><Th isNumeric>Số tiền</Th></Tr></Thead>
@@ -171,11 +181,12 @@ export default function AdminInvoices({ embedded = false }) {
       <ModalOverlay /><ModalContent><ModalHeader>Chi tiết hóa đơn {detail?.invoiceNumber}</ModalHeader><ModalCloseButton />
         <ModalBody>{detail && <>
           <Flex gap={6} wrap="wrap" mb={4}><Text>Hộ: <b>{detail.householdCode || detail.householdId}</b></Text><Text>Căn hộ: <b>{detail.apartmentNumber || detail.apartmentId}</b></Text>
-            <Text>Kỳ: <b>{detail.bills.map((b) => b.billingMonth).filter(Boolean).join(', ') || '—'}</b></Text><Text>Trạng thái: <Badge>{detail.status}</Badge></Text><Text>Tổng: <b>{money(detail.totalAmount)}</b></Text></Flex>
+            <Text>Kỳ: <b>{detail.bills.map((b) => b.billingMonth).filter(Boolean).join(', ') || '—'}</b></Text><Text>Trạng thái: <EnumBadge value={detail.status} /></Text><Text>Tổng: <b>{money(detail.totalAmount)}</b></Text></Flex>
           <Table size="sm"><Thead><Tr><Th>Khoản thu</Th><Th>Loại phí</Th><Th>Kỳ</Th><Th>Trạng thái khoản</Th><Th isNumeric>Số tiền</Th></Tr></Thead><Tbody>
-            {detail.bills.map((bill) => <Tr key={bill.id}><Td>{bill.description || bill.billType}</Td><Td>{bill.feeTypeCode || '—'}</Td><Td>{bill.billingMonth || '—'}</Td><Td>{bill.status}</Td><Td isNumeric>{money(bill.amountDue)}</Td></Tr>)}
+            {detail.bills.map((bill) => <Tr key={bill.id}><Td>{bill.description || bill.billType}</Td><Td>{bill.feeTypeCode || '—'}</Td><Td whiteSpace="nowrap">{bill.billingMonth || '—'}</Td><Td><EnumBadge value={bill.status} /></Td><Td isNumeric whiteSpace="nowrap">{money(bill.amountDue)}</Td></Tr>)}
           </Tbody></Table>
         </>}</ModalBody><ModalFooter gap={2}>
+          <Button variant="outline" onClick={() => window.print()}>In / lưu PDF</Button>
           {detail?.status === 'DRAFT' && <Button colorScheme="blue" onClick={() => transition(detail, 'issue')}>Phát hành</Button>}
           {['DRAFT', 'ISSUED'].includes(detail?.status) && <Button colorScheme="red" variant="outline" onClick={() => transition(detail, 'cancel')}>Hủy hóa đơn</Button>}
           <Button onClick={() => setDetail(null)}>Đóng</Button>

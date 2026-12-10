@@ -53,6 +53,14 @@ const AppartmentModal = ({ isOpen, onClose, mode, userData, onSubmit, error }) =
       const { name, value } = e.target;
       setFormData((prev) => ({ ...prev, [name]: value }));
   };
+  const canSave = mode === 'create' || mode === 'edit'
+      ? Boolean(formData.apartmentNumber?.trim())
+          && Boolean(String(formData.roomNumber ?? '').trim())
+          && !/^-[0-9]+(?:\.[0-9]+)?$/.test(String(formData.roomNumber ?? '').trim())
+          && Number.isInteger(Number(formData.floor)) && Number(formData.floor) >= 1
+          && Number.isFinite(Number(formData.area)) && Number(formData.area) >= 1
+          && Boolean(formData.type) && Boolean(formData.status)
+      : true;
 
   return (
       <Modal isOpen={isOpen} onClose={onClose} size="5xl">
@@ -113,6 +121,10 @@ const AppartmentModal = ({ isOpen, onClose, mode, userData, onSubmit, error }) =
                                       </FormLabel>
                                       <Input
                                           name="roomNumber"
+                                          type="text"
+                                          pattern="(?!-[0-9]+(?:\.[0-9]+)?$).+"
+                                          title="Số phòng không được là số âm"
+                                          inputMode="numeric"
                                           isRequired={true}
                                           variant="auth"
                                           fontSize="sm"
@@ -123,6 +135,11 @@ const AppartmentModal = ({ isOpen, onClose, mode, userData, onSubmit, error }) =
                                           value={formData.roomNumber}
                                           onChange={handleChange}
                                       />
+                                      {/^-[0-9]+(?:\.[0-9]+)?$/.test(String(formData.roomNumber ?? '').trim()) && (
+                                          <Text color="red.500" fontSize="sm" mt="-20px" mb="16px">
+                                              Số phòng phải lớn hơn 0.
+                                          </Text>
+                                      )}
                                   </>
                               )}
 
@@ -198,6 +215,9 @@ const AppartmentModal = ({ isOpen, onClose, mode, userData, onSubmit, error }) =
                               </FormLabel>
                               <Input
                                   name="floor"
+                                  type="number"
+                                  min={1}
+                                  step={1}
                                   isRequired={true}
                                   variant="auth"
                                   fontSize="sm"
@@ -209,7 +229,6 @@ const AppartmentModal = ({ isOpen, onClose, mode, userData, onSubmit, error }) =
                                   onChange={handleChange}
                                   isReadOnly={mode === 'view'}
                               />
-
                               <FormLabel
                                   display="flex"
                                   ms="4px"
@@ -222,6 +241,9 @@ const AppartmentModal = ({ isOpen, onClose, mode, userData, onSubmit, error }) =
                               </FormLabel>
                               <Input
                                   name="area"
+                                  type="number"
+                                  min={1}
+                                  step="any"
                                   isRequired={true}
                                   variant="auth"
                                   fontSize="sm"
@@ -233,6 +255,11 @@ const AppartmentModal = ({ isOpen, onClose, mode, userData, onSubmit, error }) =
                                   onChange={handleChange}
                                   isReadOnly={mode === 'view'}
                               />
+                              {mode !== 'view' && formData.area !== '' && Number(formData.area) < 1 && (
+                                  <Text color="red.500" fontSize="sm" mt="-20px" mb="16px">
+                                      Diện tích phải từ 1 m² trở lên.
+                                  </Text>
+                              )}
 
                               {mode !== 'view' ? (
                                   <>
@@ -322,6 +349,7 @@ const AppartmentModal = ({ isOpen, onClose, mode, userData, onSubmit, error }) =
                           borderRadius="10px"
                           px="15px"
                           py="5px"
+                          isDisabled={!canSave}
                           onClick={() => onSubmit(formData)}
                       >
                           Save
