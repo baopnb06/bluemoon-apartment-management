@@ -126,8 +126,8 @@ export default function AdminHouseholds() {
 
         {!loading && !error && listing && (
           <>
-            <TableContainer>
-              <Table size="sm">
+            <TableContainer overflowX="auto" w="100%">
+              <Table size="sm" minW="1000px">
                 <Thead>
                   <Tr>
                     <Th>Mã hộ</Th>

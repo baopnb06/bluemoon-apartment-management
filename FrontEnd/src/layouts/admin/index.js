@@ -100,7 +100,7 @@ export default function Dashboard(props) {
   document.documentElement.dir = 'ltr';
   console.log("admin Routes:", adminRoutes);
   return (
-    <Box>
+    <Box overflowX="hidden" maxW="100vw">
       <Box>
         <SidebarContext.Provider
           value={{
@@ -113,7 +113,8 @@ export default function Dashboard(props) {
             float="right"
             minHeight="100vh"
             height="100%"
-            overflow="auto"
+            overflowY="auto"
+            overflowX="hidden"
             position="relative"
             maxHeight="100%"
             w={{ base: '100%', xl: 'calc( 100% - 290px )' }}
@@ -127,7 +128,7 @@ export default function Dashboard(props) {
               <Box>
                 <Navbar
                   onOpen={onOpen}
-                  logoText={'Horizon UI Dashboard PRO'}
+                logoText={'BlueMoon'}
                   brandText={getActiveRoute(adminRoutes)}
                   secondary={getActiveNavbar(adminRoutes)}
                   message={getActiveNavbarText(adminRoutes)}
@@ -144,6 +145,7 @@ export default function Dashboard(props) {
                 pe="20px"
                 minH="100vh"
                 pt="50px"
+                overflowX="hidden"
               >
                 <Routes>
                   {getRoutes(adminRoutes)}

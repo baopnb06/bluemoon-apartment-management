@@ -8,6 +8,7 @@ import com.example.demo.service.ResidentService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import jakarta.validation.Valid;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
@@ -33,7 +34,7 @@ public class AdminListApartmentController {
 
     // API thêm căn hộ mới
     @PostMapping("/add-apartment")
-    public ResponseEntity<String> addApartment(@RequestBody ApartmentDTO apartmentDTO) {
+    public ResponseEntity<String> addApartment(@Valid @RequestBody ApartmentDTO apartmentDTO) {
         apartmentService.saveApartment(apartmentDTO);
         return ResponseEntity.status(HttpStatus.CREATED).body("Apartment created successfully");
     }
@@ -58,16 +59,7 @@ public class AdminListApartmentController {
     }
     
     @PostMapping("/edit-apartment")
-    public ResponseEntity<String> updateApartment(@RequestBody Apartment apartment) {
-        ApartmentDTO apartmentDTO = new ApartmentDTO();
-
-        apartmentDTO.setApartmentNumber(apartment.getApartmentNumber());
-        apartmentDTO.setRoomNumber(apartment.getRoomNumber());
-        apartmentDTO.setArea(apartment.getArea());
-        apartmentDTO.setFloor(apartment.getFloor());
-        apartmentDTO.setStatus(apartment.getStatus());
-        apartmentDTO.setType(apartment.getType());
-
+    public ResponseEntity<String> updateApartment(@Valid @RequestBody ApartmentDTO apartmentDTO) {
         apartmentService.updateApartment(apartmentDTO);
         return ResponseEntity.ok("Apartment updated successfully");
     }

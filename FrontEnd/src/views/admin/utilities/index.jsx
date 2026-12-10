@@ -4,6 +4,7 @@ import {
 } from '@chakra-ui/react';
 import { useState } from 'react';
 import Card from 'components/card/Card';
+import SearchableHouseholdInput from 'components/fields/SearchableHouseholdInput';
 import api from 'services/apiConfig';
 import { ConfirmIssuance, IssuanceFeedback } from '../components/IssuanceFeedback';
 import { LoadError, Pagination } from '../parking/ParkingComponents';
@@ -119,7 +120,8 @@ export default function AdminUtilities() {
           <Heading as="h2" size="md">Quản lý chi phí điện, nước và Internet</Heading>
           <Flex gap={2} wrap="wrap">
             <Button colorScheme="blue" isDisabled={!households.data} onClick={() => setEditor({})}>Thêm khoản chi</Button>
-            <Button variant="brand" isDisabled={!selected.length || issuing}
+            <Button variant="brand" bg="brand.500" _hover={{ bg: 'brand.500' }} _disabled={{ opacity: 1, bg: 'brand.500', cursor: 'not-allowed' }}
+              isDisabled={!selected.length || issuing}
               onClick={() => setConfirmation(selected)} aria-describedby="utility-issuance-reason">
               Phát hành khoản thu{selected.length ? ` (${selected.length})` : ''}
             </Button>
@@ -137,15 +139,9 @@ export default function AdminUtilities() {
               <Input id="utility-filter-month" name="month" type="month" min="1000-01" max="9999-12"
                 value={filters.month} onChange={changeFilter} />
             </FormControl>
-            <FormControl>
-              <FormLabel htmlFor="utility-filter-household">Hộ gia đình</FormLabel>
-              <Select id="utility-filter-household" name="householdId" placeholder="Tất cả"
-                value={filters.householdId} onChange={changeFilter}>
-                {households.data?.map((household) => (
-                  <option key={household.id} value={household.id}>{householdLabel(household)}</option>
-                ))}
-              </Select>
-            </FormControl>
+            <SearchableHouseholdInput id="utility-filter-household" label="Hộ gia đình" value={filters.householdId}
+              options={households.data || []} placeholder="Tất cả hộ gia đình" isDisabled={!households.data}
+              onChange={(householdId) => setFilters((current) => ({ ...current, householdId }))} />
             <FormControl>
               <FormLabel htmlFor="utility-filter-type">Loại phí</FormLabel>
               <Select id="utility-filter-type" name="feeTypeCode" placeholder="Tất cả"
@@ -198,7 +194,7 @@ export default function AdminUtilities() {
                   {listing.data.items.map((charge) => (
                     <Tr key={charge.id}>
                       <Td>
-                        <Checkbox aria-label={`Chọn ${feeTypes[charge.feeTypeCode]} · ${householdLabel(charge)}`}
+                        <Checkbox colorScheme="blue" aria-label={`Chọn ${feeTypes[charge.feeTypeCode]} · ${householdLabel(charge)}`}
                           isDisabled={!charge.issuanceCampaignId || issuing}
                           isChecked={selectedIds.includes(charge.id) && Boolean(charge.issuanceCampaignId)}
                           onChange={({ target }) => setSelectedIds((ids) => target.checked

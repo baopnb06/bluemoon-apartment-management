@@ -13,43 +13,42 @@ function AuthIllustration(props) {
   const { children, illustrationBackground } = props;
   // Chakra color mode
   return (
-    <Flex position='relative' h='max-content'>
+    <Flex position='relative' minH='100vh' w='100%' overflow='hidden'>
       <Flex
-        h={{
-          sm: "initial",
-          md: "unset",
-          lg: "100vh",
-          xl: "97vh",
-        }}
-        w='100%'
-        maxW={{ md: "66%", lg: "1313px" }}
-        mx='auto'
-        pt={{ sm: "50px", md: "0px" }}
-        px={{ lg: "30px", xl: "0px" }}
-        ps={{ xl: "70px" }}
+        position='relative'
+        zIndex='1'
+        minH='100vh'
+        w={{ base: '100%', lg: '50%' }}
+        mx={{ base: 'auto', lg: '0' }}
+        px={{ base: 5, md: 10, xl: 16 }}
+        py={{ base: 8, lg: 6 }}
         justifyContent='start'
         direction='column'>
         {children}
-        <Box
-          display={{ base: "none", md: "block" }}
+        <Box mt='auto' pt={6}>
+          <Footer />
+        </Box>
+      </Flex>
+      <Box
+        display={{ base: 'none', lg: 'block' }}
+        position='absolute'
+        top='0'
+        right='0'
+        w='50%'
+        h='100%'
+        minH='100vh'>
+        <Flex
+          bg={`url(${illustrationBackground})`}
+          justify='center'
+          align='center'
+          w='100%'
           h='100%'
           minH='100vh'
-          w={{ lg: "50vw", "2xl": "44vw" }}
-          position='absolute'
-          right='0px'>
-          <Flex
-            bg={`url(${illustrationBackground})`}
-            justify='center'
-            align='end'
-            w='100%'
-            h='100%'
-            bgSize='cover'
-            bgPosition='50%'
-            position='absolute'
-            borderBottomLeftRadius={{ lg: "120px", xl: "200px" }}></Flex>
-        </Box>
-        <Footer />
-      </Flex>
+          bgSize='cover'
+          bgPosition='center'
+          borderBottomLeftRadius={{ lg: '120px', xl: '200px' }}
+        />
+      </Box>
       <FixedPlugin />
     </Flex>
   );

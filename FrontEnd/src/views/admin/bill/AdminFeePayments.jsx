@@ -4,6 +4,7 @@ import {
   AlertDialogOverlay, Box, Button, FormControl, FormLabel, HStack, Input, Select, Table, Tbody, Td, Text,
   Th, Thead, Tr, useToast,
 } from '@chakra-ui/react';
+import { CompactId, EnumBadge, formatVnd } from 'utils/formatters';
 
 const API_BASE_URL = process.env.REACT_APP_API_BASE_URL;
 const authHeaders = () => ({ Authorization: `Bearer ${localStorage.getItem('token')}` });
@@ -11,7 +12,7 @@ const vietnamToday = () => new Intl.DateTimeFormat('sv-SE', {
   timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit',
 }).format(new Date());
 
-export default function AdminFeePayments() {
+export default function AdminFeePayments({ active = true, initialBill, onInitialized }) {
   const toast = useToast();
   const [target, setTarget] = useState('invoice');
   const [targetId, setTargetId] = useState('');
@@ -36,6 +37,24 @@ export default function AdminFeePayments() {
   const [lookingUp, setLookingUp] = useState(false);
   const [payers, setPayers] = useState([]);
   const payerRequest = useRef(0);
+  const lookupRequest = useRef(0);
+
+  useEffect(() => {
+    if (!initialBill) return;
+    payerRequest.current++;
+    lookupRequest.current++;
+    setTarget('bill');
+    setTargetId(String(initialBill.id));
+    setAmount(String(initialBill.amountDue ?? ''));
+    setPayerId('');
+    setPayers([]);
+    setLookup(null);
+    setLookupError('');
+    setLookingUp(false);
+    setReference('');
+    setMethod('CASH');
+    onInitialized?.();
+  }, [initialBill, onInitialized]);
 
   const loadHistory = useCallback(async () => {
     const response = await fetch(`${API_BASE_URL}/api/admin/payments`, { headers: authHeaders() });
@@ -49,9 +68,10 @@ export default function AdminFeePayments() {
   }, []);
 
   useEffect(() => {
+    if (!active) return;
     loadHistory();
     loadInvoices().catch((error) => toast({ title: 'Không tải được hóa đơn', description: error.message, status: 'error' }));
-  }, [loadHistory, loadInvoices, toast]);
+  }, [active, loadHistory, loadInvoices, toast]);
 
   const filteredInvoices = useMemo(() => {
     const query = invoiceSearch.trim().toLowerCase();
@@ -98,6 +118,7 @@ export default function AdminFeePayments() {
 
   async function findTransfer() {
     if (lookingUp || !statement.trim()) return;
+    const requestId = ++lookupRequest.current;
     setLookingUp(true);
     setLookup(null);
     setLookupError('');
@@ -110,6 +131,7 @@ export default function AdminFeePayments() {
         throw new Error(body?.detail || 'Không tìm được hóa đơn theo nội dung chuyển khoản.');
       }
       const invoice = await response.json();
+      if (requestId !== lookupRequest.current) return;
       setLookup(invoice);
       if (invoice.status === 'ISSUED') {
         setInvoices((items) => items.some((item) => item.id === invoice.id)
@@ -121,9 +143,9 @@ export default function AdminFeePayments() {
         await selectInvoice(String(invoice.id), paidOn, invoice);
       }
     } catch (error) {
-      setLookupError(error.message);
+      if (requestId === lookupRequest.current) setLookupError(error.message);
     } finally {
-      setLookingUp(false);
+      if (requestId === lookupRequest.current) setLookingUp(false);
     }
   }
 
@@ -213,7 +235,7 @@ export default function AdminFeePayments() {
             selectInvoice(event.target.value);
           }} placeholder="Chọn hóa đơn">
             {filteredInvoices.map((invoice) => <option key={invoice.id} value={invoice.id}>
-              {invoice.invoiceNumber} · {invoice.householdCode || 'Hộ'} · căn {invoice.apartmentNumber || '—'} · {Number(invoice.totalAmount).toLocaleString('vi-VN')} ₫
+              {invoice.invoiceNumber} · {invoice.householdCode || 'Hộ'} · căn {invoice.apartmentNumber || '—'} · {formatVnd(invoice.totalAmount)}
             </option>)}
           </Select>
           {!filteredInvoices.length && <Text fontSize="sm" color="gray.500" mt="1">Không có hóa đơn ISSUED phù hợp.</Text>}
@@ -221,11 +243,11 @@ export default function AdminFeePayments() {
         {displayedInvoice && <Box gridColumn={{ md: 'span 3' }} borderWidth="1px" borderRadius="md" p="3">
           <Text fontWeight="bold">{displayedInvoice.invoiceNumber} · {displayedInvoice.status}</Text>
           <Text>Hộ {displayedInvoice.householdCode} · Căn {displayedInvoice.apartmentNumber}</Text>
-          <Text>Tổng tiền {Number(displayedInvoice.totalAmount).toLocaleString('vi-VN')} ₫ · Nội dung {displayedInvoice.transferReference}</Text>
+          <Text>Tổng tiền {formatVnd(displayedInvoice.totalAmount)} · Nội dung {displayedInvoice.transferReference}</Text>
           {displayedInvoice.dueDate && <Text>Hạn nộp {displayedInvoice.dueDate}</Text>}
           {displayedInvoice.description && <Text>{displayedInvoice.description}</Text>}
           {displayedInvoice.bills?.map((bill) => <Text key={bill.id} fontSize="sm">
-            {bill.description || bill.feeTypeCode || bill.billType} · {Number(bill.amountDue).toLocaleString('vi-VN')} ₫
+            {bill.description || bill.feeTypeCode || bill.billType} · {formatVnd(bill.amountDue)}
           </Text>)}
           {displayedInvoice.status !== 'ISSUED' && <Text color="gray.600">Hóa đơn này không thể ghi nhận thanh toán.</Text>}
         </Box>}
@@ -253,9 +275,11 @@ export default function AdminFeePayments() {
       <FormControl><FormLabel>Phương thức</FormLabel><Select value={method} onChange={(event) => setMethod(event.target.value)}>
         <option value="CASH">Tiền mặt</option><option value="BANK_TRANSFER">Chuyển khoản đã xác minh</option>
       </Select></FormControl>
-      {method === 'BANK_TRANSFER' && <FormControl><FormLabel htmlFor="payment-bank-reference">Mã giao dịch ngân hàng</FormLabel>
-        <Input id="payment-bank-reference" value={reference} maxLength={128} onChange={(event) => setReference(event.target.value)} />
-      </FormControl>}
+      <FormControl isDisabled={method === 'CASH'}>
+        <FormLabel htmlFor="payment-bank-reference">Mã giao dịch ngân hàng</FormLabel>
+        <Input id="payment-bank-reference" value={reference} maxLength={128} placeholder="Nhập mã giao dịch ngân hàng"
+          onChange={(event) => setReference(event.target.value)} />
+      </FormControl>
       <Button type="submit" colorScheme="blue" isLoading={busy} alignSelf="end"
         isDisabled={!targetId || !payerId || !amount || !paidOn || paidOn > vietnamToday()}>Ghi nhận</Button>
       </Box>
@@ -267,7 +291,7 @@ export default function AdminFeePayments() {
           <AlertDialogHeader>Xác nhận chuyển khoản đã đối chiếu</AlertDialogHeader>
           <AlertDialogBody>
             <Text>Chỉ ghi nhận khi sao kê xác nhận đúng giao dịch cho hóa đơn {selectedInvoice?.invoiceNumber} của hộ {selectedInvoice?.householdCode}.</Text>
-            <Text>Số tiền {Number(confirmation?.amount).toLocaleString('vi-VN')} ₫ · Ngày nộp {confirmation?.paidOn}</Text>
+            <Text>Số tiền {formatVnd(confirmation?.amount)} · Ngày nộp {confirmation?.paidOn}</Text>
             <Text>Nội dung {selectedInvoice?.transferReference}{confirmation?.externalReference && ` · Mã ngân hàng ${confirmation.externalReference}`}</Text>
           </AlertDialogBody>
           <AlertDialogFooter>
@@ -278,15 +302,15 @@ export default function AdminFeePayments() {
       </AlertDialogOverlay>
     </AlertDialog>
     <Text fontSize="sm" color="gray.600" mt="3">Hóa đơn bắt buộc thanh toán toàn phần. Khoản tự nguyện có thể đóng nhiều lần.</Text>
-    {receipt && <Box mt="4" p="3" borderWidth="1px" borderRadius="md"><Text fontWeight="bold">Biên nhận: {receipt.receiptNumber}</Text>
-      <Text>Số tiền: {receipt.amount} · Ngày nộp: {receipt.paidAt?.slice(0, 10)}</Text>
+    {receipt && <Box mt="4" p="3" borderWidth="1px" borderRadius="md"><Text fontWeight="bold">Biên nhận: <CompactId value={receipt.receiptNumber} /></Text>
+      <Text>Số tiền: {formatVnd(receipt.amount)} · Ngày nộp: {receipt.paidAt?.slice(0, 10)}</Text>
       {receipt.externalReference && <Text>Mã giao dịch ngân hàng {receipt.externalReference}</Text>}
       <Text>Ghi nhận lúc {receipt.recordedAt?.replace('T', ' ').slice(0, 19)} (giờ Việt Nam)</Text>
     </Box>}
     <Text fontSize="lg" fontWeight="semibold" mt="6" mb="2">Giao dịch gần đây (tối đa 250)</Text>
     <Input mb="2" placeholder="Lọc biên nhận, loại đích hoặc mã đích" value={historyFilter} onChange={(event) => setHistoryFilter(event.target.value)} />
     <Box overflowX="auto"><Table size="sm"><Thead><Tr><Th>Biên nhận</Th><Th>Đích</Th><Th isNumeric>Số tiền</Th><Th>Phương thức</Th><Th>Ngày nộp</Th><Th>Ghi nhận lúc</Th></Tr></Thead>
-      <Tbody>{history.filter((item) => `${item.receiptNumber} ${item.targetType} ${item.targetId}`.toLowerCase().includes(historyFilter.toLowerCase())).map((item, index) => <Tr key={`${item.receiptNumber}-${index}`}><Td>{item.receiptNumber}</Td><Td>{item.targetType} #{item.targetId}</Td><Td isNumeric>{item.amount}</Td><Td>{item.method}</Td><Td>{item.paidAt?.slice(0, 10)}</Td><Td>{item.recordedAt?.replace('T', ' ').slice(0, 19) || '—'}</Td></Tr>)}</Tbody>
+      <Tbody>{history.filter((item) => `${item.receiptNumber} ${item.targetType} ${item.targetId}`.toLowerCase().includes(historyFilter.toLowerCase())).map((item, index) => <Tr key={`${item.receiptNumber}-${index}`}><Td whiteSpace="nowrap"><CompactId value={item.receiptNumber} /></Td><Td whiteSpace="nowrap">{item.targetType} #{item.targetId}</Td><Td isNumeric whiteSpace="nowrap">{formatVnd(item.amount)}</Td><Td><EnumBadge value={item.method} /></Td><Td whiteSpace="nowrap">{item.paidAt?.slice(0, 10)}</Td><Td whiteSpace="nowrap">{item.recordedAt?.replace('T', ' ').slice(0, 19) || '—'}</Td></Tr>)}</Tbody>
     </Table></Box>
   </Box>;
 }

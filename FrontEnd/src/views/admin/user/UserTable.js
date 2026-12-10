@@ -52,6 +52,7 @@ import UserModal from './UserModal';
 import UserFilterModal from './FilterModal';
 import NotificationModal from './NotifModal';
 import columnsIcon from './IconButton';
+import { EnumBadge } from 'utils/formatters';
 
 const columnHelper = createColumnHelper();
 const API_BASE_URL = process.env.REACT_APP_API_BASE_URL;
@@ -61,7 +62,7 @@ const activateAccount = async (globalId, toast) => {
       const token = localStorage.getItem('token');
       if (!token) {
           console.log('Authentication failed: No token found!');
-          return;
+          return false;
       }
 
       const response = await axios.post(
@@ -83,7 +84,9 @@ const activateAccount = async (globalId, toast) => {
               duration: 2000,
               isClosable: true,
           });
+          return true;
       }
+      return false;
   } catch (error) {
       console.error('Error activating account.');
       toast({
@@ -93,6 +96,7 @@ const activateAccount = async (globalId, toast) => {
           duration: 2000,
           isClosable: true,
       });
+      return false;
   }
 };
 
@@ -101,7 +105,7 @@ const deactivateAccount = async (globalId, toast) => {
       const token = localStorage.getItem('token');
       if (!token) {
           console.log('Authentication failed: No token found!');
-          return;
+          return false;
       }
 
       const response = await axios.post(
@@ -123,7 +127,9 @@ const deactivateAccount = async (globalId, toast) => {
               duration: 2000,
               isClosable: true,
           });
+          return true;
       }
+      return false;
   } catch (error) {
       console.error('Error deactivating account.');
       toast({
@@ -133,6 +139,7 @@ const deactivateAccount = async (globalId, toast) => {
           duration: 2000,
           isClosable: true,
       });
+      return false;
   }
 };
 
@@ -435,7 +442,7 @@ const generateColumns = (
                           <Flex
                               align="center"
                               cursor={isAdmin ? 'not-allowed' : 'pointer'}
-                              onClick={() => {
+                              onClick={async () => {
                                   if (isAdmin) {
                                       toast({
                                           title: 'Action blocked!',
@@ -446,12 +453,12 @@ const generateColumns = (
                                       });
                                       return;
                                   }
-                                  if (cellValue) {
-                                      deactivateAccount(row.id, toast);
-                                  } else {
-                                      activateAccount(row.id, toast);
+                                  const succeeded = cellValue
+                                      ? await deactivateAccount(row.id, toast)
+                                      : await activateAccount(row.id, toast);
+                                  if (succeeded) {
+                                      toggleStatus(row.id, accessor, setOriginalData, setData, tableData, toast);
                                   }
-                                  toggleStatus(row.id, accessor, setOriginalData, setData, tableData, toast);
                               }}
                           >
                               <IconButton
@@ -471,11 +478,13 @@ const generateColumns = (
                                   isDisabled={isAdmin}
                               />
                               <Text color={textColor} fontSize="sm" fontWeight="700">
-                                  {cellValue ? 'Activated' : 'Unactivated'}
+                                  {cellValue ? 'Đang hoạt động' : 'Ngừng hoạt động'}
                               </Text>
                           </Flex>
                       );
                   }
+
+                  if (accessor === 'role' || accessor === 'status') return <EnumBadge value={cellValue} />;
 
                   return (
                       <Text color={textColor} fontSize="sm" fontWeight="700">
@@ -914,6 +923,8 @@ export default function ColumnTable({ tableData, columnsConfig, refreshData }) {
                       leftIcon={<FiPlus />}
                       variant="darkBrand"
                       color="white"
+                      _hover={{ bg: 'brand.800', color: 'white' }}
+                      _disabled={{ bg: 'brand.900', color: 'white', opacity: 0.55, cursor: 'not-allowed' }}
                       fontSize="sm"
                       fontWeight="500"
                       borderRadius="10px"
@@ -935,12 +946,14 @@ export default function ColumnTable({ tableData, columnsConfig, refreshData }) {
                           });
                       }}
                   >
-                      New Account
+                      Tạo tài khoản
                   </Button>
                   <Button
                       leftIcon={isAllSelected ? <FiXSquare /> : <FiCheckSquare />}
                       variant="darkBrand"
                       color="white"
+                      _hover={{ bg: 'brand.800', color: 'white' }}
+                      _disabled={{ bg: 'brand.900', color: 'white', opacity: 0.55, cursor: 'not-allowed' }}
                       fontSize="sm"
                       fontWeight="500"
                       borderRadius="10px"
@@ -948,38 +961,44 @@ export default function ColumnTable({ tableData, columnsConfig, refreshData }) {
                       py="5px"
                       onClick={handleToggleSelectAll}
                   >
-                      {isAllSelected ? 'Deselect All' : 'Select All'}
+                      {isAllSelected ? 'Bỏ chọn tất cả' : 'Chọn tất cả'}
                   </Button>
                   <Button
                       leftIcon={<FiUserCheck />}
                       variant="darkBrand"
                       color="white"
+                      _hover={{ bg: 'brand.800', color: 'white' }}
+                      _disabled={{ bg: 'brand.900', color: 'white', opacity: 0.55, cursor: 'not-allowed' }}
                       fontSize="sm"
                       fontWeight="500"
                       borderRadius="10px"
                       px="15px"
                       py="5px"
+                        isDisabled={selectedRows.length === 0}
                       onClick={handleBatchActivate}
                   >
-                      Activate
+                      Kích hoạt
                   </Button>
                   <Button
                       leftIcon={<FiTrash2 />}
                       variant="darkBrand"
                       color="white"
+                      _hover={{ bg: 'brand.800', color: 'white' }}
+                      _disabled={{ bg: 'brand.900', color: 'white', opacity: 0.55, cursor: 'not-allowed' }}
                       fontSize="sm"
                       fontWeight="500"
                       borderRadius="10px"
                       px="15px"
                       py="5px"
+                        isDisabled={selectedRows.length === 0}
                       onClick={handleBatchDeactivate}
                   >
-                      Deactivate
+                      Ngừng hoạt động
                   </Button>
               </Flex>
               <Box w={{ base: '100%', md: '300px' }}>
                   <Input
-                      placeholder="Search by username..."
+                      placeholder="Tìm theo tên đăng nhập..."
                       onChange={(e) => debouncedSetSearch(e.target.value)}
                       size="sm"
                       bg="whiteAlpha.800"
@@ -1003,7 +1022,7 @@ export default function ColumnTable({ tableData, columnsConfig, refreshData }) {
                       </Flex>
                   ) : (
                       <>
-                          <Table variant="simple" color="gray.500" mb="24px" mt="12px">
+                          <Box overflowX="auto" w="100%"><Table variant="simple" color="gray.500" mb="24px" mt="12px" minW="900px">
                               <Thead>
                                   {table.getHeaderGroups().map((headerGroup) => (
                                       <Tr key={headerGroup.id}>
@@ -1039,7 +1058,7 @@ export default function ColumnTable({ tableData, columnsConfig, refreshData }) {
                                                   key={cell.id}
                                                   fontSize={{ sm: '14px' }}
                                                   minW={{ sm: '150px', md: '200px', lg: 'auto' }}
-                                                  borderColor="transparent"
+                                                  borderColor={borderColor}
                                               >
                                                   {flexRender(
                                                       cell.column.columnDef.cell,
@@ -1050,7 +1069,7 @@ export default function ColumnTable({ tableData, columnsConfig, refreshData }) {
                                       </Tr>
                                   ))}
                               </Tbody>
-                          </Table>
+                          </Table></Box>
                           <Flex justifyContent="center" mt={4} mb={4}>
                               <Button
                                   onClick={() => setCurrentPage((prev) => Math.max(prev - 1, 1))}
@@ -1059,7 +1078,7 @@ export default function ColumnTable({ tableData, columnsConfig, refreshData }) {
                                   size="sm"
                                   variant="outline"
                               >
-                                  Previous
+                                  Trước
                               </Button>
                               {[...Array(totalPages)].map((_, index) => (
                                   <Button
@@ -1081,7 +1100,7 @@ export default function ColumnTable({ tableData, columnsConfig, refreshData }) {
                                   size="sm"
                                   variant="outline"
                               >
-                                  Next
+                                  Sau
                               </Button>
                           </Flex>
                       </>
@@ -1108,21 +1127,21 @@ export default function ColumnTable({ tableData, columnsConfig, refreshData }) {
           <Modal isOpen={isActivateModalOpen} onClose={onActivateModalClose}>
               <ModalOverlay />
               <ModalContent>
-                  <ModalHeader>Confirm Activation</ModalHeader>
+                      <ModalHeader>Xác nhận kích hoạt</ModalHeader>
                   <ModalCloseButton />
                   <ModalBody>
-                      Are you sure you want to activate {selectedRows.length} users?
+                      Kích hoạt {selectedRows.length} tài khoản đã chọn?
                   </ModalBody>
                   <ModalFooter>
                       <Button variant="ghost" mr={3} onClick={onActivateModalClose}>
-                          Cancel
+                          Hủy
                       </Button>
                       <Button
                           bg="gray.700"
                           color="white"
                           onClick={confirmBatchActivate}
                       >
-                          Activate
+                          Kích hoạt
                       </Button>
                   </ModalFooter>
               </ModalContent>
@@ -1131,21 +1150,21 @@ export default function ColumnTable({ tableData, columnsConfig, refreshData }) {
           <Modal isOpen={isDeactivateModalOpen} onClose={onDeactivateModalClose}>
               <ModalOverlay />
               <ModalContent>
-                  <ModalHeader>Confirm Deactivation</ModalHeader>
+                      <ModalHeader>Xác nhận ngừng hoạt động</ModalHeader>
                   <ModalCloseButton />
                   <ModalBody>
-                      Are you sure you want to deactivate {selectedRows.length} users?
+                      Ngừng hoạt động {selectedRows.length} tài khoản đã chọn?
                   </ModalBody>
                   <ModalFooter>
                       <Button variant="ghost" mr={3} onClick={onDeactivateModalClose}>
-                          Cancel
+                          Hủy
                       </Button>
                       <Button
                           bg="gray.700"
                           color="white"
                           onClick={confirmBatchDeactivate}
                       >
-                          Deactivate
+                          Ngừng hoạt động
                       </Button>
                   </ModalFooter>
               </ModalContent>
@@ -1154,10 +1173,10 @@ export default function ColumnTable({ tableData, columnsConfig, refreshData }) {
           <Modal isOpen={isNotifyModalOpen} onClose={onNotifyModalClose}>
               <ModalOverlay />
               <ModalContent>
-                  <ModalHeader>Confirm Notification</ModalHeader>
+                      <ModalHeader>Xác nhận gửi thông báo</ModalHeader>
                   <ModalCloseButton />
                   <ModalBody>
-                      Are you sure you want to send notifications to {selectedRows.length} users?
+                      Gửi thông báo cho {selectedRows.length} tài khoản đã chọn?
                   </ModalBody>
                   <ModalFooter>
                       <Button variant="ghost" mr={3} onClick={onNotifyModalClose}>

@@ -4,6 +4,7 @@ import {
   ModalCloseButton, ModalContent, ModalFooter, ModalHeader, ModalOverlay, Select, Stack, Textarea,
 } from '@chakra-ui/react';
 import api from 'services/apiConfig';
+import SearchableHouseholdInput from 'components/fields/SearchableHouseholdInput';
 
 const initialFields = { householdId: '', description: '', billType: '', amount: '', dueDate: '' };
 
@@ -76,17 +77,10 @@ export default function ApartmentChargeDialog({ isOpen, onClose, onIssued }) {
         <ModalBody>
           <Stack spacing={4}>
             {(error || loadError) && <Alert status="error" role="alert"><AlertIcon />{error || loadError}</Alert>}
-            <FormControl isRequired>
-              <FormLabel htmlFor="apartment-charge-household">Căn hộ và hộ gia đình</FormLabel>
-              <Select id="apartment-charge-household" value={fields.householdId} onChange={change('householdId')}
-                placeholder={loading ? 'Đang tải danh sách…' : 'Chọn căn hộ'} isDisabled={busy || loading || !!loadError}>
-                {households.map((household) => (
-                  <option key={household.householdId} value={household.householdId}>
-                    {household.apartmentNumber} · {household.householdCode}
-                  </option>
-                ))}
-              </Select>
-            </FormControl>
+            <SearchableHouseholdInput id="apartment-charge-household" label="Căn hộ và hộ gia đình" isRequired
+              value={fields.householdId} options={households} placeholder={loading ? 'Đang tải danh sách…' : 'Chọn căn hộ'}
+              isDisabled={busy || loading || !!loadError}
+              onChange={(householdId) => { setFields((previous) => ({ ...previous, householdId })); setError(''); }} />
             <FormControl isRequired>
               <FormLabel htmlFor="apartment-charge-description">Mô tả khoản thu</FormLabel>
               <Textarea id="apartment-charge-description" value={fields.description} onChange={change('description')} maxLength={255} />

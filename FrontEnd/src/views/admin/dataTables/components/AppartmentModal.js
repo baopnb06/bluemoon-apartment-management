@@ -47,6 +47,12 @@ const AppartmentModal = ({ isOpen, onClose, mode, userData, onSubmit, error }) =
     const { name, value } = e.target;
     setFormData((prev) => ({ ...prev, [name]: value }));
   };
+  const canSave = mode === 'create' || mode === 'edit'
+    ? Boolean(formData.apartmentNumber?.trim())
+      && /^[1-9][0-9]*$/.test(String(formData.roomNumber ?? ''))
+      && Number.isInteger(Number(formData.floor)) && Number(formData.floor) >= 1
+      && Number.isFinite(Number(formData.area)) && Number(formData.area) >= 10
+    : true;
 
   return (
     <Modal isOpen={isOpen} onClose={onClose} size="5xl">
@@ -107,6 +113,9 @@ const AppartmentModal = ({ isOpen, onClose, mode, userData, onSubmit, error }) =
                     </FormLabel>
                     <Input
                       name="roomNumber"
+                      type="number"
+                      min={1}
+                      step={1}
                       isRequired={true}
                       variant="auth"
                       fontSize="sm"
@@ -137,6 +146,9 @@ const AppartmentModal = ({ isOpen, onClose, mode, userData, onSubmit, error }) =
                 </FormLabel>
                 <Input
                   name="floor"
+                  type="number"
+                  min={1}
+                  step={1}
                   isRequired={true}
                   variant="auth"
                   fontSize="sm"
@@ -161,6 +173,9 @@ const AppartmentModal = ({ isOpen, onClose, mode, userData, onSubmit, error }) =
                 </FormLabel>
                 <Input
                   name="area"
+                  type="number"
+                  min={10}
+                  step="any"
                   isRequired={true}
                   variant="auth"
                   fontSize="sm"
@@ -206,6 +221,7 @@ const AppartmentModal = ({ isOpen, onClose, mode, userData, onSubmit, error }) =
               borderRadius="10px"
               px="15px"
               py="5px"
+              isDisabled={!canSave}
               onClick={() => onSubmit(formData)}
             >
               Save

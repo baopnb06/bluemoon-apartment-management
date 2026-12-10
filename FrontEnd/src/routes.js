@@ -49,7 +49,7 @@ import ResidentRequestsPage from 'views/user/requests';
 // Admin routes
 export const adminRoutes = [
   {
-    name: 'Admin Main Dashboard',
+    name: 'Tổng quan',
     layout: '/admin',
     path: '/data-tables',
     icon: (
@@ -64,14 +64,14 @@ export const adminRoutes = [
     secondary: true,
   },
   {
-    name: 'Profile',
+    name: 'Hồ sơ',
     layout: '/admin',
     path: '/profile',
     icon: <Icon as={MdPerson} width="20px" height="20px" color="inherit" />,
     component: <Profile />,
   },
   {
-    name: 'Apartment Management',
+    name: 'Quản lý căn hộ',
     layout: '/admin',
     path: '/apartment',
     icon: <Icon as={MdHome} width="20px" height="20px" color="inherit" />,
@@ -92,14 +92,14 @@ export const adminRoutes = [
     component: <AdminResidents />,
   },
   {
-    name: 'Resident Management',
+    name: 'Quản lý tài khoản',
     layout: '/admin',
     path: '/resident',
     icon: <Icon as={MdPeople} width="20px" height="20px" color="inherit" />,
     component: <UserTable />,
   },
   {
-    name: 'Bill Management',
+    name: 'Quản lý khoản thu',
     layout: '/admin',
     path: '/bill',
     icon: <Icon as={MdReceiptLong} width="20px" height="20px" color="inherit" />,
@@ -113,21 +113,21 @@ export const adminRoutes = [
     component: <AdminVehicles />,
   },
   {
-    name: 'Quản lý đỗ xe',
+    name: 'Quản lý bãi đỗ xe',
     layout: '/admin',
     path: '/parking',
     icon: <Icon as={MdLocalParking} width="20px" height="20px" color="inherit" />,
     component: <AdminParking />,
   },
   {
-    name: 'Điện, nước và Internet',
+    name: 'Điện, nước & Internet',
     layout: '/admin',
     path: '/utilities',
     icon: <Icon as={MdElectricalServices} width="20px" height="20px" color="inherit" />,
     component: <AdminUtilities />,
   },
   {
-    name: 'Fee Campaigns',
+    name: 'Đợt thu phí',
     layout: '/admin',
     path: '/fee-campaigns',
     icon: <Icon as={MdAttachMoney} width="20px" height="20px" color="inherit" />,
@@ -145,14 +145,14 @@ export const adminRoutes = [
 // User routes
 export const userRoutes = [
     {
-    name: 'User Profile',
+    name: 'Hồ sơ',
     layout: '/user',
     path: '/profile-user',
     icon: <Icon as={MdPerson} width="20px" height="20px" color="inherit" />,
     component: <UserProfile />,
   },
   {
-    name: 'User Homepage',
+    name: 'Trang chủ',
     layout: '/user',
     path: '/profile',
     icon: <Icon as={MdPerson} width="20px" height="20px" color="inherit" />,
@@ -166,7 +166,7 @@ export const userRoutes = [
     component: <ResidentBillingPortal key="resident-payment" initialTab={1} />,
   },
   {
-    name: 'Khoản thu & Thông báo',
+    name: 'Khoản thu & thông báo',
     layout: '/user',
     path: '/billing',
     icon: <Icon as={MdNotifications} width="20px" height="20px" color="inherit" />,
@@ -184,7 +184,7 @@ export const userRoutes = [
 // Auth routes
 export const authRoutes = [
   {
-    name: 'Sign In',
+    name: 'Đăng nhập',
     layout: '/auth',
     path: '/sign-in',
     icon: <Icon as={MdLock} width="20px" height="20px" color="inherit" />,

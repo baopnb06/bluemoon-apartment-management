@@ -18,18 +18,18 @@ public class ApartmentDTO {
     private String apartmentNumber;
 
     @NotBlank(message = "Số phòng là cần thiết")
-    @Min(value = 1, message = "vui lòng nhập vào số phòng hợp")
+    @Pattern(regexp = "^[1-9][0-9]*$", message = "Số phòng phải là số nguyên lớn hơn 0")
     private String roomNumber;
 
-    @NotBlank(message = "Số tầng là cần thiết")
+    @NotNull(message = "Số tầng là cần thiết")
     @Min(value = 1, message = "vui lòng nhập vào số tầng hợp lệ")
     private Integer floor;
 
-    @NotBlank(message = "Diện tích là cần thiết")
-    @Min(value = 10, message = "vui lòng nhập vào diện tích hợp lệ")
+    @NotNull(message = "Diện tích là cần thiết")
+    @DecimalMin(value = "10.0", message = "Diện tích phải từ 10 m² trở lên")
     private Double area;
 
-    @NotBlank(message = "Trạng thái l cần thiết")
+    @NotNull(message = "Trạng thái là cần thiết")
     private ApartmentStatus status;
 
     private ApartmentType type;

@@ -17,6 +17,7 @@ import {
   TabPanel,
   TabPanels,
   Table,
+  TableContainer,
   Tabs,
   Tbody,
   Td,
@@ -39,6 +40,7 @@ import FeeTypeModal from './FeeTypeModal';
 import FeeCampaignModal from './FeeCampaignModal';
 import CampaignDetailModal from './CampaignDetailModal';
 import CampaignPreviewModal from './CampaignPreviewModal';
+import { EnumBadge, formatVnd } from 'utils/formatters';
 
 const STATUS_COLOR = {
   DRAFT: 'gray',
@@ -47,16 +49,12 @@ const STATUS_COLOR = {
   CANCELLED: 'red',
 };
 
-const formatVnd = (value) => {
-  if (value == null) return '—';
-  return `${Number(value).toLocaleString('vi-VN')} đ`;
-};
-
 export default function FeeCampaignManagement() {
   const toast = useToast();
   const cardBg = useColorModeValue('white', 'navy.800');
 
   const [feeTypes, setFeeTypes] = useState([]);
+  const feeTypeNames = new Map(feeTypes.map((feeType) => [feeType.code, feeType.name]));
   const [loadingTypes, setLoadingTypes] = useState(false);
 
   const [campaigns, setCampaigns] = useState([]);
@@ -168,8 +166,8 @@ export default function FeeCampaignManagement() {
       <Card bg={cardBg} p={5}>
         <Tabs colorScheme="brand" variant="enclosed">
           <TabList>
-            <Tab fontWeight="600">Đợt thu phí (fee_campaigns)</Tab>
-            <Tab fontWeight="600">Loại phí (fee_types)</Tab>
+            <Tab fontWeight="600">Đợt thu phí</Tab>
+            <Tab fontWeight="600">Loại phí</Tab>
           </TabList>
 
           <TabPanels>
@@ -209,10 +207,10 @@ export default function FeeCampaignManagement() {
                     value={filterStatus}
                     onChange={(e) => setFilterStatus(e.target.value)}
                   >
-                    <option value="DRAFT">DRAFT</option>
-                    <option value="OPEN">OPEN</option>
-                    <option value="CLOSED">CLOSED</option>
-                    <option value="CANCELLED">CANCELLED</option>
+                    <option value="DRAFT">Bản nháp</option>
+                    <option value="OPEN">Đang mở</option>
+                    <option value="CLOSED">Đã đóng</option>
+                    <option value="CANCELLED">Đã hủy</option>
                   </Select>
                   <Input
                     w="220px"
@@ -242,8 +240,8 @@ export default function FeeCampaignManagement() {
                   Chưa có đợt thu nào phù hợp bộ lọc.
                 </Text>
               ) : (
-                <Box overflowX="auto">
-                  <Table size="sm" variant="simple">
+                <TableContainer overflowX="auto" w="100%">
+                  <Table size="sm" variant="simple" minW="1100px">
                     <Thead>
                       <Tr>
                         <Th>Mã đợt</Th>
@@ -260,24 +258,24 @@ export default function FeeCampaignManagement() {
                     <Tbody>
                       {campaigns.map((campaign) => (
                         <Tr key={campaign.id}>
-                          <Td fontWeight="600">{campaign.campaignCode}</Td>
+                          <Td fontWeight="600" whiteSpace="nowrap">{campaign.campaignCode}</Td>
                           <Td>{campaign.name}</Td>
-                          <Td>{campaign.feeTypeCode}</Td>
-                          <Td>{campaign.billingMonth}</Td>
-                          <Td>{campaign.dueDate || '—'}</Td>
-                          <Td isNumeric>{formatVnd(campaign.unitPrice)}</Td>
-                          <Td isNumeric>
+                          <Td><EnumBadge value={campaign.feeTypeCode} label={feeTypeNames.get(campaign.feeTypeCode)} /></Td>
+                          <Td whiteSpace="nowrap">{campaign.billingMonth}</Td>
+                          <Td whiteSpace="nowrap">{campaign.dueDate || '—'}</Td>
+                          <Td isNumeric whiteSpace="nowrap">{formatVnd(campaign.unitPrice)}</Td>
+                          <Td isNumeric whiteSpace="nowrap">
                             {campaign.obligation === 'VOLUNTARY'
                               ? `${campaign.billCount} hộ tham gia`
                               : `${campaign.billCount} bill (${formatVnd(campaign.totalAmountDue)})`}
                           </Td>
                           <Td>
                             <Badge colorScheme={STATUS_COLOR[campaign.status] || 'gray'}>
-                              {campaign.status}
+                              {campaign.status === 'OPEN' ? 'Đang mở' : campaign.status === 'CLOSED' ? 'Đã đóng' : campaign.status === 'DRAFT' ? 'Bản nháp' : 'Đã hủy'}
                             </Badge>
                           </Td>
                           <Td>
-                            <HStack spacing={2}>
+                            <HStack spacing={2} minW="max-content" whiteSpace="nowrap">
                               <Button
                                 size="xs"
                                 variant="outline"
@@ -322,7 +320,7 @@ export default function FeeCampaignManagement() {
                                 <>
                                   {campaign.calculationBasis === 'AREA' && (
                                     <Button size="xs" colorScheme="brand" onClick={() => setPreviewCampaign(campaign)}>
-                                      Preview / Phát hành
+                                      Xem trước / Phát hành
                                     </Button>
                                   )}
                                   <Button
@@ -350,7 +348,7 @@ export default function FeeCampaignManagement() {
                       ))}
                     </Tbody>
                   </Table>
-                </Box>
+                </TableContainer>
               )}
 
               {totalPages > 1 && (
@@ -404,12 +402,10 @@ export default function FeeCampaignManagement() {
                         <Tr key={ft.code}>
                           <Td fontWeight="600">{ft.code}</Td>
                           <Td>{ft.name}</Td>
-                          <Td>{ft.obligation}</Td>
-                          <Td>{ft.calculationBasis}</Td>
+                          <Td><EnumBadge value={ft.obligation} /></Td>
+                          <Td>{ft.calculationBasis === 'AREA' ? 'Theo diện tích' : ft.calculationBasis === 'FIXED' ? 'Mức cố định' : ft.calculationBasis}</Td>
                           <Td>
-                            <Badge colorScheme={ft.active ? 'green' : 'gray'}>
-                              {ft.active ? 'ACTIVE' : 'INACTIVE'}
-                            </Badge>
+                            <EnumBadge value={ft.active ? 'ACTIVE' : 'INACTIVE'} />
                           </Td>
                           <Td>{ft.description || '—'}</Td>
                           <Td>

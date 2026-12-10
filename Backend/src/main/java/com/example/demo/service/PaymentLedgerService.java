@@ -129,20 +129,29 @@ public class PaymentLedgerService {
         if (retry != null) return retry;
         if (bill.getObligation() != FeeObligation.VOLUNTARY || bill.getBillingInvoiceId() != null)
             throw new IllegalStateException("Chỉ bill tự nguyện độc lập được thanh toán trực tiếp");
+        boolean payable = canRecordVoluntaryBill(bill);
         if (bill.getCalculationBasis() == CalculationBasis.OPEN_CONTRIBUTION) {
-            if (bill.getAmountDue() != null
-                    || (bill.getStatus() != BillStatus.UNPAID && bill.getStatus() != BillStatus.PAID)) {
+            if (!payable) {
                 throw new IllegalStateException("Khoản đóng góp không ở trạng thái nhận thanh toán.");
             }
             if (bill.getHouseholdId() == null || !memberships.existsCurrentMembership(
                     bill.getHouseholdId(), r.payerResidentId(), payerDate)) {
                 throw new IllegalArgumentException("Người nộp phải thuộc hộ tham gia vào ngày nộp.");
             }
-        } else if (bill.getStatus() != BillStatus.UNPAID || amountOf(bill).compareTo(r.amount()) != 0) {
+        } else if (!payable || amountOf(bill).compareTo(r.amount()) != 0) {
             throw new IllegalArgumentException("Bill cũ phải chưa thanh toán và số tiền phải khớp chính xác.");
         }
         bill.setStatus(BillStatus.PAID);
         return null;
+    }
+
+    static boolean canRecordVoluntaryBill(Bill bill) {
+        if (bill.getObligation() != FeeObligation.VOLUNTARY || bill.getBillingInvoiceId() != null) return false;
+        if (bill.getCalculationBasis() == CalculationBasis.OPEN_CONTRIBUTION) {
+            return bill.getAmountDue() == null
+                    && (bill.getStatus() == BillStatus.UNPAID || bill.getStatus() == BillStatus.PAID);
+        }
+        return bill.getStatus() == BillStatus.UNPAID;
     }
 
     @Transactional(readOnly = true)

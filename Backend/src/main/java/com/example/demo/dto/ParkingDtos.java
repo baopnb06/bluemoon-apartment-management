@@ -20,7 +20,7 @@ public final class ParkingDtos {
     public record PageResult<T>(List<T> items, int page, int totalPages, long totalElements) {}
 
     public record LotRequest(
-            @NotBlank String lotCode,
+            @NotBlank @Pattern(regexp = "^(?!-[0-9]+$).+$", message = "Mã vị trí không được là số âm") String lotCode,
             @NotBlank @Pattern(regexp = "MOTORBIKE|CAR") String vehicleType,
             @NotBlank @Pattern(regexp = "AVAILABLE|OUT_OF_SERVICE") String status,
             String location
