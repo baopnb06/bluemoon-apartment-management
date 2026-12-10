@@ -16,6 +16,7 @@ export default function ForgotPassword() {
 
   async function requestCode(event) {
     event.preventDefault();
+    if (busy) return;
     setError('');
     setBusy(true);
     try {
@@ -29,7 +30,7 @@ export default function ForgotPassword() {
           : 'Could not request a code. Check your username and try again.');
         return;
       }
-      navigate('/auth/verify-forgot-password', { state: { username } });
+      navigate('/auth/verify-forgot-password', { state: { username, requestedAt: Date.now() } });
     } catch {
       setError('Could not connect. Try again.');
     } finally {

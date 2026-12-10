@@ -31,7 +31,7 @@ public final class InvoiceDtos {
                               Long apartmentId, String apartmentNumber, InvoiceStatus status,
                               String totalAmount, Long payerResidentId, String payerResidentName,
                               String description, LocalDateTime createdAt,
-                              LocalDate dueDate, List<BillItem> bills) {}
+                              LocalDate dueDate, List<BillItem> bills, String transferReference) {}
     public record HouseholdOption(Long id, Long apartmentId, String householdCode, String apartmentNumber) {}
     public record PayerOption(Long id, String fullName, String email, boolean defaultPayer) {}
 }

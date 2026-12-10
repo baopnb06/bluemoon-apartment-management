@@ -37,11 +37,14 @@ public class PaymentLedgerService {
     private final BillRepository bills;
     private final ResidentRepository residents;
     private final MembershipRepository memberships;
+    private final NotificationService notifications;
 
     public PaymentLedgerService(PaymentRepository payments, InvoiceRepository invoices, BillRepository bills,
-                                ResidentRepository residents, MembershipRepository memberships) {
+                                ResidentRepository residents, MembershipRepository memberships,
+                                NotificationService notifications) {
         this.payments = payments; this.invoices = invoices; this.bills = bills;
         this.residents = residents; this.memberships = memberships;
+        this.notifications = notifications;
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
@@ -75,7 +78,14 @@ public class PaymentLedgerService {
         LocalDate payerDate = p.getPaidAt().toLocalDate();
         Payment retryAfterLock = r.invoiceId() != null ? recordInvoice(r, payerDate) : recordVoluntaryBill(r, payerDate);
         if (retryAfterLock != null) return retryAfterLock;
-        return payments.save(p);
+        Payment recorded = payments.save(p);
+        if (r.invoiceId() != null && r.channel() == PaymentChannel.TRANSFER) {
+            notifications.createNotification(r.payerResidentId(),
+                    "Ban quản trị đã xác nhận chuyển khoản " + InvoiceTransferReference.forInvoice(r.invoiceId())
+                            + ". Biên nhận " + recorded.getReceiptNumber() + ".",
+                    "Payment: " + recorded.getReceiptNumber(), "/user/billing");
+        }
+        return recorded;
     }
 
     private Payment recordInvoice(RecordPaymentRequest r, LocalDate payerDate) {
@@ -85,14 +95,8 @@ public class PaymentLedgerService {
         if (retry != null) return retry;
         if (invoice.getStatus() == InvoiceStatus.PAID)
             throw new IllegalStateException("Invoice đã được thanh toán; hãy dùng idempotency key của giao dịch gốc để retry");
-        if (invoice.getStatus() != InvoiceStatus.ISSUED || invoiceBills.isEmpty()) throw new IllegalStateException("Invoice chưa ISSUED hoặc không có bill");
-        BigDecimal total = BigDecimal.ZERO;
-        for (Bill bill : invoiceBills) {
-            if (bill.getStatus() != BillStatus.UNPAID || bill.getObligation() != FeeObligation.MANDATORY)
-                throw new IllegalStateException("Invoice có bill không hợp lệ hoặc đã thanh toán");
-            total = total.add(amountOf(bill));
-        }
-        if (total.compareTo(invoice.getTotalAmount()) != 0 || total.compareTo(r.amount()) != 0)
+        BigDecimal total = payableInvoiceTotal(invoice, invoiceBills);
+        if (total.compareTo(r.amount()) != 0)
             throw new IllegalArgumentException("Số tiền phải khớp chính xác tổng Invoice: " + total.toPlainString());
         boolean invoicePayer = r.payerResidentId().equals(invoice.getPayerResidentId());
         if (!invoicePayer && invoice.getHouseholdId() != null && !memberships.existsCurrentMembership(
@@ -103,6 +107,20 @@ public class PaymentLedgerService {
         invoice.setStatus(InvoiceStatus.PAID);
         invoiceBills.forEach(b -> b.setStatus(BillStatus.PAID));
         return null;
+    }
+
+    static BigDecimal payableInvoiceTotal(Invoice invoice, List<Bill> invoiceBills) {
+        if (invoice.getStatus() != InvoiceStatus.ISSUED || invoiceBills.isEmpty())
+            throw new IllegalStateException("Invoice chưa ISSUED hoặc không có bill");
+        BigDecimal total = BigDecimal.ZERO;
+        for (Bill bill : invoiceBills) {
+            if (bill.getStatus() != BillStatus.UNPAID || bill.getObligation() != FeeObligation.MANDATORY)
+                throw new IllegalStateException("Invoice có bill không hợp lệ hoặc đã thanh toán");
+            total = total.add(amountOf(bill));
+        }
+        if (total.compareTo(invoice.getTotalAmount()) != 0)
+            throw new IllegalArgumentException("Số tiền phải khớp chính xác tổng Invoice: " + total.toPlainString());
+        return total;
     }
 
     private Payment recordVoluntaryBill(RecordPaymentRequest r, LocalDate payerDate) {

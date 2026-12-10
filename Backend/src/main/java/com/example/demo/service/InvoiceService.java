@@ -194,7 +194,8 @@ public class InvoiceService {
                 apartment == null ? null : apartment.getApartmentNumber(), invoice.getStatus(),
                 invoice.getTotalAmount().toPlainString(), invoice.getPayerResidentId(), invoice.getResidentNameSnapshot(),
                 invoice.getDescription(), invoice.getCreatedAt(), invoice.getDueDate(),
-                billViews(bills.findByBillingInvoiceIdOrderById(invoice.getId())));
+                billViews(bills.findByBillingInvoiceIdOrderById(invoice.getId())),
+                InvoiceTransferReference.forInvoice(invoice.getId()));
     }
 
     private List<BillItem> billViews(List<Bill> rows) {

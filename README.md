@@ -608,7 +608,23 @@ Dữ liệu nghiệp vụ mới dùng `households`, `memberships`, `bills.amount
 
 Onboarding hoàn tất khi MySQL healthy, Flyway history đúng V1–V3, Backend và Frontend chạy, admin đăng nhập được và Git không chứa file secret. Báo lỗi theo GitHub Issue với log đã che mật khẩu, token và dữ liệu cá nhân.
 
-**Giới hạn của MVP.** SMTP thật chưa nghiệm thu nên đăng ký, khôi phục tự phục vụ và email thông báo ở trạng thái **BLOCKED**. QR và callback của nhà cung cấp thực cũng **BLOCKED**. Admin ghi nhận thu trực tiếp sau đối soát và cư dân nhận thông báo trong ứng dụng. Schema V3 cho tối đa một khoản riêng mỗi loại, mỗi hộ, mỗi tháng lập. Hóa đơn và khoản đã phát hành giữ snapshot. Kết luận là **GO** cho bàn giao MVP quản trị, thu trực tiếp và tra cứu bằng tài khoản đã cấp, **NO-GO** cho nghiệm thu đầy đủ đề bài. [Phạm vi và giới hạn](docs/project/release-v1.0.0.md)
+**Giới hạn khi bàn giao v1.0.0.** SMTP thật chưa nghiệm thu nên đăng ký, khôi phục tự phục vụ và email thông báo ở trạng thái **BLOCKED**. QR và callback của nhà cung cấp thực cũng **BLOCKED** ở mốc này. Admin ghi nhận thu trực tiếp sau đối soát và cư dân nhận thông báo trong ứng dụng. Schema V3 cho tối đa một khoản riêng mỗi loại, mỗi hộ, mỗi tháng lập. Hóa đơn và khoản đã phát hành giữ snapshot. Kết luận là **GO** cho bàn giao MVP quản trị, thu trực tiếp và tra cứu bằng tài khoản đã cấp, **NO-GO** cho nghiệm thu đầy đủ đề bài. [Phạm vi và giới hạn](docs/project/release-v1.0.0.md)
+
+### VietQR và ghi nhận chuyển khoản
+
+Khai báo các biến sau trong môi trường của Backend hoặc trong `Backend/.env.local` khi dùng `Backend/start-local.ps1`. Sau khi lưu, khởi động lại Backend. Mẫu mặc định tắt QR và để trống tài khoản. [Mẫu cấu hình](Backend/.env.example)
+
+| Biến | Giá trị |
+| --- | --- |
+| `PAYMENT_QR_ENABLED` | `true` để bật tạo QR |
+| `PAYMENT_BANK_BIN` | BIN VietQR gồm 6 chữ số của ngân hàng nhận |
+| `PAYMENT_BANK_NAME` | Tên ngân hàng hiển thị cho cư dân |
+| `PAYMENT_BANK_ACCOUNT` | Số tài khoản nhận, giữ cả các số 0 ở đầu |
+| `PAYMENT_BANK_ACCOUNT_NAME` | Tên chủ tài khoản để cư dân đối chiếu trong ứng dụng ngân hàng |
+
+Trong **Hóa đơn** ở `/user/billing` hoặc `/user/payment`, cư dân mở **Thanh toán QR** cho hóa đơn đã phát hành còn phải thu. API `GET /api/user/billing/invoices/{id}/qr` dùng số tiền hóa đơn trên máy chủ, kèm nội dung chuyển khoản `BMHD<id>` và ảnh PNG tạo nội bộ. API trả 503 nếu QR đang tắt hoặc tài khoản nhận chưa được cấu hình đúng.
+
+Trong `/admin/bill` → **Thanh toán**, dán nội dung sao kê có mã `BMHD…` vào ô tra cứu. Đối chiếu hóa đơn và số tiền, chọn người nộp, nhập ngày nhận thực tế tại Việt Nam và mã giao dịch ngân hàng nếu có. Kiểm tra thông tin trong hộp thoại rồi chọn **Xác nhận ghi nhận**. Hóa đơn và các khoản thu cập nhật sau khi Admin ghi sổ chuyển khoản. [Kiểm thử QR-01](docs/testing/qr-01.md) · [Kiểm thử QR-02](docs/testing/qr-02.md)
 
 ## 12. Template attribution và license
 

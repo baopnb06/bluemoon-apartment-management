@@ -1,6 +1,22 @@
 # SMTP-01 — OTP đăng ký và khôi phục mật khẩu
 
-Phạm vi kiểm thử trên nhánh `feature/v1.1.0-enhancements`, HEAD `cc196e1`. SMTP qua Gmail thật **BLOCKED**. Cấu hình local hiện có là dữ liệu mẫu. Chưa kết nối Gmail, nhận thư hoặc xác minh bằng mã từ hộp thư thật.
+## Kiểm tra lại với cấu hình Gmail thật
+
+Kiểm tra trên `feature/v1.1.0-enhancements`, HEAD `05657a6`. JDK bắt tay STARTTLS với `smtp.gmail.com:587` qua TLS 1.3, xác thực chứng chỉ theo tên máy chủ và nhận mã SMTP `235`. Cả giá trị App Password theo định dạng đã lưu lẫn dạng bỏ khoảng trắng đều được Gmail chấp nhận. `start-local.ps1` nạp các giá trị vào môi trường của Backend. Không cần sửa launcher hoặc hạ yêu cầu kiểm tra TLS.
+
+**Nguyên nhân cho địa chỉ Gmail đã cấu hình.** Truy vấn chỉ đọc trên MySQL local cho thấy `residents.email` có **0** hồ sơ trùng địa chỉ này. Nếu dùng địa chỉ đó để đăng ký, API vẫn tiếp nhận yêu cầu với `202` theo chính sách bảo vệ danh tính, nhưng không đưa thư vào luồng gửi vì hồ sơ không đủ điều kiện. Địa chỉ người gửi SMTP và địa chỉ cư dân là hai cấu hình độc lập. Kết quả này áp dụng cho địa chỉ đã đối chiếu. Nếu lần đăng ký ban đầu dùng hộp thư khác, cần kiểm tra riêng hồ sơ đó.
+
+Đã tạo một hồ sơ QA đủ điều kiện với hộp thư đã cấu hình trên `bm_smtp_complete`, database MySQL chạy riêng ở cổng `33402`. Backend QA dùng cổng `19092`, Frontend dùng `http://localhost:3000`. Database chính không bị sửa. Người giữ hộp thư nhập mã nhận được trực tiếp trên UI.
+
+Hai màn hình nhập mã dùng chung bộ đếm gửi lại 60 giây và khóa các thao tác trong lúc request đang chờ. Khôi phục có nút gửi lại ngay trên màn nhập mã. Chrome với production bundle và Backend thật xác nhận cả hai luồng nhận `202`, nút gửi lại bị khóa và đếm ngược, API từ chối mã không hợp lệ bằng `400` và UI hiển thị lỗi. Hai ca Chrome này dùng đối tượng không có hồ sơ để tránh phát thư rác và chưa được tính là nghiệm thu gửi thư.
+
+Regression Authentication **57/57 PASS** theo Surefire trên MySQL 8.4.13 riêng, gồm đăng nhập, quản trị tài khoản, AUTH-05, xác minh/khôi phục và thu hồi JWT sau đổi mật khẩu. Các ca hết hạn, giới hạn gửi/nhập và dùng một lần tiếp tục đạt. Lượt đóng gói đồng thời với Backend QA báo lỗi đổi tên JAR trên Windows. Đã đóng gói lại thành công, khởi động QA từ bản JAR tách riêng và xác nhận `202` cho đăng ký/gửi lại, `400` cho mã không hợp lệ ở cả hai luồng. Frontend production build **PASS** với cảnh báo ESLint hiện có. Kiểm thử launcher xác nhận tiến trình con nhận nguyên vẹn biến SMTP từ file local.
+
+**Trạng thái nghiệm thu OTP qua Gmail: BLOCKED** cho đến khi người giữ hộp thư nhận hai thư và dùng mã hoàn tất đăng ký lẫn khôi phục. Xác thực SMTP `235` chỉ xác nhận kết nối và tài khoản gửi.
+
+## Mốc triển khai SMTP-01
+
+Lượt triển khai ban đầu được kiểm thử tại `cc196e1` khi cấu hình local còn là dữ liệu mẫu. Nghiệm thu hộp thư thật lúc đó ở trạng thái BLOCKED.
 
 ## Luồng xử lý
 
