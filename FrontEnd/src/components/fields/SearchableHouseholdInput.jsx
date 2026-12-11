@@ -1,29 +1,35 @@
 import React from 'react';
-import { FormControl, FormLabel, Select } from '@chakra-ui/react';
+import { FormControl, FormLabel, Select, Text } from '@chakra-ui/react';
 
-/** Shared household selector. The native select keeps the current selection
- * editable: opening it always exposes the other household options. */
+const optionId = (option) => option.id ?? option.householdId;
+const optionLabel = (option) => {
+  const code = option.householdCode || option.code || `Hộ #${optionId(option)}`;
+  return `${code}${option.apartmentNumber ? ` — Căn ${option.apartmentNumber}` : ''}`;
+};
+
 export default function SearchableHouseholdInput({
   id,
   label,
   value = '',
   options = [],
-  placeholder = 'Tất cả hộ gia đình',
   onChange,
-  ...controlProps
+  isDisabled = false,
+  isRequired = false,
+  helperText,
+  placeholder = 'Tất cả hộ gia đình',
 }) {
   return (
-    <FormControl {...controlProps}>
+    <FormControl isDisabled={isDisabled} isRequired={isRequired}>
       {label && <FormLabel htmlFor={id}>{label}</FormLabel>}
-      <Select id={id} value={value == null ? '' : String(value)} onChange={(event) => onChange(event.target.value)}>
-        <option value="">{placeholder}</option>
-        {options.map((household) => (
-          <option key={household.id} value={String(household.id)}>
-            {household.householdCode || `Hộ #${household.id}`}
-            {household.apartmentNumber ? ` — Căn ${household.apartmentNumber}` : ''}
+      <Select id={id} value={value == null ? '' : String(value)} placeholder={placeholder}
+        onChange={(event) => onChange(event.target.value)}>
+        {options.map((option) => (
+          <option key={optionId(option)} value={String(optionId(option))}>
+            {optionLabel(option)}
           </option>
         ))}
       </Select>
+      {helperText && <Text fontSize="sm" color="gray.500" mt={1}>{helperText}</Text>}
     </FormControl>
   );
 }

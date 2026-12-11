@@ -34,7 +34,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@SpringBootTest
+@SpringBootTest(properties = {"spring.mail.username=stub@example.invalid", "spring.mail.password=stub"})
 @AutoConfigureMockMvc
 class ResAuth02IntegrationTests {
     private static final String OTP_CODE = "619482";

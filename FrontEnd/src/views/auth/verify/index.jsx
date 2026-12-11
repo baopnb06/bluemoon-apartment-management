@@ -20,35 +20,28 @@
 
 */
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Button, Flex, FormControl, FormLabel, Heading, Input, Link, Stack, Text } from '@chakra-ui/react';
 import { Link as RouterLink, useLocation, useNavigate } from 'react-router-dom';
 import illustration from 'assets/img/auth/auth.png';
 import DefaultAuth from 'layouts/auth/Default';
+import useOtpResend from '../useOtpResend';
 
 const API_BASE_URL = process.env.REACT_APP_API_BASE_URL;
-const RESEND_DELAY = 60_000;
 
 export default function VerifyRegistration() {
   const navigate = useNavigate();
   const { state } = useLocation();
   const [otp, setOtp] = useState('');
   const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [requestedAt, setRequestedAt] = useState(state?.requestedAt ?? 0);
-  const [now, setNow] = useState(Date.now);
-  const secondsUntilResend = Math.max(0, Math.ceil((requestedAt + RESEND_DELAY - now) / 1000));
-
-  useEffect(() => {
-    if (secondsUntilResend === 0) return undefined;
-    const timer = setTimeout(() => setNow(Date.now()), 1000);
-    return () => clearTimeout(timer);
-  }, [secondsUntilResend]);
+  const [action, setAction] = useState(null);
+  const { seconds, startCooldown } = useOtpResend(state?.requestedAt);
 
   const verify = async (event) => {
     event.preventDefault();
+    if (action) return;
     setError('');
-    setBusy(true);
+    setAction('verify');
     try {
       const response = await fetch(`${API_BASE_URL}/api/auth/verify-otp`, {
         method: 'POST',
@@ -65,17 +58,18 @@ export default function VerifyRegistration() {
         navigate('/auth/sign-up', { replace: true });
         return;
       }
-      setError('Could not verify registration. Check the code or contact building management.');
+      setError('Could not verify registration. The code may be incorrect or expired. Check it or request a new code.');
     } catch {
       setError('Could not verify registration. Try again.');
     } finally {
-      setBusy(false);
+      setAction(null);
     }
   };
 
   const resend = async () => {
+    if (action || seconds > 0) return;
     setError('');
-    setBusy(true);
+    setAction('resend');
     try {
       const response = await fetch(`${API_BASE_URL}/api/auth/resend-otp`, {
         method: 'POST',
@@ -87,16 +81,15 @@ export default function VerifyRegistration() {
           navigate('/auth/sign-up', { replace: true });
           return;
         }
-        setError('Could not request a new code. Try again.');
+        setError(response.status === 503 ? 'Email code delivery is temporarily unavailable. Try again later.'
+          : 'Could not request a new code. Try again.');
         return;
       }
-      const timestamp = Date.now();
-      setRequestedAt(timestamp);
-      setNow(timestamp);
+      startCooldown();
     } catch {
       setError('Could not request a new code. Try again.');
     } finally {
-      setBusy(false);
+      setAction(null);
     }
   };
 
@@ -105,7 +98,7 @@ export default function VerifyRegistration() {
       <Flex width="100%" maxW="420px" mx="auto" px="4" py="12" direction="column">
         <Heading size="lg" mb="3">Verify your registration</Heading>
         <Text mb="6">
-          If your profile is eligible, you’ll receive a code at your registered email. Codes expire after five minutes.
+          If your profile is eligible, check your registered inbox and spam folder. Codes expire after five minutes.
           Contact building management if you need to add or update your email.
         </Text>
         <Stack as="form" spacing="4" onSubmit={verify}>
@@ -115,9 +108,9 @@ export default function VerifyRegistration() {
               inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} />
           </FormControl>
           {error && <Text role="alert" color="red.500">{error}</Text>}
-          <Button type="submit" colorScheme="brand" isDisabled={busy}>Verify and create account</Button>
-          <Button type="button" variant="outline" onClick={resend} isDisabled={busy || secondsUntilResend > 0}>
-            {secondsUntilResend > 0 ? `Resend code in ${secondsUntilResend}s` : 'Resend code'}
+          <Button type="submit" colorScheme="brand" isLoading={action === 'verify'} isDisabled={Boolean(action)}>Verify and create account</Button>
+          <Button type="button" variant="outline" onClick={resend} isLoading={action === 'resend'} isDisabled={Boolean(action) || seconds > 0}>
+            {seconds > 0 ? `Resend code in ${seconds}s` : 'Resend code'}
           </Button>
         </Stack>
         <Link as={RouterLink} to="/auth/sign-up" mt="5" color="brand.500">Back to registration</Link>

@@ -9,6 +9,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.mail.MailAuthenticationException;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.context.annotation.Bean;
@@ -36,6 +37,7 @@ import java.util.concurrent.TimeUnit;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -44,7 +46,7 @@ import static org.springframework.http.MediaType.APPLICATION_JSON;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@SpringBootTest
+@SpringBootTest(properties = {"spring.mail.username=stub@example.invalid", "spring.mail.password=stub"})
 @AutoConfigureMockMvc
 @Import(ResidentRegistrationHttpTests.TestOtpConfiguration.class)
 @ExtendWith(OutputCaptureExtension.class)
@@ -114,6 +116,20 @@ class ResidentRegistrationHttpTests {
         assertThat(jdbc.queryForObject("SELECT full_name FROM residents WHERE id=?", String.class, resident)).isEqualTo(fixture);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM residents WHERE full_name=?", Integer.class, fixture)).isEqualTo(1);
         assertThat(output.getAll()).doesNotContain(CODE, PASSWORD);
+    }
+
+    @Test
+    void smtpFailureDoesNotExposeIdentityOrActivateTheCode(CapturedOutput output) throws Exception {
+        String email = fixture + "smtp@example.invalid";
+        resident(email);
+        doThrow(new MailAuthenticationException("private transport detail " + email + CODE)).when(mail).sendOTP(email, CODE);
+        var eligible = start(fixture, email);
+        var unknown = new MockHttpSession();
+        begin(unknown, fixture, fixture + "missing@example.invalid").andExpect(status().isAccepted());
+        assertThat(body(resend(eligible).andExpect(status().isAccepted())))
+                .isEqualTo(body(resend(unknown).andExpect(status().isAccepted())));
+        confirm(eligible, CODE).andExpect(status().isBadRequest());
+        assertThat(output.getAll()).contains("OTP SMTP authentication failed").doesNotContain(email, CODE, "private transport detail");
     }
 
     @Test

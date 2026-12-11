@@ -143,6 +143,7 @@ public class FeeCampaignService {
         String campaignCode = normalizeRequiredText(request.campaignCode(), "Mã đợt thu", 48);
         String name = normalizeRequiredText(request.name(), "Tên đợt thu", 160);
         String description = normalizeOptionalText(request.description(), 500);
+        validateBillingMonth(request.billingMonth());
         LocalDate billingMonth = request.billingMonth().atDay(1);
 
         validateDates(request.startsOn(), request.endsOn(), request.dueDate(), feeType.getObligation());
@@ -197,6 +198,7 @@ public class FeeCampaignService {
         String requestedCampaignCode = normalizeRequiredText(request.campaignCode(), "Mã đợt thu", 48);
         String requestedName = normalizeRequiredText(request.name(), "Tên đợt thu", 160);
         String requestedDescription = normalizeOptionalText(request.description(), 500);
+        validateBillingMonth(request.billingMonth());
         LocalDate requestedMonth = request.billingMonth().atDay(1);
 
         if (campaign.getStatus() == FeeCampaignStatus.DRAFT && billCount == 0) {
@@ -355,11 +357,21 @@ public class FeeCampaignService {
         if (endsOn.isBefore(startsOn)) {
             throw new ResponseStatusException(BAD_REQUEST, "Ngày kết thúc phải lớn hơn hoặc bằng ngày bắt đầu.");
         }
+        if (startsOn.getYear() < 1000 || startsOn.getYear() > 9999 || endsOn.getYear() > 9999
+                || (dueDate != null && (dueDate.getYear() < 1000 || dueDate.getYear() > 9999))) {
+            throw new ResponseStatusException(BAD_REQUEST, "Dates must be between years 1000 and 9999.");
+        }
         if (obligation == FeeObligation.MANDATORY && dueDate == null) {
             throw new ResponseStatusException(BAD_REQUEST, "Đợt thu bắt buộc phải có hạn thu (dueDate).");
         }
         if (dueDate != null && dueDate.isBefore(startsOn)) {
             throw new ResponseStatusException(BAD_REQUEST, "Hạn thu phải lớn hơn hoặc bằng ngày bắt đầu.");
+        }
+    }
+
+    private static void validateBillingMonth(YearMonth month) {
+        if (month == null || month.getYear() < 1000 || month.getYear() > 9999) {
+            throw new ResponseStatusException(BAD_REQUEST, "Billing month must be between 1000-01 and 9999-12.");
         }
     }
 
@@ -452,6 +464,9 @@ public class FeeCampaignService {
         if (trimmed.length() > maxLen) {
             throw new ResponseStatusException(BAD_REQUEST, label + " tối đa " + maxLen + " ký tự.");
         }
+        if (!hasMeaningfulSafeText(trimmed)) {
+            throw new ResponseStatusException(BAD_REQUEST, "Text must contain letters or numbers and cannot contain angle brackets.");
+        }
         return trimmed;
     }
 
@@ -463,7 +478,15 @@ public class FeeCampaignService {
         if (trimmed.length() > maxLen) {
             throw new ResponseStatusException(BAD_REQUEST, "Mô tả tối đa " + maxLen + " ký tự.");
         }
+        if (!hasMeaningfulSafeText(trimmed)) {
+            throw new ResponseStatusException(BAD_REQUEST, "Description must contain letters or numbers and cannot contain angle brackets.");
+        }
         return trimmed;
+    }
+
+    private static boolean hasMeaningfulSafeText(String value) {
+        return value.codePoints().anyMatch(Character::isLetterOrDigit)
+                && value.codePoints().noneMatch(cp -> Character.isISOControl(cp) || cp == '<' || cp == '>');
     }
 
     private static Summary toSummary(FeeCampaign campaign, String feeTypeName, CampaignBillStats stats) {

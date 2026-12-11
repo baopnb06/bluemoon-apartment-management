@@ -5,6 +5,7 @@ import {
 } from '@chakra-ui/react';
 import { useEffect, useState } from 'react';
 import api from 'services/apiConfig';
+import SearchableHouseholdInput from 'components/fields/SearchableHouseholdInput';
 import { businessToday, endpoint, errorMessage, formatDate, householdLabel, statuses, types } from './vehicleDisplay';
 
 function covers(option, start, end) {
@@ -162,13 +163,9 @@ export default function VehicleDialog({ id, households, onClose, onSaved }) {
                       </Select>
                     </FormControl>
                   </SimpleGrid>
-                  <FormControl isRequired>
-                    <FormLabel>Hộ</FormLabel>
-                    <Select name="householdId" placeholder="Chọn hộ" value={form.householdId} onChange={changeField}>
-                      {households.map((option) => <option key={option.id} value={option.id}>{householdLabel(option)}</option>)}
-                    </Select>
-                    {selectedHousehold?.endDate && <FormHelperText>Hộ kết thúc vào {formatDate(selectedHousehold.endDate)}.</FormHelperText>}
-                  </FormControl>
+                  <SearchableHouseholdInput id="vehicle-household" label="Hộ" value={form.householdId} options={households} isRequired
+                    placeholder="Chọn hộ gia đình" helperText={selectedHousehold?.endDate ? `Hộ kết thúc vào ${formatDate(selectedHousehold.endDate)}.` : undefined}
+                    onChange={(householdId) => setForm((current) => ({ ...current, householdId, registeredByMembershipId: '' }))} />
                   <SimpleGrid columns={{ base: 1, sm: 2 }} spacing={4}>
                     <FormControl isRequired>
                       <FormLabel>Từ ngày</FormLabel>

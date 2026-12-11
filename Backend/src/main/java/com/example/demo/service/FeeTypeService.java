@@ -118,11 +118,25 @@ public class FeeTypeService {
         if (raw == null || raw.isBlank()) {
             throw new ResponseStatusException(BAD_REQUEST, label + " không được để trống.");
         }
-        return raw.trim();
+        String normalized = raw.trim();
+        if (!isMeaningfulSafeText(normalized)) {
+            throw new ResponseStatusException(BAD_REQUEST, "Text must contain letters or numbers and cannot contain angle brackets.");
+        }
+        return normalized;
     }
 
     private static String normalizeOptionalText(String raw) {
-        return raw == null || raw.isBlank() ? null : raw.trim();
+        if (raw == null || raw.isBlank()) return null;
+        String normalized = raw.trim();
+        if (!isMeaningfulSafeText(normalized)) {
+            throw new ResponseStatusException(BAD_REQUEST, "Description must contain letters or numbers and cannot contain angle brackets.");
+        }
+        return normalized;
+    }
+
+    private static boolean isMeaningfulSafeText(String value) {
+        return value.codePoints().anyMatch(Character::isLetterOrDigit)
+                && value.codePoints().noneMatch(cp -> Character.isISOControl(cp) || cp == '<' || cp == '>');
     }
 
     private static Detail toDetail(FeeType feeType) {

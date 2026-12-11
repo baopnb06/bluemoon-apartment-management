@@ -71,7 +71,8 @@ public class InvoiceService {
                     b.getCampaignId(), campaign == null ? null : campaign.getCampaignCode(),
                     campaign == null ? null : campaign.getFeeTypeCode(),
                     campaign == null || campaign.getBillingMonth() == null ? null : YearMonth.from(campaign.getBillingMonth()).toString(),
-                    b.getAmountDue(), b.getStatus(), b.getBillingInvoiceId(), b.getDescription(), b.getDueDate());
+                    b.getAmountDue(), b.getStatus(), b.getBillingInvoiceId(), b.getDescription(), b.getDueDate(),
+                    PaymentLedgerService.canRecordVoluntaryBill(b));
         }).toList();
     }
 
@@ -194,7 +195,8 @@ public class InvoiceService {
                 apartment == null ? null : apartment.getApartmentNumber(), invoice.getStatus(),
                 invoice.getTotalAmount().toPlainString(), invoice.getPayerResidentId(), invoice.getResidentNameSnapshot(),
                 invoice.getDescription(), invoice.getCreatedAt(), invoice.getDueDate(),
-                billViews(bills.findByBillingInvoiceIdOrderById(invoice.getId())));
+                billViews(bills.findByBillingInvoiceIdOrderById(invoice.getId())),
+                InvoiceTransferReference.forInvoice(invoice.getId()));
     }
 
     private List<BillItem> billViews(List<Bill> rows) {

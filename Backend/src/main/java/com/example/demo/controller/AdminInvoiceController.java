@@ -12,6 +12,7 @@ import com.example.demo.repository.InvoiceRepository;
 import com.example.demo.repository.MembershipRepository;
 import com.example.demo.repository.ResidentRepository;
 import com.example.demo.service.InvoiceService;
+import com.example.demo.service.InvoiceTransferReference;
 import com.example.demo.repository.HouseholdRepository;
 import jakarta.validation.Valid;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -76,6 +77,11 @@ public class AdminInvoiceController {
 
     @GetMapping("/{id}")
     public InvoiceView get(@PathVariable long id) { return service.get(id); }
+
+    @GetMapping("/by-transfer-reference")
+    public InvoiceView byTransferReference(@RequestParam String description) {
+        return service.get(InvoiceTransferReference.findInvoiceId(description));
+    }
 
     @GetMapping("/{id}/payers")
     public List<PayerOption> payers(@PathVariable long id,

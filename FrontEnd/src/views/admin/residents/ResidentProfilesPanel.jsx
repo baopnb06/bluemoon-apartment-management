@@ -171,8 +171,8 @@ export default function ResidentProfilesPanel() {
         <Button size="sm" ml="auto" onClick={refresh}>Thử lại</Button></Alert>}
       {!loading && !error && listing && (
         <>
-          <TableContainer>
-            <Table size="sm">
+          <TableContainer overflowX="auto" w="100%">
+            <Table size="sm" minW="1100px">
               <Thead><Tr><Th>Họ tên</Th><Th>Email</Th><Th>SĐT</Th><Th>Ngày/năm sinh</Th><Th>Giới tính</Th>
                 <Th>Tình trạng</Th><Th>Căn hộ / Hộ</Th><Th>Thao tác</Th></Tr></Thead>
               <Tbody>

@@ -139,13 +139,17 @@ public class ResidentBillingService {
 
     @Transactional(readOnly = true)
     public ResidentInvoiceView getInvoice(AccountPrincipal principal, long invoiceId) {
+        return toInvoiceViews(List.of(requireOwnedInvoice(principal, invoiceId))).get(0);
+    }
+
+    Invoice requireOwnedInvoice(AccountPrincipal principal, long invoiceId) {
         ResidentContext context = resolveResidentContext(principal);
         Invoice invoice = invoices.findById(invoiceId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy hóa đơn."));
         if (!context.householdIds().contains(invoice.getHouseholdId())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Bạn không có quyền xem hóa đơn này.");
         }
-        return toInvoiceViews(List.of(invoice)).get(0);
+        return invoice;
     }
 
     @Transactional(readOnly = true)

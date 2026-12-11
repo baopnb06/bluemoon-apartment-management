@@ -16,7 +16,7 @@ export default function Information(props) {
         <Text fontWeight='500' color={textColorSecondary} fontSize='sm'>
           {title}
         </Text>
-        <Text color={textColorPrimary} fontWeight='500' fontSize='md'>
+        <Text color={textColorPrimary} fontWeight='500' fontSize='md' overflowWrap="anywhere" minW={0}>
           {value}
         </Text>
       </Box>

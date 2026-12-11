@@ -62,7 +62,8 @@ export default function SignUp() {
         credentials: 'include',
       });
       if (!delivery.ok) {
-        setErrors(['Could not request a verification code. Try again.']);
+        setErrors([delivery.status === 503 ? 'Email code delivery is temporarily unavailable. Try again later.'
+          : 'Could not request a verification code. Try again.']);
         return;
       }
 

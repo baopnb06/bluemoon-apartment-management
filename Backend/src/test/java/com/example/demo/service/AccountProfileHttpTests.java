@@ -8,6 +8,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.mail.MailSendException;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.context.annotation.Bean;
@@ -30,6 +31,7 @@ import java.util.concurrent.Executors;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -42,7 +44,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@SpringBootTest
+@SpringBootTest(properties = {"spring.mail.username=stub@example.invalid", "spring.mail.password=stub"})
 @AutoConfigureMockMvc
 @Import(AccountProfileHttpTests.RecoveryConfiguration.class)
 @ExtendWith(OutputCaptureExtension.class)
@@ -151,7 +153,9 @@ class AccountProfileHttpTests {
     @Test
     void recoveryIsGenericAndBoundToTheAccountAndItsEmail(CapturedOutput output) throws Exception {
         String token = login(username, PASSWORD);
-        var accepted = forgot(username).andExpect(status().isAccepted()).andReturn().getResponse();
+        var accepted = forgot(username).andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.accepted").value(true)).andExpect(jsonPath("$.success").doesNotExist())
+                .andReturn().getResponse();
         var unknown = forgot(username + "-unregistered").andExpect(status().isAccepted()).andReturn().getResponse();
         assertThat(accepted.getContentAsString()).isEqualTo(unknown.getContentAsString()).doesNotContain(CODE, email);
         verify(mail).sendOTP(email, CODE);
@@ -166,6 +170,17 @@ class AccountProfileHttpTests {
         profileWith(login(username, NEW_PASSWORD)).andExpect(status().isOk());
         profileWith(login(otherUsername, PASSWORD)).andExpect(status().isOk());
         assertThat(output.getAll()).doesNotContain(CODE, email, token, NEW_PASSWORD);
+    }
+
+    @Test
+    void smtpFailureKeepsTheExistingPasswordAndToken(CapturedOutput output) throws Exception {
+        String token = login(username, PASSWORD);
+        doThrow(new MailSendException("private transport detail " + email + CODE)).when(mail).sendOTP(email, CODE);
+        forgot(username).andExpect(status().isAccepted()).andExpect(jsonPath("$.accepted").value(true))
+                .andExpect(jsonPath("$.success").doesNotExist());
+        reset(username, CODE, NEW_PASSWORD).andExpect(status().isBadRequest());
+        profileWith(token).andExpect(status().isOk());
+        assertThat(output.getAll()).contains("OTP SMTP delivery failed").doesNotContain(email, CODE, "private transport detail");
     }
 
     @Test

@@ -7,6 +7,7 @@ import { useEffect, useState } from 'react';
 import Card from 'components/card/Card';
 import api from 'services/apiConfig';
 import VehicleDialog from './VehicleDialog';
+import SearchableHouseholdInput from 'components/fields/SearchableHouseholdInput';
 import { endpoint, errorMessage, householdLabel, statuses, types, formatDate } from './vehicleDisplay';
 
 const emptyFilters = { licensePlate: '', vehicleType: '', householdId: '', status: '' };
@@ -87,12 +88,8 @@ export default function AdminVehicles() {
                 {Object.entries(types).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
               </Select>
             </FormControl>
-            <FormControl>
-              <FormLabel htmlFor="filter-household">Hộ</FormLabel>
-              <Select id="filter-household" name="householdId" placeholder="Tất cả" value={filters.householdId} onChange={filterChange}>
-                {households.map((household) => <option key={household.id} value={household.id}>{householdLabel(household)}</option>)}
-              </Select>
-            </FormControl>
+            <SearchableHouseholdInput id="filter-household" label="Hộ" value={filters.householdId} options={households}
+              placeholder="Tất cả hộ" onChange={(householdId) => setFilters((current) => ({ ...current, householdId }))} />
             <FormControl>
               <FormLabel htmlFor="filter-status">Trạng thái</FormLabel>
               <Select id="filter-status" name="status" placeholder="Tất cả" value={filters.status} onChange={filterChange}>

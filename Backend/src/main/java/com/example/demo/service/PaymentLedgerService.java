@@ -37,11 +37,14 @@ public class PaymentLedgerService {
     private final BillRepository bills;
     private final ResidentRepository residents;
     private final MembershipRepository memberships;
+    private final NotificationService notifications;
 
     public PaymentLedgerService(PaymentRepository payments, InvoiceRepository invoices, BillRepository bills,
-                                ResidentRepository residents, MembershipRepository memberships) {
+                                ResidentRepository residents, MembershipRepository memberships,
+                                NotificationService notifications) {
         this.payments = payments; this.invoices = invoices; this.bills = bills;
         this.residents = residents; this.memberships = memberships;
+        this.notifications = notifications;
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
@@ -75,7 +78,14 @@ public class PaymentLedgerService {
         LocalDate payerDate = p.getPaidAt().toLocalDate();
         Payment retryAfterLock = r.invoiceId() != null ? recordInvoice(r, payerDate) : recordVoluntaryBill(r, payerDate);
         if (retryAfterLock != null) return retryAfterLock;
-        return payments.save(p);
+        Payment recorded = payments.save(p);
+        if (r.invoiceId() != null && r.channel() == PaymentChannel.TRANSFER) {
+            notifications.createNotification(r.payerResidentId(),
+                    "Ban quản trị đã xác nhận chuyển khoản " + InvoiceTransferReference.forInvoice(r.invoiceId())
+                            + ". Biên nhận " + recorded.getReceiptNumber() + ".",
+                    "Payment: " + recorded.getReceiptNumber(), "/user/billing");
+        }
+        return recorded;
     }
 
     private Payment recordInvoice(RecordPaymentRequest r, LocalDate payerDate) {
@@ -85,14 +95,8 @@ public class PaymentLedgerService {
         if (retry != null) return retry;
         if (invoice.getStatus() == InvoiceStatus.PAID)
             throw new IllegalStateException("Invoice đã được thanh toán; hãy dùng idempotency key của giao dịch gốc để retry");
-        if (invoice.getStatus() != InvoiceStatus.ISSUED || invoiceBills.isEmpty()) throw new IllegalStateException("Invoice chưa ISSUED hoặc không có bill");
-        BigDecimal total = BigDecimal.ZERO;
-        for (Bill bill : invoiceBills) {
-            if (bill.getStatus() != BillStatus.UNPAID || bill.getObligation() != FeeObligation.MANDATORY)
-                throw new IllegalStateException("Invoice có bill không hợp lệ hoặc đã thanh toán");
-            total = total.add(amountOf(bill));
-        }
-        if (total.compareTo(invoice.getTotalAmount()) != 0 || total.compareTo(r.amount()) != 0)
+        BigDecimal total = payableInvoiceTotal(invoice, invoiceBills);
+        if (total.compareTo(r.amount()) != 0)
             throw new IllegalArgumentException("Số tiền phải khớp chính xác tổng Invoice: " + total.toPlainString());
         boolean invoicePayer = r.payerResidentId().equals(invoice.getPayerResidentId());
         if (!invoicePayer && invoice.getHouseholdId() != null && !memberships.existsCurrentMembership(
@@ -105,26 +109,49 @@ public class PaymentLedgerService {
         return null;
     }
 
+    static BigDecimal payableInvoiceTotal(Invoice invoice, List<Bill> invoiceBills) {
+        if (invoice.getStatus() != InvoiceStatus.ISSUED || invoiceBills.isEmpty())
+            throw new IllegalStateException("Invoice chưa ISSUED hoặc không có bill");
+        BigDecimal total = BigDecimal.ZERO;
+        for (Bill bill : invoiceBills) {
+            if (bill.getStatus() != BillStatus.UNPAID || bill.getObligation() != FeeObligation.MANDATORY)
+                throw new IllegalStateException("Invoice có bill không hợp lệ hoặc đã thanh toán");
+            total = total.add(amountOf(bill));
+        }
+        if (total.compareTo(invoice.getTotalAmount()) != 0)
+            throw new IllegalArgumentException("Số tiền phải khớp chính xác tổng Invoice: " + total.toPlainString());
+        return total;
+    }
+
     private Payment recordVoluntaryBill(RecordPaymentRequest r, LocalDate payerDate) {
         Bill bill = bills.findLockedById(r.billId()).orElseThrow(() -> new IllegalArgumentException("Không tìm thấy bill"));
         Payment retry = lockedRetry(r);
         if (retry != null) return retry;
         if (bill.getObligation() != FeeObligation.VOLUNTARY || bill.getBillingInvoiceId() != null)
             throw new IllegalStateException("Chỉ bill tự nguyện độc lập được thanh toán trực tiếp");
+        boolean payable = canRecordVoluntaryBill(bill);
         if (bill.getCalculationBasis() == CalculationBasis.OPEN_CONTRIBUTION) {
-            if (bill.getAmountDue() != null
-                    || (bill.getStatus() != BillStatus.UNPAID && bill.getStatus() != BillStatus.PAID)) {
+            if (!payable) {
                 throw new IllegalStateException("Khoản đóng góp không ở trạng thái nhận thanh toán.");
             }
             if (bill.getHouseholdId() == null || !memberships.existsCurrentMembership(
                     bill.getHouseholdId(), r.payerResidentId(), payerDate)) {
                 throw new IllegalArgumentException("Người nộp phải thuộc hộ tham gia vào ngày nộp.");
             }
-        } else if (bill.getStatus() != BillStatus.UNPAID || amountOf(bill).compareTo(r.amount()) != 0) {
+        } else if (!payable || amountOf(bill).compareTo(r.amount()) != 0) {
             throw new IllegalArgumentException("Bill cũ phải chưa thanh toán và số tiền phải khớp chính xác.");
         }
         bill.setStatus(BillStatus.PAID);
         return null;
+    }
+
+    static boolean canRecordVoluntaryBill(Bill bill) {
+        if (bill.getObligation() != FeeObligation.VOLUNTARY || bill.getBillingInvoiceId() != null) return false;
+        if (bill.getCalculationBasis() == CalculationBasis.OPEN_CONTRIBUTION) {
+            return bill.getAmountDue() == null
+                    && (bill.getStatus() == BillStatus.UNPAID || bill.getStatus() == BillStatus.PAID);
+        }
+        return bill.getStatus() == BillStatus.UNPAID;
     }
 
     @Transactional(readOnly = true)

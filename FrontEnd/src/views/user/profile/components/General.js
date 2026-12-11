@@ -99,21 +99,21 @@ export default function GeneralInformation(props) {
   const resident = profile?.resident;
   return (
     <Card mb={{ base: '0px', '2xl': '20px' }} {...props}>
-      <Text color={textColor} fontWeight="bold" fontSize="2xl" mb="4">Your profile</Text>
+      <Text color={textColor} fontWeight="bold" fontSize="2xl" mb="4">Thông tin tài khoản</Text>
       {profileError && <Text role="alert" color="red.500">{profileError}</Text>}
       {!profile && !profileError && <Text role="status">Loading profile…</Text>}
       {profile && (
-        <SimpleGrid columns={{ base: 1, sm: 2 }} gap="4">
-          <Information boxShadow={cardShadow} title="Username" value={profile.username} />
+        <SimpleGrid columns={{ base: 1, sm: 2 }} gap="4" minW={0}>
+          <Information boxShadow={cardShadow} title="Tên đăng nhập" value={profile.username} minW={0} />
           {resident && <>
-            <Information boxShadow={cardShadow} title="Full name" value={resident.fullName ?? '—'} />
+            <Information boxShadow={cardShadow} title="Họ và tên" value={resident.fullName ?? '—'} />
             <Information boxShadow={cardShadow} title="Email" value={resident.email ?? '—'} />
-            <Information boxShadow={cardShadow} title="Phone" value={resident.phone ?? '—'} />
-            <Information boxShadow={cardShadow} title="Age" value={resident.age ?? '—'} />
+            <Information boxShadow={cardShadow} title="Điện thoại" value={resident.phone ?? '—'} />
+            <Information boxShadow={cardShadow} title="Tuổi" value={resident.age ?? '—'} />
           </>}
           {profile.canChangeUsername &&
-            <Button variant="darkBrand" onClick={() => openEditor('username')}>Change username</Button>}
-          <Button variant="darkBrand" onClick={() => openEditor('password')}>Change password</Button>
+            <Button variant="darkBrand" onClick={() => openEditor('username')}>Đổi tên đăng nhập</Button>}
+          <Button variant="darkBrand" onClick={() => openEditor('password')}>Đổi mật khẩu</Button>
         </SimpleGrid>
       )}
       {action && <AccountEditModal action={action} username={profile.username} error={error}

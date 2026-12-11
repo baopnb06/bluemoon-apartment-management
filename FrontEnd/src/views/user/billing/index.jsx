@@ -39,6 +39,7 @@ import {
   useToast,
 } from '@chakra-ui/react';
 import Card from 'components/card/Card';
+import InvoiceQrModal from './InvoiceQrModal';
 import {
   extractApiError,
   fetchResidentBillingOverview,
@@ -82,7 +83,24 @@ export default function ResidentBillingPortal({ initialTab = 0 }) {
   const [markingAll, setMarkingAll] = useState(false);
 
   const [activeInvoice, setActiveInvoice] = useState(null);
+  const [qrInvoice, setQrInvoice] = useState(null);
   const invoiceModal = useDisclosure();
+
+  function invoiceActions(invoice) {
+    return (
+      <Flex gap="2" wrap="wrap">
+        <Button size="sm" variant="outline" onClick={() => {
+          setActiveInvoice(invoice);
+          invoiceModal.onOpen();
+        }}>
+          Xem ({(invoice.bills || []).length} khoản)
+        </Button>
+        {invoice.status === 'ISSUED' && Number(invoice.totalAmount) > 0 && (
+          <Button size="sm" colorScheme="blue" onClick={() => setQrInvoice(invoice)}>Thanh toán QR</Button>
+        )}
+      </Flex>
+    );
+  }
 
   const loadOverview = useCallback(async (householdIdFilter = selectedHouseholdId) => {
     setLoading(true);
@@ -203,8 +221,7 @@ export default function ResidentBillingPortal({ initialTab = 0 }) {
       <Alert status="info" borderRadius="lg" mb={4}>
         <AlertIcon />
         <AlertDescription>
-          Thanh toán qua QR hiện chưa được hỗ trợ. Ban quản lý ghi nhận tiền mặt hoặc chuyển khoản đã đối soát.
-          Trạng thái hóa đơn cập nhật sau khi giao dịch được ghi nhận.
+          Mở hóa đơn còn phải thu để thanh toán qua QR. Trạng thái cập nhật sau khi Ban quản trị đối chiếu và ghi nhận giao dịch.
         </AlertDescription>
       </Alert>
 
@@ -347,8 +364,19 @@ export default function ResidentBillingPortal({ initialTab = 0 }) {
                     <Text color="gray.500" py={6} textAlign="center">
                       Chưa có hóa đơn nào thuộc hộ hiện tại của bạn.
                     </Text>
-                  ) : (
-                    <Box overflowX="auto">
+                  ) : (<>
+                    <SimpleGrid display={{ base: 'grid', md: 'none' }} spacing="3">
+                      {invoices.map((inv) => <Box key={inv.id} p="3" borderWidth="1px" borderRadius="md">
+                        <Flex gap="2" align="center" wrap="wrap" justify="space-between">
+                          <Text fontWeight="600" overflowWrap="anywhere">{inv.invoiceNumber}</Text>
+                          <Badge colorScheme={INVOICE_STATUS_COLOR[inv.status] || 'gray'}>{inv.status}</Badge>
+                        </Flex>
+                        <Text mb="2">{inv.apartmentNumber || `Hộ #${inv.householdId}`} · {formatVnd(inv.totalAmount)}</Text>
+                        {inv.dueDate && <Text mb="2" fontSize="sm">Hạn thanh toán {inv.dueDate}</Text>}
+                        {invoiceActions(inv)}
+                      </Box>)}
+                    </SimpleGrid>
+                    <Box overflowX="auto" display={{ base: 'none', md: 'block' }}>
                       <Table size="sm" variant="simple">
                         <Thead>
                           <Tr>
@@ -372,24 +400,13 @@ export default function ResidentBillingPortal({ initialTab = 0 }) {
                                   {inv.status}
                                 </Badge>
                               </Td>
-                              <Td>
-                                <Button
-                                  size="xs"
-                                  variant="outline"
-                                  onClick={() => {
-                                    setActiveInvoice(inv);
-                                    invoiceModal.onOpen();
-                                  }}
-                                >
-                                  Xem ({(inv.bills || []).length} khoản)
-                                </Button>
-                              </Td>
+                              <Td>{invoiceActions(inv)}</Td>
                             </Tr>
                           ))}
                         </Tbody>
                       </Table>
                     </Box>
-                  )}
+                  </>)}
                 </TabPanel>
 
                 <TabPanel px={0} pt={4}>
@@ -570,10 +587,17 @@ export default function ResidentBillingPortal({ initialTab = 0 }) {
             )}
           </ModalBody>
           <ModalFooter>
+            {activeInvoice?.status === 'ISSUED' && Number(activeInvoice.totalAmount) > 0 && (
+              <Button colorScheme="blue" mr="3" onClick={() => {
+                invoiceModal.onClose();
+                setQrInvoice(activeInvoice);
+              }}>Thanh toán QR</Button>
+            )}
             <Button onClick={invoiceModal.onClose}>Đóng</Button>
           </ModalFooter>
         </ModalContent>
       </Modal>
+      {qrInvoice && <InvoiceQrModal key={qrInvoice.id} invoice={qrInvoice} onClose={() => setQrInvoice(null)} />}
     </Box>
   );
 }

@@ -25,13 +25,13 @@ public final class InvoiceDtos {
     public record AdminBillView(Long id, Long householdId, String householdCode, String apartmentNumber,
                                 Long campaignId, String campaignCode, String feeTypeCode, String billingMonth,
                                 BigDecimal amountDue, BillStatus status, Long billingInvoiceId,
-                                String description, LocalDate dueDate) {}
+                                String description, LocalDate dueDate, boolean directPaymentEligible) {}
 
     public record InvoiceView(Long id, String invoiceNumber, Long householdId, String householdCode,
                               Long apartmentId, String apartmentNumber, InvoiceStatus status,
                               String totalAmount, Long payerResidentId, String payerResidentName,
                               String description, LocalDateTime createdAt,
-                              LocalDate dueDate, List<BillItem> bills) {}
+                              LocalDate dueDate, List<BillItem> bills, String transferReference) {}
     public record HouseholdOption(Long id, Long apartmentId, String householdCode, String apartmentNumber) {}
     public record PayerOption(Long id, String fullName, String email, boolean defaultPayer) {}
 }

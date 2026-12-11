@@ -1,10 +1,11 @@
 import {
   Button, FormControl, FormErrorMessage, FormHelperText, FormLabel, Input, Modal, ModalBody, ModalCloseButton,
-  ModalContent, ModalFooter, ModalHeader, ModalOverlay, Select, SimpleGrid, Spinner, Stack, Text,
+  ModalContent, ModalFooter, ModalHeader, ModalOverlay, SimpleGrid, Spinner, Stack, Text,
 } from '@chakra-ui/react';
 import { useState } from 'react';
 import api from 'services/apiConfig';
-import { businessToday, errorMessage, formatDate, householdLabel, types } from '../vehicles/vehicleDisplay';
+import SearchableHouseholdInput from 'components/fields/SearchableHouseholdInput';
+import { businessToday, errorMessage, formatDate, types } from '../vehicles/vehicleDisplay';
 import { LoadError, PageSelect, Pagination } from './ParkingComponents';
 import { lotsEndpoint, rentalsEndpoint, useParkingQuery, withQuery } from './parkingDisplay';
 
@@ -53,11 +54,9 @@ export default function RentalCreateDialog({ households, close, onSaved }) {
           <Stack spacing={4}>
             <LoadError error={error} />
             <LoadError error={households.error} retry={households.reload} />
-            <FormControl isRequired><FormLabel>Hộ</FormLabel>
-              <Select name="householdId" placeholder="Chọn hộ" value={householdId} onChange={change} isDisabled={households.loading}>
-                {households.data?.map((household) => <option key={household.id} value={household.id}>{householdLabel(household)}</option>)}
-              </Select>
-            </FormControl>
+            <SearchableHouseholdInput id="rental-create-household" label="Hộ" value={householdId}
+              options={households.data || []} placeholder="Chọn hộ gia đình" isDisabled={households.loading} isRequired
+              onChange={(nextId) => { setForm((current) => ({ ...current, householdId: nextId })); setVehicle(null); setLot(null); setError(''); }} />
             <SimpleGrid columns={{ base: 1, sm: 2 }} spacing={3}>
               <FormControl isRequired><FormLabel>Từ ngày</FormLabel>
                 <Input type="date" name="startsOn" min={today} max="9999-12-31" value={startsOn} onChange={change} />

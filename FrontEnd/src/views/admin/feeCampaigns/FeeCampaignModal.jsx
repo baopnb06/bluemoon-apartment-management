@@ -22,6 +22,8 @@ import {
 } from '@chakra-ui/react';
 import { createFeeCampaign, extractApiError, updateFeeCampaign } from './feeCampaignApi';
 
+const hasMeaningfulText = (value) => /[\p{L}\p{N}]/u.test(value) && !/[<>]/.test(value);
+
 export default function FeeCampaignModal({ isOpen, onClose, editingCampaign, feeTypes, onSaved }) {
   const toast = useToast();
   const isEditing = Boolean(editingCampaign);
@@ -104,6 +106,15 @@ export default function FeeCampaignModal({ isOpen, onClose, editingCampaign, fee
         status: 'warning',
         duration: 3500,
         isClosable: true,
+      });
+      return;
+    }
+    if (!hasMeaningfulText(campaignCode.trim()) || !hasMeaningfulText(name.trim())
+      || (description.trim() && !hasMeaningfulText(description.trim()))) {
+      toast({
+        title: 'Nội dung nhập không hợp lệ.',
+        description: 'Mã, tên và mô tả phải có chữ hoặc số, không dùng dấu ngoặc nhọn.',
+        status: 'warning', duration: 3500, isClosable: true,
       });
       return;
     }
@@ -220,6 +231,8 @@ export default function FeeCampaignModal({ isOpen, onClose, editingCampaign, fee
                 <FormLabel>Kỳ thu (YYYY-MM)</FormLabel>
                 <Input
                   type="month"
+                  min="1000-01"
+                  max="9999-12"
                   value={billingMonth}
                   onChange={(e) => setBillingMonth(e.target.value)}
                 />
@@ -227,19 +240,19 @@ export default function FeeCampaignModal({ isOpen, onClose, editingCampaign, fee
 
               <FormControl isRequired isDisabled={coreLocked}>
                 <FormLabel>Ngày bắt đầu</FormLabel>
-                <Input type="date" value={startsOn} onChange={(e) => setStartsOn(e.target.value)} />
+                <Input type="date" min="1000-01-01" max="9999-12-31" value={startsOn} onChange={(e) => setStartsOn(e.target.value)} />
               </FormControl>
 
               <FormControl isRequired isDisabled={hasBills}>
                 <FormLabel>Ngày kết thúc</FormLabel>
-                <Input type="date" value={endsOn} onChange={(e) => setEndsOn(e.target.value)} />
+                <Input type="date" min={startsOn || '1000-01-01'} max="9999-12-31" value={endsOn} onChange={(e) => setEndsOn(e.target.value)} />
               </FormControl>
             </SimpleGrid>
 
             <SimpleGrid columns={{ base: 1, md: 2 }} spacing={4}>
               <FormControl isRequired={!isVoluntary} isDisabled={hasBills}>
                 <FormLabel>Hạn thu</FormLabel>
-                <Input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
+                <Input type="date" min={startsOn || '1000-01-01'} max="9999-12-31" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
                 <FormHelperText>
                   {isVoluntary ? 'Tùy chọn cho quỹ đóng góp.' : 'Bắt buộc với khoản thu MANDATORY.'}
                 </FormHelperText>
@@ -251,6 +264,7 @@ export default function FeeCampaignModal({ isOpen, onClose, editingCampaign, fee
                   <Input
                     type="number"
                     min={0}
+                    max={999999999999999}
                     step={1}
                     value={unitPrice}
                     onChange={(e) => setUnitPrice(e.target.value)}
@@ -266,6 +280,7 @@ export default function FeeCampaignModal({ isOpen, onClose, editingCampaign, fee
                   <Input
                     type="number"
                     min={1}
+                    max={999999999999999}
                     step={1}
                     value={targetAmount}
                     onChange={(e) => setTargetAmount(e.target.value)}

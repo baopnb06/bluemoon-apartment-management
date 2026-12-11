@@ -20,6 +20,11 @@ export const fetchResidentBillingOverview = async (householdId) => {
   return response.data;
 };
 
+export const fetchInvoiceQr = async (invoiceId, signal) => {
+  const response = await api.get(`/user/billing/invoices/${encodeURIComponent(invoiceId)}/qr`, { signal });
+  return response.data;
+};
+
 export const markResidentNotificationRead = async (notificationId) => {
   const response = await api.post(`/user/notifications/${encodeURIComponent(notificationId)}/read`);
   return response.data;

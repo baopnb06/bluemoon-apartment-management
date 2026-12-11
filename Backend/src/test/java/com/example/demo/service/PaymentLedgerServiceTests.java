@@ -22,7 +22,8 @@ class PaymentLedgerServiceTests {
     BillRepository bills = mock(BillRepository.class);
     ResidentRepository residents = mock(ResidentRepository.class);
     MembershipRepository memberships = mock(MembershipRepository.class);
-    PaymentLedgerService ledger = new PaymentLedgerService(payments, invoices, bills, residents, memberships);
+    NotificationService notifications = mock(NotificationService.class);
+    PaymentLedgerService ledger = new PaymentLedgerService(payments, invoices, bills, residents, memberships, notifications);
     AccountPrincipal admin = new AccountPrincipal(7L, null, "admin", "ADMIN", true);
 
     @BeforeEach void setup() {
@@ -81,6 +82,7 @@ class PaymentLedgerServiceTests {
         assertEquals(InvoiceStatus.PAID, invoice.getStatus());
         assertEquals(BillStatus.PAID, first.getStatus()); assertEquals(BillStatus.PAID, second.getStatus());
         assertEquals(9L, payment.getInvoiceId()); assertNull(payment.getBillId());
+        verify(notifications).createNotification(eq(11L), contains("BMHD9"), anyString(), eq("/user/billing"));
     }
 
     private Bill mandatoryBill(Long id, Long invoiceId, long amount) {

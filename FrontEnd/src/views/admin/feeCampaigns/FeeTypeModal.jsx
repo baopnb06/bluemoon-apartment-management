@@ -31,6 +31,8 @@ const BASIS_OPTIONS_BY_OBLIGATION = {
   ],
 };
 
+const hasMeaningfulText = (value) => /[\p{L}\p{N}]/u.test(value) && !/[<>]/.test(value);
+
 export default function FeeTypeModal({ isOpen, onClose, editingFeeType, onSaved }) {
   const toast = useToast();
   const isEditing = Boolean(editingFeeType);
@@ -72,7 +74,8 @@ export default function FeeTypeModal({ isOpen, onClose, editingFeeType, onSaved 
 
   const handleSubmit = async (event) => {
     event.preventDefault();
-    if (!name.trim()) {
+    if (!name.trim() || !hasMeaningfulText(name.trim())
+      || (description.trim() && !hasMeaningfulText(description.trim()))) {
       toast({ title: 'Vui lòng nhập tên loại phí.', status: 'warning', duration: 3000, isClosable: true });
       return;
     }
