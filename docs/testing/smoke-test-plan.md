@@ -22,7 +22,7 @@ Kiểm tra khả năng khởi động của React, Spring Boot và MySQL, luồn
 | ST-003 | `POST /api/auth/login`, cùng cấu trúc JSON với tài khoản admin hiện có | HTTP 200 trả compact JWT trực tiếp trong body. |
 | ST-004 | `GET /api/admin/users` không kèm auth | HTTP 401/403. |
 | ST-005 | `GET /api/admin/users` với `Authorization: Bearer <JWT>` | HTTP 200, mảng JSON có các trường `id`, `name`, `role`, `activation` khi có bản ghi. |
-| ST-006 | `GET /api/apartments/list` với Bearer JWT | HTTP 200, mảng JSON căn hộ. |
+| ST-006 | `GET /api/admin/apartments` với Bearer JWT | HTTP 200, JSON phân trang chứa mảng `items`. |
 | ST-007 | `GET /api/residents/admin/filter` với Bearer JWT và không truyền bộ lọc | HTTP 200, mảng JSON cư dân. |
 | ST-008 | `GET /api/admin/bills` với Bearer JWT | HTTP 200, mảng JSON hóa đơn. Kiểm tra khoản thu độc lập chỉ áp dụng nếu có controller tương ứng. |
 | ST-009 | Login trên trình duyệt, kiểm tra route `/admin/data-tables`, nội dung Dashboard và request nền từ layout | Điều hướng thành công và Dashboard render. Kiểm tra request thông báo của navbar, ghi riêng kết quả vì Dashboard dùng nội dung tĩnh. |

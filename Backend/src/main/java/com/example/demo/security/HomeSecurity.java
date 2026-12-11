@@ -37,7 +37,7 @@ public class HomeSecurity {
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers("/api/auth/**", "/user/**").permitAll()
                 .requestMatchers("/api/admin/**", "/admin/**", "/api/residents/**",
-                        "/api/apartments/**", "/api/bills/**",
+                        "/api/bills/**",
                         "/api/contribution-types/admin/**", "/api/contributions/admin/**").hasAuthority("ROLE_ADMIN")
                 .requestMatchers("/api/parking-rentals/**").permitAll()
                     .requestMatchers("/api/contribution-types/**").permitAll()

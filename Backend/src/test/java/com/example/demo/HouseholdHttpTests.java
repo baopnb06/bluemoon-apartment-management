@@ -44,7 +44,8 @@ import static org.springframework.http.HttpStatus.FORBIDDEN;
 import static org.springframework.http.HttpStatus.NOT_FOUND;
 import static org.springframework.http.HttpStatus.OK;
 
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+        properties = "app.admin.username=qa-household-bootstrap")
 class HouseholdHttpTests {
     private static final String API = "/api/admin/households";
     private static final LocalDate TODAY = LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh"));
@@ -101,6 +102,32 @@ class HouseholdHttpTests {
     }
 
     @Test
+    void existingSystemMembershipRemainsInHistoryButIsNotCountedOrEditable() {
+        JsonNode created = expect(POST, "", createReq(aptA, prefix + "-SYS", TODAY.minusDays(10), null, resA, true), CREATED);
+        long household = created.path("id").asLong();
+        jdbc.update("INSERT INTO users(name, password, role, activation, resident_id) VALUES (?, ?, 'ADMIN', 1, ?)",
+                "qa-household-bootstrap", "qa-only-placeholder", resB);
+        try {
+            jdbc.update("""
+                    INSERT INTO memberships(household_id, resident_id, relationship_to_head, is_head, is_primary, start_date)
+                    VALUES (?, ?, 'Hồ sơ cũ', 0, 0, ?)
+                    """, household, resB, TODAY.minusDays(9));
+            JsonNode detail = expect(GET, "/" + household, null, OK);
+            JsonNode technical = detail.path("memberships").get(1);
+            assertThat(technical.path("systemProfile").asBoolean()).isTrue();
+            JsonNode summary = expect(GET, "?query=" + prefix + "-SYS", null, OK).path("items").get(0);
+            assertThat(summary.path("activeMemberCount").asInt()).isEqualTo(1);
+            expect(PUT, "/" + household + "/memberships/" + technical.path("id").asText(),
+                    Map.of("relationshipToHead", "Thành viên", "primaryResidence", false,
+                            "startDate", TODAY.minusDays(8).toString()), BAD_REQUEST);
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM memberships WHERE household_id = ? AND resident_id = ? AND end_date IS NULL",
+                    Integer.class, household, resB)).isEqualTo(1);
+        } finally {
+            jdbc.update("DELETE FROM users WHERE name = 'qa-household-bootstrap'");
+        }
+    }
+
+    @Test
     void crudSearchFilterAndApartmentIntervalRules() {
         JsonNode created = expect(POST, "", createReq(aptA, prefix + "-01", TODAY.minusDays(10), null, resA, true), CREATED);
         assertThat(created.path("id").isTextual()).isTrue();
@@ -127,9 +154,9 @@ class HouseholdHttpTests {
         expect(POST, "", createReq(aptB, prefix + "-ADJ", TODAY, TODAY.plusDays(20), resC, true), CREATED);
 
         // Update h1 contactPhone & code; reject changing apartmentId -> 409
-        var updateBadApt = updateReq(aptB, prefix + "-01", "0999", TODAY.minusDays(10), null);
+        var updateBadApt = updateReq(aptB, prefix + "-01", "0999888777", TODAY.minusDays(10), null);
         expect(PUT, "/" + h1, updateBadApt, CONFLICT);
-        var updateOk = updateReq(aptA, prefix + "-01A", "0999888777", TODAY.minusDays(10), null);
+        var updateOk = updateReq(aptA, prefix + "-01A", "+8499 988 8777", TODAY.minusDays(10), null);
         JsonNode updated = expect(PUT, "/" + h1, updateOk, OK);
         assertThat(updated.path("householdCode").asText()).isEqualTo(prefix + "-01A");
         assertThat(updated.path("contactPhone").asText()).isEqualTo("0999888777");
@@ -155,7 +182,7 @@ class HouseholdHttpTests {
                 .isEqualTo("OCCUPIED");
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(admin);
-        var legacy = http.exchange("/api/apartments/batch-update-status", POST,
+        var legacy = http.exchange("/api/admin/apartments/batch-update-status", POST,
                 new HttpEntity<>(Map.of("ids", List.of(aptA), "status", "VACANT"), headers), JsonNode.class);
         assertThat(legacy.getStatusCode()).isEqualTo(CONFLICT);
 

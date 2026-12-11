@@ -4,10 +4,12 @@ import com.example.demo.security.AccountPrincipal;
 import com.example.demo.service.ResidentAccountAccess;
 import com.example.demo.service.UserService;
 import com.example.demo.validation.ValidPassword;
+import com.example.demo.validation.BusinessInput;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
+import jakarta.validation.constraints.Pattern;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -84,7 +86,7 @@ public class UserController {
 
     public record Profile(String username, ResidentAccountAccess.Profile resident, boolean canChangeUsername) {}
 
-    public record ProfileChange(@NotBlank @Size(max = 255) String username,
+    public record ProfileChange(@NotBlank @Pattern(regexp = BusinessInput.USERNAME) String username,
             @NotBlank @Size(max = 255) @JsonProperty(access = JsonProperty.Access.WRITE_ONLY) String currentPassword) {
         public ProfileChange {
             username = username == null ? null : username.strip();

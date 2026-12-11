@@ -1,9 +1,6 @@
 package com.example.demo.service;
 
-import com.example.demo.dto.ManualUserDTO;
-import com.example.demo.entity.Resident;
 import com.example.demo.entity.User;
-import com.example.demo.repository.ResidentRepository;
 import com.example.demo.repository.UserRepository;
 import com.example.demo.security.AccountPrincipal;
 import jakarta.transaction.Transactional;
@@ -22,37 +19,10 @@ public class UserService {
     private UserRepository userRepository;
 
     @Autowired
-    private ResidentRepository residentRepository;
-
-    @Autowired
-    private ApartmentService apartmentService;
-
-    @Autowired
     private PasswordEncoder passwordEncoder;
 
     @Value("${app.admin.username:admin}")
     private String administratorUsername;
-
-    @Transactional
-    public void addUser(ManualUserDTO request) {
-        Resident resident = new Resident();
-        resident.setFullName(request.getFullName());
-        resident.setAge(request.getAge());
-        resident.setPhone(request.getPhone());
-        resident.setEmail(request.getEmail());
-        resident.setApartmentNumbers(request.getApartmentNumbers());
-        resident.setStatus(request.getStatus());
-        residentRepository.save(resident);
-
-        User user = new User();
-        user.setResidentId(resident.getId()); // Lấy ID sau khi lưu
-        user.setName(request.getName());
-        user.setPassword(passwordEncoder.encode(request.getPassword()));
-        user.setRole(request.getRole());
-        userRepository.save(user);
-
-        apartmentService.updateResident(resident);
-    }
 
     public User save(User user) {
         return userRepository.save(user);

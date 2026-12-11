@@ -17,8 +17,10 @@ import com.example.demo.entity.Notification;
 import com.example.demo.entity.Payment;
 import com.example.demo.enums.FeeCampaignStatus;
 import com.example.demo.enums.FeeObligation;
+import com.example.demo.enums.InvoiceStatus;
 import com.example.demo.repository.ApartmentRepository;
 import com.example.demo.repository.BillRepository;
+import com.example.demo.repository.CancelledInvoiceLines;
 import com.example.demo.repository.FeeCampaignRepository;
 import com.example.demo.repository.FeeTypeRepository;
 import com.example.demo.repository.HouseholdRepository;
@@ -55,6 +57,7 @@ public class ResidentBillingService {
     private final HouseholdRepository households;
     private final ApartmentRepository apartments;
     private final NotificationService notificationService;
+    private final CancelledInvoiceLines cancelledLines;
 
     public ResidentBillingService(
             ResidentAccountAccess access,
@@ -65,7 +68,7 @@ public class ResidentBillingService {
             FeeTypeRepository feeTypes,
             HouseholdRepository households,
             ApartmentRepository apartments,
-            NotificationService notificationService
+            NotificationService notificationService, CancelledInvoiceLines cancelledLines
     ) {
         this.access = access;
         this.bills = bills;
@@ -76,6 +79,7 @@ public class ResidentBillingService {
         this.households = households;
         this.apartments = apartments;
         this.notificationService = notificationService;
+        this.cancelledLines = cancelledLines;
     }
 
     @Transactional(readOnly = true)
@@ -341,7 +345,9 @@ public class ResidentBillingService {
         for (Invoice invoice : rows) {
             Household hh = householdById.get(invoice.getHouseholdId());
             Apartment apt = apartmentById.get(invoice.getApartmentId());
-            List<ResidentBillView> childBills = toBillViews(bills.findByBillingInvoiceIdOrderById(invoice.getId()));
+            List<ResidentBillView> childBills = invoice.getStatus() == InvoiceStatus.CANCELLED
+                    ? cancelledLines.residentView(invoice.getId())
+                    : toBillViews(bills.findByBillingInvoiceIdOrderById(invoice.getId()));
             result.add(new ResidentInvoiceView(
                     invoice.getId(),
                     invoice.getInvoiceNumber(),

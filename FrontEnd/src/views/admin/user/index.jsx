@@ -35,8 +35,8 @@ export default function Settings() {
         navigate("/auth/sign-in", { replace: true });
       } else {
         setError(requestError.response?.status === 403
-          ? "You do not have access to account administration."
-          : "Could not load the account list.");
+          ? "Bạn không có quyền quản lý tài khoản."
+          : "Không tải được danh sách tài khoản.");
       }
     }
   }, [navigate]);

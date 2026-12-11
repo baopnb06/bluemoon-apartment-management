@@ -4,7 +4,7 @@ import { useState } from 'react';
 const optionId = (option) => option.id ?? option.householdId;
 const optionLabel = (option) => {
   const code = option.householdCode || option.code || `Hộ #${optionId(option)}`;
-  return `${code}${option.apartmentNumber ? ` — Căn ${option.apartmentNumber}` : ''}`;
+  return option.apartmentNumber ? `${option.apartmentNumber} — ${code}` : code;
 };
 
 export default function SearchableHouseholdInput({ id, label, value, options = [], onChange, isDisabled = false, isRequired = false, helperText, placeholder = 'Tìm theo mã hộ hoặc căn hộ' }) {

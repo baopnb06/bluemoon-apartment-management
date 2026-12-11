@@ -1,14 +1,15 @@
 package com.example.demo.controller;
 
-import com.example.demo.dto.ManualUserDTO;
-import com.example.demo.dto.ResidentDTO;
 import com.example.demo.security.AccountPrincipal;
 import com.example.demo.service.AdminAccountService;
 import com.example.demo.service.AdminAccountService.AccountView;
+import com.example.demo.validation.ValidPassword;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -41,7 +42,7 @@ public class AdminListUserController {
 
     @PostMapping("/add")
     public ResponseEntity<?> addUser(@AuthenticationPrincipal AccountPrincipal actor,
-                                     @Valid @RequestBody ManualUserDTO request, BindingResult result) {
+                                     @Valid @RequestBody AccountCreate request, BindingResult result) {
         if (result.hasErrors()) {
             Map<String, String> errors = new HashMap<>();
             for (FieldError error : result.getFieldErrors()) {
@@ -49,8 +50,8 @@ public class AdminListUserController {
             }
             return ResponseEntity.badRequest().body(errors);
         }
-        accounts.add(actor, request);
-        return ResponseEntity.ok("User added successfully");
+        accounts.add(actor, request.residentId(), request.name(), request.password(), request.role());
+        return ResponseEntity.ok("Đã tạo tài khoản.");
     }
 
     @GetMapping("/edit/{id}")
@@ -65,8 +66,8 @@ public class AdminListUserController {
 
     @PostMapping("/edit/{id}")
     public ResponseEntity<String> editUser(@AuthenticationPrincipal AccountPrincipal actor, @PathVariable Long id,
-                                           @Valid @RequestBody ResidentDTO request) {
-        accounts.edit(actor, id, request);
+                                           @Valid @RequestBody AccountEdit request) {
+        accounts.edit(actor, id, request.role());
         return ResponseEntity.ok("updated");
     }
 
@@ -103,13 +104,23 @@ public class AdminListUserController {
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<String> invalid() {
-        return ResponseEntity.badRequest().body("Invalid account input.");
+        return ResponseEntity.badRequest().body("Dữ liệu tài khoản không hợp lệ.");
     }
 
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<String> conflict() {
-        return ResponseEntity.status(409).body("Account information conflicts with an existing record.");
+        return ResponseEntity.status(409).body("Thông tin tài khoản trùng với dữ liệu hiện có.");
     }
 
     public record AccountIds(@NotEmpty List<@NotNull @Positive Long> ids) {}
+
+    public record AccountCreate(
+            @NotNull(message = "Chọn hồ sơ nhân khẩu.") @Positive Long residentId,
+            @NotBlank(message = "Nhập tên đăng nhập.") String name,
+            @NotBlank(message = "Nhập mật khẩu.") @ValidPassword String password,
+            @NotNull @Pattern(regexp = "ADMIN|USER", message = "Vai trò không hợp lệ.") String role) {
+        @Override public String toString() { return "AccountCreate"; }
+    }
+
+    public record AccountEdit(@Pattern(regexp = "ADMIN|USER", message = "Vai trò không hợp lệ.") String role) {}
 }

@@ -9,6 +9,7 @@ import com.example.demo.dto.FeeCampaignDtos.UpdateRequest;
 import com.example.demo.entity.Bill;
 import com.example.demo.entity.FeeCampaign;
 import com.example.demo.entity.FeeType;
+import com.example.demo.enums.BillStatus;
 import com.example.demo.enums.CalculationBasis;
 import com.example.demo.enums.ApartmentChargeType;
 import com.example.demo.enums.FeeCampaignStatus;
@@ -114,6 +115,7 @@ public class FeeCampaignService {
         FeeType feeType = feeTypes.findById(campaign.getFeeTypeCode()).orElse(null);
         List<Bill> issuedBills = bills.findByCampaignIdOrderByIdDesc(id);
         BigDecimal totalAmountDue = issuedBills.stream()
+                .filter(bill -> bill.getStatus() != BillStatus.CANCELLED)
                 .map(Bill::getAmountDue)
                 .filter(Objects::nonNull)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
@@ -385,6 +387,14 @@ public class FeeCampaignService {
             if (basis == CalculationBasis.AREA && "MANAGEMENT".equalsIgnoreCase(feeTypeCode)
                     && price.compareTo(new BigDecimal("7000")) < 0) {
                 throw new ResponseStatusException(BAD_REQUEST, "Phí quản lý tối thiểu 7.000 VND/m²/tháng.");
+            }
+            if (basis == CalculationBasis.VEHICLE_COUNT) {
+                if ("MOTORBIKE_PARKING".equals(feeTypeCode) && price.compareTo(new BigDecimal("70000")) != 0) {
+                    throw new ResponseStatusException(BAD_REQUEST, "Phí gửi xe máy phải là 70.000 đ/xe/tháng.");
+                }
+                if ("CAR_PARKING".equals(feeTypeCode) && price.compareTo(new BigDecimal("1200000")) != 0) {
+                    throw new ResponseStatusException(BAD_REQUEST, "Phí gửi ô tô phải là 1.200.000 đ/xe/tháng.");
+                }
             }
             return price;
         }

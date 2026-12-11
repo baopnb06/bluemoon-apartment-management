@@ -2,6 +2,7 @@ package com.example.demo.controller;
 
 import com.example.demo.service.ResidentRegistrationService;
 import com.example.demo.validation.ValidPassword;
+import com.example.demo.validation.BusinessInput;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 
 import jakarta.servlet.http.HttpSession;
@@ -9,6 +10,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
+import jakarta.validation.constraints.Pattern;
 import org.springframework.dao.DataAccessException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -56,13 +58,13 @@ public class RegisterController {
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record RegistrationRequest(
-            @NotBlank @Size(max = 255) String name,
+            @NotBlank @Pattern(regexp = BusinessInput.USERNAME, message = "Tên đăng nhập không đúng định dạng.") String name,
             @NotBlank @Email @Size(max = 255) String email,
             @NotBlank @ValidPassword String password
     ) {
         public RegistrationRequest {
             name = name == null ? null : name.trim();
-            email = email == null ? null : email.trim();
+            email = BusinessInput.email(email);
         }
 
         @Override

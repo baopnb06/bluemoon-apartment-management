@@ -1,8 +1,23 @@
+/* global BigInt */
 import React from 'react';
 import { Badge, IconButton, Text, Tooltip } from '@chakra-ui/react';
 import { MdContentCopy } from 'react-icons/md';
 
-export const formatVnd = (value) => value == null ? '—' : `${Number(value).toLocaleString('vi-VN')} ₫`;
+export const formatVnd = (value) => {
+  if (value == null) return '—';
+  const amount = /^-?\d+$/.test(String(value)) ? BigInt(value) : Number(value);
+  return `${amount.toLocaleString('vi-VN')} đ`;
+};
+export const formatDay = (value) => value ? String(value).slice(0, 10).split('-').reverse().join('/') : '—';
+export const formatPeriod = (value) => value ? String(value).slice(0, 7).split('-').reverse().join('/') : '—';
+export const formatDateTime = (value) => value ? [formatDay(value), String(value).slice(11, 19)].filter(Boolean).join(' ') : '—';
+export const formatArea = (value) => value == null ? '—' : `${Number(value).toLocaleString('vi-VN', { maximumFractionDigits: 2 })} m²`;
+export const feeTypeLabel = (value, name) => ({
+  UC004_SERVICE_COST: 'Phí dịch vụ riêng', UC004_FIXED_COST: 'Phí cố định riêng',
+  SERVICE: 'Phí dịch vụ', MANAGEMENT: 'Phí quản lý', CONTRIBUTION: 'Đóng góp tự nguyện',
+  MOTORBIKE_PARKING: 'Phí đỗ xe máy', CAR_PARKING: 'Phí đỗ ô tô',
+  ELECTRICITY: 'Tiền điện', WATER: 'Tiền nước', INTERNET: 'Phí Internet',
+}[value] || name || 'Khoản thu');
 
 const enumLabels = {
   PAID: ['Đã thanh toán', 'green'], UNPAID: ['Chưa thanh toán', 'orange'], ISSUED: ['Đã phát hành', 'blue'],
@@ -13,7 +28,8 @@ const enumLabels = {
   CONTRIBUTION: ['Đóng góp', 'purple'], MANDATORY: ['Bắt buộc', 'blue'], VOLUNTARY: ['Tự nguyện', 'purple'],
   CASH: ['Tiền mặt', 'green'], BANK_TRANSFER: ['Chuyển khoản', 'blue'], TRANSFER: ['Chuyển khoản', 'blue'],
   ADMIN: ['Quản trị viên', 'purple'], RESIDENT: ['Cư dân', 'blue'], USER: ['Người dùng', 'gray'],
-  INVOICE: ['Hóa đơn', 'blue'], BILL: ['Khoản thu', 'cyan'], MALE: ['Nam', 'blue'], FEMALE: ['Nữ', 'pink'],
+  INVOICE: ['Hóa đơn', 'blue'], BILL: ['Khoản thu', 'cyan'], VOLUNTARY_BILL: ['Khoản đóng góp', 'purple'],
+  MALE: ['Nam', 'blue'], FEMALE: ['Nữ', 'pink'],
   TAMVANG: ['Tạm vắng', 'orange'], OCCUPIED: ['Đang ở', 'green'], VACANT: ['Trống', 'gray'], RENT: ['Cho thuê', 'purple'],
   AREA: ['Theo diện tích', 'blue'], FIXED: ['Mức cố định', 'purple'], PENDING: ['Chờ xử lý', 'orange'],
   APPROVED: ['Đã duyệt', 'green'], REJECTED: ['Từ chối', 'red'], RESOLVED: ['Đã giải quyết', 'blue'],

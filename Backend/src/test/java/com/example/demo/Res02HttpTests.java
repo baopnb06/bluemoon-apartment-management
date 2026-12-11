@@ -51,7 +51,7 @@ class Res02HttpTests {
     private final List<Long> createdResidents = new ArrayList<>();
     private final List<Long> createdHouseholds = new ArrayList<>();
     private final List<String> createdUsers = new ArrayList<>();
-    private final String prefix = "R2_" + UUID.randomUUID().toString().substring(0, 6).toUpperCase();
+    private final String prefix = "R2" + UUID.randomUUID().toString().substring(0, 6).toUpperCase();
 
     @AfterEach
     void cleanup() {
@@ -80,6 +80,105 @@ class Res02HttpTests {
         ResponseEntity<JsonNode> resUser = http.exchange(
                 RES_API, GET, new HttpEntity<>(authHeaders("USER")), JsonNode.class);
         assertThat(resUser.getStatusCode()).isEqualTo(FORBIDDEN);
+    }
+
+    @Test
+    void rejectsInvalidRoomCountsCodesAndConcurrentRoomOverfillAndDeletesAtomically() throws Exception {
+        HttpHeaders admin = authHeaders("ADMIN");
+        var request = new LinkedHashMap<String, Object>(Map.of("apartmentNumber", prefix + "A",
+                "roomNumber", "2", "floor", 1, "area", 100, "status", "VACANT"));
+        request.put("roomNumber", "2.5");
+        assertThat(http.exchange(APT_API, POST, new HttpEntity<>(request, admin), String.class).getStatusCode()).isEqualTo(BAD_REQUEST);
+        request.put("roomNumber", "2");
+        request.put("apartmentNumber", "@@@");
+        assertThat(http.exchange(APT_API, POST, new HttpEntity<>(request, admin), String.class).getStatusCode()).isEqualTo(BAD_REQUEST);
+        request.put("apartmentNumber", prefix + "A");
+        var created = http.exchange(APT_API, POST, new HttpEntity<>(request, admin), JsonNode.class);
+        assertThat(created.getStatusCode()).isEqualTo(CREATED);
+        long first = created.getBody().path("id").asLong();
+        createdApartments.add(first);
+        String apartment = APT_API + "/" + first;
+        String roomEndpoint = apartment + "/rooms";
+        request.put("roomNumber", "2.5");
+        assertThat(http.exchange(apartment, PUT, new HttpEntity<>(request, admin), String.class).getStatusCode()).isEqualTo(BAD_REQUEST);
+        request.put("roomNumber", "2");
+        for (String invalid : List.of("@@@", "A 1")) {
+            assertThat(http.exchange(roomEndpoint, POST, new HttpEntity<>(Map.of("roomCode", invalid,
+                    "kind", "Phòng ngủ"), admin), String.class).getStatusCode()).isEqualTo(BAD_REQUEST);
+        }
+        var room = http.exchange(roomEndpoint, POST, new HttpEntity<>(Map.of("roomCode", "A1",
+                "kind", "Phòng ngủ", "areaM2", new BigDecimal("30.50")), admin), JsonNode.class);
+        assertThat(room.getStatusCode()).isEqualTo(CREATED);
+        long roomId = room.getBody().path("rooms").get(0).path("id").asLong();
+        for (String invalid : List.of("@@@", "A 1")) {
+            assertThat(http.exchange(roomEndpoint + "/" + roomId, PUT, new HttpEntity<>(Map.of("roomCode", invalid,
+                    "kind", "Phòng ngủ"), admin), String.class).getStatusCode()).isEqualTo(BAD_REQUEST);
+        }
+        var pool = java.util.concurrent.Executors.newFixedThreadPool(2);
+        try {
+            var ready = new java.util.concurrent.CyclicBarrier(2);
+            var results = new ArrayList<java.util.concurrent.Future<org.springframework.http.HttpStatusCode>>();
+            for (String code : List.of("B1", "C1")) {
+                results.add(pool.submit(() -> {
+                    ready.await(10, java.util.concurrent.TimeUnit.SECONDS);
+                    return http.exchange(roomEndpoint, POST, new HttpEntity<>(Map.of("roomCode", code,
+                            "kind", "Phòng khách", "areaM2", 60), admin), String.class).getStatusCode();
+                }));
+            }
+            assertThat(List.of(results.get(0).get(20, java.util.concurrent.TimeUnit.SECONDS),
+                    results.get(1).get(20, java.util.concurrent.TimeUnit.SECONDS))).containsExactlyInAnyOrder(CREATED, CONFLICT);
+        } finally {
+            pool.shutdownNow();
+        }
+        request.put("roomNumber", "1");
+        assertThat(http.exchange(apartment, PUT, new HttpEntity<>(request, admin), String.class).getStatusCode()).isEqualTo(CONFLICT);
+        request.put("roomNumber", "2");
+        request.put("area", 80);
+        assertThat(http.exchange(apartment, PUT, new HttpEntity<>(request, admin), String.class).getStatusCode()).isEqualTo(CONFLICT);
+        assertThat(http.exchange(roomEndpoint + "/" + roomId, PUT, new HttpEntity<>(Map.of("roomCode", "A1",
+                "kind", "Phòng ngủ", "areaM2", 50), admin), String.class).getStatusCode()).isEqualTo(CONFLICT);
+        request.put("area", 100);
+        request.put("apartmentNumber", prefix + "B");
+        var second = http.exchange(APT_API, POST, new HttpEntity<>(request, admin), JsonNode.class);
+        assertThat(second.getStatusCode()).isEqualTo(CREATED);
+        long empty = second.getBody().path("id").asLong();
+        createdApartments.add(empty);
+        var blocked = http.exchange(APT_API + "/batch-delete", POST,
+                new HttpEntity<>(Map.of("ids", List.of(first, empty)), admin), JsonNode.class);
+        assertThat(blocked.getStatusCode()).isEqualTo(CONFLICT);
+        assertThat(blocked.getBody().path("blocked").get(0).asText()).contains(prefix + "A");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM apartments WHERE id IN (?,?)", Integer.class, first, empty)).isEqualTo(2);
+        var batch = new HttpEntity<>(Map.of("ids", List.of(empty, empty)), admin);
+        assertThat(http.exchange(APT_API + "/batch-delete", POST, batch, JsonNode.class)
+                .getBody().path("deletedCount").asInt()).isEqualTo(1);
+    }
+
+    @Test
+    void normalizesResidentInputAndRejectsInvalidNamesPhonesAndFractionalYears() {
+        HttpHeaders admin = authHeaders("ADMIN");
+        for (String name : List.of("111", "1111", "Nguyễn Văn 123", "@@@")) {
+            assertThat(http.exchange(RES_API, POST, new HttpEntity<>(Map.of("fullName", name), admin),
+                    String.class).getStatusCode()).isEqualTo(BAD_REQUEST);
+        }
+        for (String phone : List.of("111", "abc123", "-0961234567")) {
+            assertThat(http.exchange(RES_API, POST, new HttpEntity<>(Map.of("fullName", "Jean-Pierre", "phone", phone),
+                    admin), String.class).getStatusCode()).isEqualTo(BAD_REQUEST);
+        }
+        assertThat(http.exchange(RES_API, POST, new HttpEntity<>(Map.of("fullName", "Jean-Pierre", "birthYear", 2001.5),
+                admin), String.class).getStatusCode()).isEqualTo(BAD_REQUEST);
+        var request = Map.of("fullName", " Nguyễn   Văn   An ", "email", " " + prefix + "@EXAMPLE.INVALID ",
+                "phone", "+8496 123 4567");
+        var created = http.exchange(RES_API, POST, new HttpEntity<>(request, admin), JsonNode.class);
+        assertThat(created.getStatusCode()).isEqualTo(CREATED);
+        long id = created.getBody().path("id").asLong();
+        createdResidents.add(id);
+        assertThat(created.getBody().path("fullName").asText()).isEqualTo("Nguyễn Văn An");
+        assertThat(created.getBody().path("phone").asText()).isEqualTo("0961234567");
+        assertThat(created.getBody().path("email").asText()).isEqualTo(prefix + "@EXAMPLE.INVALID");
+        assertThat(http.exchange(RES_API + "/" + id, PUT, new HttpEntity<>(request, admin),
+                JsonNode.class).getStatusCode()).isEqualTo(OK);
+        assertThat(http.exchange(RES_API + "/" + id, PUT, new HttpEntity<>(Map.of("fullName", "123"), admin),
+                String.class).getStatusCode()).isEqualTo(BAD_REQUEST);
     }
 
     @Test
@@ -139,7 +238,7 @@ class Res02HttpTests {
     }
 
     @Test
-    void legacyListAndFilterPreserveUnknownApartmentType() {
+    void unifiedListAndFilterPreserveUnknownApartmentType() {
         HttpHeaders admin = authHeaders("ADMIN");
         String number = prefix + "-UNKNOWN";
         var request = Map.of("apartmentNumber", number, "roomNumber", "101", "floor", 1,
@@ -150,18 +249,70 @@ class Res02HttpTests {
         createdApartments.add(id);
         assertThat(created.getBody().path("type").isNull()).isTrue();
 
-        var legacy = http.exchange("/api/apartments/list", GET, new HttpEntity<>(admin), JsonNode.class);
-        assertThat(legacy.getStatusCode()).isEqualTo(OK);
-        assertThat(legacy.getBody()).filteredOn(row -> row.path("id").asLong() == id)
-                .singleElement().satisfies(row -> assertThat(row.path("type").isNull()).isTrue());
-        var filtered = http.exchange("/api/apartments/filter?apartmentNumber=" + number,
+        var filtered = http.exchange(APT_API + "?query=" + number + "&minArea=75&maxArea=85",
                 GET, new HttpEntity<>(admin), JsonNode.class);
         assertThat(filtered.getStatusCode()).isEqualTo(OK);
-        assertThat(filtered.getBody()).singleElement().satisfies(row -> {
+        assertThat(filtered.getBody().path("items")).singleElement().satisfies(row -> {
             assertThat(row.path("id").asLong()).isEqualTo(id);
             assertThat(row.path("type").isNull()).isTrue();
         });
+        assertThat(filtered.getBody().path("statusTotals").path("vacant").asInt()).isEqualTo(1);
         assertThat(jdbc.queryForObject("SELECT type FROM apartments WHERE id = ?", String.class, id)).isNull();
+    }
+
+    @Test
+    void deletesAnUnreferencedApartmentAndRefreshesFilteredTotals() {
+        HttpHeaders admin = authHeaders("ADMIN");
+        String number = prefix + "-EMPTY";
+        var request = Map.of("apartmentNumber", number, "roomNumber", "1", "floor", 1,
+                "area", 80, "status", "VACANT");
+        var created = http.exchange(APT_API, POST, new HttpEntity<>(request, admin), JsonNode.class);
+        assertThat(created.getStatusCode()).isEqualTo(CREATED);
+        long id = created.getBody().path("id").asLong();
+        createdApartments.add(id);
+
+        var deleted = http.exchange(APT_API + "/" + id, DELETE, new HttpEntity<>(admin), String.class);
+        assertThat(deleted.getStatusCode()).isEqualTo(NO_CONTENT);
+        var filtered = http.exchange(APT_API + "?query=" + number + "&page=2",
+                GET, new HttpEntity<>(admin), JsonNode.class);
+        assertThat(filtered.getBody().path("page").asInt()).isZero();
+        assertThat(filtered.getBody().path("totalElements").asLong()).isZero();
+        assertThat(filtered.getBody().path("statusTotals").path("vacant").asLong()).isZero();
+    }
+
+    @Test
+    void legacyResidentLinkIsPreservedAndExcludedFromCurrentResidence() {
+        HttpHeaders admin = authHeaders("ADMIN");
+        String number = prefix + "-LEGACY";
+        var request = Map.of("apartmentNumber", number, "roomNumber", "1", "floor", 1,
+                "area", 80, "status", "VACANT");
+        var created = http.exchange(APT_API, POST, new HttpEntity<>(request, admin), JsonNode.class);
+        assertThat(created.getStatusCode()).isEqualTo(CREATED);
+        long id = created.getBody().path("id").asLong();
+        createdApartments.add(id);
+        var resident = http.exchange(RES_API, POST, new HttpEntity<>(Map.of(
+                "fullName", "Cư dân dữ liệu cũ", "email", prefix + "@example.invalid"), admin), JsonNode.class);
+        assertThat(resident.getStatusCode()).isEqualTo(CREATED);
+        long residentId = resident.getBody().path("id").asLong();
+        createdResidents.add(residentId);
+        jdbc.update("INSERT INTO apartment_residents (apartment_id, resident_id) VALUES (?, ?)", id, residentId);
+        jdbc.update("INSERT INTO resident_apartment_numbers (resident_id, apartment_number) VALUES (?, ?)", residentId, number);
+        try {
+            var detail = http.exchange(APT_API + "/" + id, GET, new HttpEntity<>(admin), JsonNode.class);
+            assertThat(detail.getBody().path("activeResidents")).isEmpty();
+            assertThat(detail.getBody().path("activeHouseholds")).isEmpty();
+            assertThat(detail.getBody().path("hasLegacyResidenceLinks").asBoolean()).isTrue();
+            var filtered = http.exchange(RES_API + "?apartmentId=" + id, GET, new HttpEntity<>(admin), JsonNode.class);
+            assertThat(filtered.getBody().path("items")).isEmpty();
+            var deleted = http.exchange(APT_API + "/" + id, DELETE, new HttpEntity<>(admin), JsonNode.class);
+            assertThat(deleted.getStatusCode()).isEqualTo(CONFLICT);
+            assertThat(deleted.getBody().path("detail").asText()).contains("liên kết cư dân");
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM apartment_residents WHERE apartment_id = ?", Long.class, id))
+                    .isEqualTo(1L);
+        } finally {
+            jdbc.update("DELETE FROM apartment_residents WHERE apartment_id = ?", id);
+            jdbc.update("DELETE FROM resident_apartment_numbers WHERE resident_id = ?", residentId);
+        }
     }
 
     @Test
@@ -169,7 +320,7 @@ class Res02HttpTests {
         HttpHeaders admin = authHeaders("ADMIN");
 
         Map<String, Object> resReq = new LinkedHashMap<>();
-        resReq.put("fullName", prefix + " Nguyen Van A");
+        resReq.put("fullName", "Nguyễn Văn An");
         resReq.put("email", prefix.toLowerCase() + "@example.com");
         resReq.put("phone", "0901234567");
         resReq.put("birthDate", "1995-05-10");
@@ -193,7 +344,7 @@ class Res02HttpTests {
 
         // Unreferenced resident can be deleted cleanly (no SQL error on V3 tables)
         Map<String, Object> tempResReq = new LinkedHashMap<>(resReq);
-        tempResReq.put("fullName", prefix + " Temp Resident");
+        tempResReq.put("fullName", "Trần Thị Hà");
         tempResReq.put("email", prefix.toLowerCase() + "-temp@example.com");
         ResponseEntity<JsonNode> tempCreated = http.exchange(RES_API, POST, new HttpEntity<>(tempResReq, admin), JsonNode.class);
         assertThat(tempCreated.getStatusCode()).isEqualTo(CREATED);

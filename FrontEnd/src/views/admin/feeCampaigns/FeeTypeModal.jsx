@@ -22,12 +22,12 @@ import { createFeeType, extractApiError, updateFeeType } from './feeCampaignApi'
 
 const BASIS_OPTIONS_BY_OBLIGATION = {
   MANDATORY: [
-    { value: 'AREA', label: 'Theo diện tích (AREA)' },
-    { value: 'VEHICLE_COUNT', label: 'Theo số lượng xe (VEHICLE_COUNT)' },
-    { value: 'PROVIDER_AMOUNT', label: 'Theo thông báo nhà cung cấp (PROVIDER_AMOUNT)' },
+    { value: 'AREA', label: 'Theo diện tích' },
+    { value: 'VEHICLE_COUNT', label: 'Theo số lượng xe' },
+    { value: 'PROVIDER_AMOUNT', label: 'Nhập số tiền' },
   ],
   VOLUNTARY: [
-    { value: 'OPEN_CONTRIBUTION', label: 'Đóng góp tự nguyện (OPEN_CONTRIBUTION)' },
+    { value: 'OPEN_CONTRIBUTION', label: 'Đóng góp tự nguyện' },
   ],
 };
 
@@ -122,7 +122,8 @@ export default function FeeTypeModal({ isOpen, onClose, editingFeeType, onSaved 
     }
   };
 
-  const basisOptions = BASIS_OPTIONS_BY_OBLIGATION[obligation] || [];
+  const basisOptions = (BASIS_OPTIONS_BY_OBLIGATION[obligation] || [])
+    .filter((option) => isEditing || option.value !== 'VEHICLE_COUNT');
 
   return (
     <Modal isOpen={isOpen} onClose={onClose} size="lg">
@@ -156,8 +157,8 @@ export default function FeeTypeModal({ isOpen, onClose, editingFeeType, onSaved 
             <FormControl isRequired isDisabled={isEditing}>
               <FormLabel>Nghĩa vụ</FormLabel>
               <Select value={obligation} onChange={(e) => handleObligationChange(e.target.value)}>
-                <option value="MANDATORY">Bắt buộc (MANDATORY)</option>
-                <option value="VOLUNTARY">Tự nguyện (VOLUNTARY)</option>
+                <option value="MANDATORY">Bắt buộc</option>
+                <option value="VOLUNTARY">Tự nguyện</option>
               </Select>
             </FormControl>
 

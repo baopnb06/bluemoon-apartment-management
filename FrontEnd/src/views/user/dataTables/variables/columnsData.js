@@ -59,33 +59,6 @@ export const columnsDataColumns = [
   },
 ];
 
-export const columnsAppartmentDataColumns = [
-  {
-    Header: "ID",
-    accessor: "id",
-  },
-  {
-    Header: "APARTMENT NUMBER",
-    accessor: "apartmentNumber",
-  },
-  {
-    Header: "ROOM NUMBER",
-    accessor: "roomNumber",
-  },
-  {
-    Header : "DATE CREATED",
-    accessor: "dateCreated",
-  },
-  {
-    Header : "AREA (m²)",
-    accessor: "area",
-  },
-  {
-    Header : "FLOOR",
-    accessor: "floor",
-  },
-];
-
 export const columnsBillDataColumns = [
   {
     Header: "ID",

@@ -1,5 +1,7 @@
 package com.example.demo.service;
 
+import com.example.demo.validation.BusinessInput;
+
 import com.example.demo.dto.HouseholdDtos.AddMemberRequest;
 import com.example.demo.dto.HouseholdDtos.ApartmentOption;
 import com.example.demo.dto.HouseholdDtos.CreateHouseholdRequest;
@@ -70,6 +72,7 @@ public class HouseholdService {
     private final ResidenceEventRepository residenceEvents;
     private final EntityManager entities;
     private final TransactionTemplate writes;
+    private final SystemResident systemResident;
 
     public HouseholdService(HouseholdRepository households,
                             MembershipRepository memberships,
@@ -81,7 +84,7 @@ public class HouseholdService {
                             BillRepository bills,
                             ResidenceEventRepository residenceEvents,
                             EntityManager entities,
-                            PlatformTransactionManager transactionManager) {
+                            PlatformTransactionManager transactionManager, SystemResident systemResident) {
         this.households = households;
         this.memberships = memberships;
         this.apartments = apartments;
@@ -92,6 +95,7 @@ public class HouseholdService {
         this.bills = bills;
         this.residenceEvents = residenceEvents;
         this.entities = entities;
+        this.systemResident = systemResident;
         this.writes = new TransactionTemplate(transactionManager);
         this.writes.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
         this.writes.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
@@ -137,15 +141,17 @@ public class HouseholdService {
 
     @Transactional(readOnly = true)
     public List<ResidentOption> residentOptions() {
+        long systemId = systemResident.idOrZero();
         return residents.findAllByOrderByFullNameAscIdAsc().stream()
+                .filter(r -> r.getId() != systemId)
                 .map(r -> new ResidentOption(r.getId(), r.getFullName(), r.getPhone(), r.getEmail(), r.getStatus()))
                 .toList();
     }
 
     /** Creates a household and its initial head-of-household membership in a single transaction. */
     public HouseholdDetail createHousehold(CreateHouseholdRequest request) {
-        String code = normalizeRequired(request.householdCode(), 32, "Mã hộ");
-        String phone = normalizeOptional(request.contactPhone(), 32);
+        String code = householdCode(request.householdCode());
+        String phone = BusinessInput.phone(request.contactPhone(), true);
         String headRelation = normalizeOptional(request.headRelationshipToHead(), 40);
         if (headRelation == null) {
             headRelation = DEFAULT_HEAD_RELATIONSHIP;
@@ -158,6 +164,7 @@ public class HouseholdService {
             Apartment apartment = apartments.findLockedById(request.apartmentId())
                     .orElseThrow(HouseholdService::missingApartment);
             lockResidents(List.of(request.headResidentId()));
+            systemResident.requireResident(request.headResidentId());
             ensureUniqueHouseholdCode(code, null);
             ensureNoApartmentOverlap(apartment.getId(), request.startDate(), request.endDate(), null);
             if (headPrimary) {
@@ -191,8 +198,8 @@ public class HouseholdService {
     /** Updates household metadata and interval while preserving apartment identity and invariants. */
     public HouseholdDetail updateHousehold(long id, UpdateHouseholdRequest request) {
         checkPositiveId(id, "ID hộ không hợp lệ.");
-        String code = normalizeRequired(request.householdCode(), 32, "Mã hộ");
-        String phone = normalizeOptional(request.contactPhone(), 32);
+        String code = householdCode(request.householdCode());
+        String phone = BusinessInput.phone(request.contactPhone(), true);
         validateInterval(request.startDate(), request.endDate());
 
         return write(() -> {
@@ -293,6 +300,7 @@ public class HouseholdService {
         return write(() -> {
             Household household = households.findLockedById(householdId).orElseThrow(HouseholdService::missingHousehold);
             lockResidents(List.of(request.residentId()));
+            systemResident.requireResident(request.residentId());
 
             if (!contains(household.getStartDate(), household.getEndDate(), request.startDate(), request.endDate())) {
                 throw bad("Khoảng hiệu lực của thành viên phải nằm trong khoảng hiệu lực của hộ.");
@@ -341,6 +349,7 @@ public class HouseholdService {
                     .findFirst()
                     .orElseThrow(HouseholdService::missingMembership);
             lockResidents(List.of(target.getResidentId()));
+            systemResident.requireResident(target.getResidentId());
 
             if (!contains(household.getStartDate(), household.getEndDate(), request.startDate(), request.endDate())) {
                 throw bad("Khoảng hiệu lực của thành viên phải nằm trong khoảng hiệu lực của hộ.");
@@ -459,6 +468,7 @@ public class HouseholdService {
             }
 
             lockResidents(List.of(oldHead.getResidentId(), newHead.getResidentId()));
+            systemResident.requireResident(newHead.getResidentId());
 
             ensureNoMembershipDownstreamConflict(oldHead.getId(), oldHead.getStartDate(), effectiveDate);
             if (effectiveDate.isAfter(newHead.getStartDate())) {
@@ -532,6 +542,11 @@ public class HouseholdService {
         if (locked.size() != ordered.size()) {
             throw missingResident();
         }
+    }
+
+    private static String householdCode(String input) {
+        return BusinessInput.code(input, BusinessInput.HOUSEHOLD_CODE, 32,
+                "Mã hộ chỉ gồm chữ, số và dấu gạch ngang phân cách, tối đa 32 ký tự.");
     }
 
     private void ensureUniqueHouseholdCode(String code, Long excludingId) {
@@ -630,7 +645,9 @@ public class HouseholdService {
                         .filter(row -> row.getMembership().isHead())
                         .findFirst()
                         .orElse(null));
+        long systemId = systemResident.idOrZero();
         int activeCount = (int) memberRows.stream()
+                .filter(row -> row.getMembership().getResidentId() != systemId)
                 .filter(row -> lifecycle(row.getMembership().getStartDate(), row.getMembership().getEndDate(), today)
                         == LifecycleStatus.ACTIVE)
                 .count();
@@ -653,6 +670,7 @@ public class HouseholdService {
     private HouseholdDetail buildDetail(Household household, LocalDate today) {
         Apartment apartment = apartments.findById(household.getApartmentId())
                 .orElseThrow(HouseholdService::missingApartment);
+        long systemId = systemResident.idOrZero();
         List<MembershipDetail> memberDetails = memberships.findRowsByHouseholdIdIn(List.of(household.getId())).stream()
                 .map(row -> {
                     Membership m = row.getMembership();
@@ -668,7 +686,8 @@ public class HouseholdService {
                             m.isPrimaryResidence(),
                             m.getStartDate(),
                             m.getEndDate(),
-                            lifecycle(m.getStartDate(), m.getEndDate(), today)
+                            lifecycle(m.getStartDate(), m.getEndDate(), today),
+                            m.getResidentId() == systemId
                     );
                 })
                 .toList();

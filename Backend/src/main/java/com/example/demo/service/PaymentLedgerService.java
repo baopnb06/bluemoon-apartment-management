@@ -1,6 +1,7 @@
 package com.example.demo.service;
 
 import com.example.demo.dto.RecordPaymentRequest;
+import com.example.demo.dto.InvoiceDtos.PayerOption;
 import com.example.demo.entity.Bill;
 import com.example.demo.entity.Invoice;
 import com.example.demo.entity.Payment;
@@ -38,13 +39,15 @@ public class PaymentLedgerService {
     private final ResidentRepository residents;
     private final MembershipRepository memberships;
     private final NotificationService notifications;
+    private final SystemResident systemResident;
 
     public PaymentLedgerService(PaymentRepository payments, InvoiceRepository invoices, BillRepository bills,
                                 ResidentRepository residents, MembershipRepository memberships,
-                                NotificationService notifications) {
+                                NotificationService notifications, SystemResident systemResident) {
         this.payments = payments; this.invoices = invoices; this.bills = bills;
         this.residents = residents; this.memberships = memberships;
         this.notifications = notifications;
+        this.systemResident = systemResident;
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
@@ -56,15 +59,14 @@ public class PaymentLedgerService {
         if (r.idempotencyKey().length() > 128) throw new IllegalArgumentException("Idempotency key tối đa 128 ký tự");
         LocalDateTime now = LocalDateTime.now(BUSINESS_ZONE);
         LocalDate paidOn = r.paidOn();
-        if (paidOn != null && (paidOn.getYear() < 1000 || paidOn.isAfter(now.toLocalDate()))) {
-            throw new IllegalArgumentException("Ngày nộp phải hợp lệ và không được sau ngày hiện tại tại Việt Nam.");
-        }
+        validatePaidOn(paidOn, now.toLocalDate());
         var retry = payments.findByIdempotencyKey(r.idempotencyKey());
         if (retry.isPresent()) {
             Payment old = retry.get();
             if (matches(old, r)) return old;
             throw new IllegalStateException("Idempotency key đã được dùng cho giao dịch khác");
         }
+        systemResident.requireResident(r.payerResidentId());
         if (!residents.existsById(r.payerResidentId())) throw new IllegalArgumentException("Người nộp không tồn tại");
 
         Payment p = new Payment();
@@ -152,6 +154,34 @@ public class PaymentLedgerService {
                     && (bill.getStatus() == BillStatus.UNPAID || bill.getStatus() == BillStatus.PAID);
         }
         return bill.getStatus() == BillStatus.UNPAID;
+    }
+
+    @Transactional(readOnly = true)
+    public List<PayerOption> voluntaryPayers(long billId, LocalDate paidOn) {
+        LocalDate today = LocalDate.now(BUSINESS_ZONE);
+        validatePaidOn(paidOn, today);
+        Bill bill = bills.findById(billId).orElseThrow(() -> new IllegalArgumentException("Không tìm thấy khoản thu."));
+        if (!canRecordVoluntaryBill(bill)) {
+            throw new IllegalStateException("Khoản thu không đủ điều kiện ghi nhận thanh toán trực tiếp.");
+        }
+        long systemId = systemResident.idOrZero();
+        if (bill.getCalculationBasis() == CalculationBasis.OPEN_CONTRIBUTION) {
+            if (bill.getHouseholdId() == null) return List.of();
+            return memberships.findCurrentResidentsByHouseholdId(bill.getHouseholdId(), paidOn == null ? today : paidOn)
+                    .stream().filter(resident -> resident.getId() != systemId)
+                    .map(resident -> new PayerOption(resident.getId(), resident.getFullName(), resident.getEmail(), false))
+                    .toList();
+        }
+        // Legacy direct payments accept any existing resident.
+        return residents.findAllByOrderByFullNameAscIdAsc().stream().filter(resident -> resident.getId() != systemId)
+                .map(resident -> new PayerOption(resident.getId(), resident.getFullName(), resident.getEmail(), false))
+                .toList();
+    }
+
+    private static void validatePaidOn(LocalDate paidOn, LocalDate today) {
+        if (paidOn != null && (paidOn.getYear() < 1000 || paidOn.isAfter(today))) {
+            throw new IllegalArgumentException("Ngày nộp phải hợp lệ và không được sau ngày hiện tại tại Việt Nam.");
+        }
     }
 
     @Transactional(readOnly = true)

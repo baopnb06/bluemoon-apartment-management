@@ -125,7 +125,7 @@ function SignIn() {
 
     // Check if name and password have values
     if (!name.trim() || !password.trim()) {
-      setError("Username and password must not be empty.");
+      setError("Nhập tên đăng nhập và mật khẩu.");
       return;
     }
 
@@ -139,12 +139,12 @@ function SignIn() {
       });
 
       if (response.status === 401) {
-        setError("Invalid username or password.");
+        setError("Tên đăng nhập hoặc mật khẩu không đúng.");
         return;
       }
 
       if (!response.ok) {
-        setError("Could not sign in. Please try again later.");
+        setError("Không thể đăng nhập. Vui lòng thử lại.");
         return;
       }
 
@@ -182,15 +182,15 @@ function SignIn() {
           } else if (tokenPayload.role === "ROLE_USER") {
             navigate("/user/profile");
           } else {
-            setError("Invalid role");
+            setError("Tài khoản không có vai trò hợp lệ.");
           }
         }, 2000);
       } catch {
-        setError("Token decoding error. Token may be invalid.");
+        setError("Phiên đăng nhập không hợp lệ. Vui lòng thử lại.");
         console.error("Login response token could not be decoded.");
       }
     } catch (err) {
-      setError(`Error: ${err.message}`);
+      setError("Không thể đăng nhập. Vui lòng thử lại.");
       console.error("Login request could not be completed.");
     }
   };
@@ -211,7 +211,7 @@ function SignIn() {
         flexDirection='column'>
         <Box me='auto'>
           <Heading color={textColor} fontSize='36px' mb='10px'>
-            Sign In
+            Đăng nhập
           </Heading>
           <Text
             mb='36px'
@@ -219,7 +219,7 @@ function SignIn() {
             color={textColorSecondary}
             fontWeight='400'
             fontSize='md'>
-            Enter your username and password to sign in!
+            Nhập tên đăng nhập và mật khẩu để tiếp tục.
           </Text>
         </Box>
         <Flex
@@ -240,15 +240,16 @@ function SignIn() {
               fontWeight='500'
               color={textColor}
               mb='8px'>
-              Username<Text color={brandStars}>*</Text>
+              Tên đăng nhập<Text color={brandStars}>*</Text>
             </FormLabel>
             <Input
               isRequired={true}
               variant='auth'
               fontSize='sm'
               ms={{ base: "0px", md: "0px" }}
-              type='email'
-              placeholder='mail@simmmple.com'
+              type='text'
+              autoComplete='username'
+              placeholder='Nhập tên đăng nhập'
               mb='24px'
               fontWeight='500'
               size='lg'
@@ -261,13 +262,14 @@ function SignIn() {
               fontWeight='500'
               color={textColor}
               display='flex'>
-              Password<Text color={brandStars}>*</Text>
+              Mật khẩu<Text color={brandStars}>*</Text>
             </FormLabel>
             <InputGroup size='md'>
               <Input
                 isRequired={true}
                 fontSize='sm'
-                placeholder='Min. 8 characters'
+                placeholder='Nhập mật khẩu'
+                autoComplete='current-password'
                 mb='24px'
                 size='lg'
                 type={show ? "text" : "password"}
@@ -297,7 +299,7 @@ function SignIn() {
                   fontWeight='normal'
                   color={textColor}
                   fontSize='sm'>
-                  Keep me logged in
+                  Duy trì đăng nhập
                 </FormLabel>
               </FormControl>
               <NavLink to='/auth/forgot-password'>
@@ -306,7 +308,7 @@ function SignIn() {
                   fontSize='sm'
                   w='124px'
                   fontWeight='500'>
-                  Forgot password?
+                  Quên mật khẩu?
                 </Text>
               </NavLink>
             </Flex>
@@ -318,7 +320,7 @@ function SignIn() {
               h='50'
               mb='24px'
               onClick={handleLogin}>
-              Sign In
+              Đăng nhập
             </Button>
           </FormControl>
           <Flex
@@ -328,14 +330,14 @@ function SignIn() {
             maxW='100%'
             mt='0px'>
             <Text color={textColorDetails} fontWeight='400' fontSize='14px'>
-              Not registered yet?
+              Chưa có tài khoản?
               <NavLink to='/auth/sign-up'>
                 <Text
                   color={textColorBrand}
                   as='span'
                   ms='5px'
                   fontWeight='500'>
-                  Create an Account
+                  Đăng ký
                 </Text>
               </NavLink>
             </Text>

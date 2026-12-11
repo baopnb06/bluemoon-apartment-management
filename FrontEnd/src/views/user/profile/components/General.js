@@ -7,12 +7,12 @@ import AccountEditModal from './ChangePassModal';
 
 const API_BASE_URL = process.env.REACT_APP_API_BASE_URL;
 const messages = {
-  error_wrong_old_password: 'The current password is incorrect.',
-  error_invalid_password: 'The new password does not meet the requirements.',
-  error_password_unchanged: 'Choose a different password.',
-  error_invalid_profile: 'Enter a valid username and current password.',
-  error_username_unavailable: 'That username is unavailable.',
-  error_username_edit_forbidden: 'This account cannot change its username.',
+  error_wrong_old_password: 'Mật khẩu hiện tại không đúng.',
+  error_invalid_password: 'Mật khẩu mới chưa đáp ứng yêu cầu.',
+  error_password_unchanged: 'Hãy chọn mật khẩu khác.',
+  error_invalid_profile: 'Kiểm tra tên đăng nhập và mật khẩu hiện tại.',
+  error_username_unavailable: 'Tên đăng nhập đã được sử dụng.',
+  error_username_edit_forbidden: 'Tài khoản này không có quyền đổi tên đăng nhập.',
 };
 
 export default function GeneralInformation(props) {
@@ -44,7 +44,7 @@ export default function GeneralInformation(props) {
         if (!response.ok) throw new Error();
         setProfile(await response.json());
       } catch {
-        if (!controller.signal.aborted) setProfileError('Could not load your profile.');
+        if (!controller.signal.aborted) setProfileError('Không tải được hồ sơ.');
       }
     }
 
@@ -76,21 +76,21 @@ export default function GeneralInformation(props) {
       }
       const data = await response.json().catch(() => null);
       if (!response.ok) {
-        setError(messages[data?.error] || 'Could not save the change. Try again.');
+        setError(messages[data?.error] || 'Không lưu được thay đổi. Vui lòng thử lại.');
         return;
       }
       setAction(null);
       if (data?.message !== 'unchanged') {
         if (localStorage.getItem('token') === token) localStorage.removeItem('token');
         toast({
-          title: usernameChange ? 'Username changed. Sign in again.' : 'Password changed. Sign in again.',
+          title: usernameChange ? 'Đã đổi tên đăng nhập. Hãy đăng nhập lại.' : 'Đã đổi mật khẩu. Hãy đăng nhập lại.',
           status: 'success',
           isClosable: true,
         });
         navigate('/auth/sign-in', { replace: true });
       }
     } catch {
-      setError('Could not connect. Try again.');
+      setError('Không kết nối được. Vui lòng thử lại.');
     } finally {
       setBusy(false);
     }
@@ -101,7 +101,7 @@ export default function GeneralInformation(props) {
     <Card mb={{ base: '0px', '2xl': '20px' }} {...props}>
       <Text color={textColor} fontWeight="bold" fontSize="2xl" mb="4">Thông tin tài khoản</Text>
       {profileError && <Text role="alert" color="red.500">{profileError}</Text>}
-      {!profile && !profileError && <Text role="status">Loading profile…</Text>}
+      {!profile && !profileError && <Text role="status">Đang tải hồ sơ…</Text>}
       {profile && (
         <SimpleGrid columns={{ base: 1, sm: 2 }} gap="4" minW={0}>
           <Information boxShadow={cardShadow} title="Tên đăng nhập" value={profile.username} minW={0} />

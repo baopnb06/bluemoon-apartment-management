@@ -52,7 +52,7 @@ function Invoke-SmokeRequest($Method, [uri]$Url, $Headers = @{}, $Body = $null) 
     }
 }
 
-function Test-JsonList($Id, $Path, [string[]]$Fields) {
+function Test-JsonList($Id, $Path, [string[]]$Fields, [switch]$Paged) {
     if (-not $token) {
         Add-Result $Id BLOCKED 'ST-003 did not establish admin authentication.'
         return
@@ -62,12 +62,19 @@ function Test-JsonList($Id, $Path, [string[]]$Fields) {
         Add-Result $Id BLOCKED 'No HTTP response from backend.'
         return
     }
-    if ($response.Code -ne 200 -or $response.MediaType -ne 'application/json' -or $response.Body -notmatch '^\s*\[') {
-        Add-Result $Id FAIL "HTTP $($response.Code); expected a JSON array."
+    if ($response.Code -ne 200 -or $response.MediaType -ne 'application/json' -or
+        (!$Paged -and $response.Body -notmatch '^\s*\[')) {
+        Add-Result $Id FAIL "HTTP $($response.Code); expected a JSON list response."
         return
     }
     try {
-        $items = (ConvertFrom-Json -InputObject ('{"items":' + $response.Body + '}')).items
+        $result = if ($Paged) { ConvertFrom-Json -InputObject $response.Body }
+                  else { ConvertFrom-Json -InputObject ('{"items":' + $response.Body + '}') }
+        if ($null -eq $result.PSObject.Properties['items'] -or $result.items -isnot [array]) {
+            Add-Result $Id FAIL 'HTTP 200; missing items array.'
+            return
+        }
+        $items = $result.items
         $missingField = $false
         foreach ($item in $items) {
             foreach ($field in $Fields) {
@@ -195,7 +202,7 @@ try {
     }
 
     Test-JsonList ST-005 '/api/admin/users' @('id', 'name', 'role', 'activation')
-    Test-JsonList ST-006 '/api/apartments/list' @('id', 'apartmentNumber', 'floor', 'status')
+    Test-JsonList ST-006 '/api/admin/apartments' @('id', 'apartmentNumber', 'floor', 'status') -Paged
     Test-JsonList ST-007 '/api/residents/admin/filter' @('id', 'fullName')
     Test-JsonList ST-008 '/api/admin/bills' @('id', 'billType', 'amount', 'status')
 

@@ -50,6 +50,9 @@ public class FeeTypeService {
         if (feeTypes.existsById(code)) {
             throw new ResponseStatusException(CONFLICT, "Mã loại phí đã tồn tại.");
         }
+        if (request.calculationBasis() == CalculationBasis.VEHICLE_COUNT) {
+            throw new ResponseStatusException(BAD_REQUEST, "Hãy dùng loại phí gửi xe máy hoặc ô tô đã có để tính theo số xe.");
+        }
 
         FeeType feeType = new FeeType();
         feeType.setCode(code);
@@ -66,7 +69,6 @@ public class FeeTypeService {
     @Transactional
     public Detail update(String code, UpdateRequest request) {
         String normalizedCode = normalizeCode(code);
-        checkApartmentChargeCode(normalizedCode);
         FeeType feeType = feeTypes.findById(normalizedCode)
                 .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Không tìm thấy loại phí."));
 
@@ -89,7 +91,7 @@ public class FeeTypeService {
         if (!valid) {
             throw new ResponseStatusException(
                     BAD_REQUEST,
-                    "Tổ hợp obligation và calculationBasis không hợp lệ theo quy tắc V3."
+                    "Phương thức tính không phù hợp với hình thức khoản thu."
             );
         }
     }
