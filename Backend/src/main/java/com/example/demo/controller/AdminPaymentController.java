@@ -41,7 +41,7 @@ public class AdminPaymentController {
         return ledger.recentPayments(actor(authentication)).stream().map(p -> new PaymentHistoryItem(
                 p.getReceiptNumber(), p.getInvoiceId() == null ? "VOLUNTARY_BILL" : "INVOICE",
                 p.getInvoiceId() == null ? p.getBillId() : p.getInvoiceId(), p.getAmount(),
-                p.getMethod(), p.getPaymentChannel(), p.getPaidAt(), p.getRecordedAt())).toList();
+                p.getMethod(), p.getPaymentChannel(), p.getPaidAt(), p.getRecordedAt(), p.getProviderCode())).toList();
     }
 
     @GetMapping("/voluntary-bills/{billId}/payers")

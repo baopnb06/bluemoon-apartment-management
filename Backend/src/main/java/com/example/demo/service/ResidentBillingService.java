@@ -143,7 +143,11 @@ public class ResidentBillingService {
 
     @Transactional(readOnly = true)
     public ResidentInvoiceView getInvoice(AccountPrincipal principal, long invoiceId) {
-        return toInvoiceViews(List.of(requireOwnedInvoice(principal, invoiceId))).get(0);
+        return invoiceView(requireOwnedInvoice(principal, invoiceId));
+    }
+
+    ResidentInvoiceView invoiceView(Invoice invoice) {
+        return toInvoiceViews(List.of(invoice)).get(0);
     }
 
     Invoice requireOwnedInvoice(AccountPrincipal principal, long invoiceId) {
@@ -377,6 +381,7 @@ public class ResidentBillingService {
                 p.getAmount(),
                 p.getMethod(),
                 p.getPaymentChannel(),
+                p.getProviderCode(),
                 p.getStatus(),
                 p.getPaidAt(),
                 p.getRecordedAt(),

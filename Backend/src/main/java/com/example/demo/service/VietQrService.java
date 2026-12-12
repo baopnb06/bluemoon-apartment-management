@@ -96,7 +96,7 @@ public class VietQrService {
         return String.format(Locale.ROOT, "%04X", crc);
     }
 
-    private static String encodePng(String payload) {
+    static String encodePng(String payload) {
         try (var output = new ByteArrayOutputStream()) {
             var matrix = new QRCodeWriter().encode(payload, BarcodeFormat.QR_CODE, 320, 320,
                     Map.of(EncodeHintType.MARGIN, 4));
