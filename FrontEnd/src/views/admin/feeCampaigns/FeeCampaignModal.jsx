@@ -53,6 +53,8 @@ export default function FeeCampaignModal({ isOpen, onClose, editingCampaign, fee
     [feeTypes, feeTypeCode]
   );
 
+  const generatedCampaignCode = feeTypeCode && billingMonth ? `${feeTypeCode}-${billingMonth}` : '';
+
   const needsUnitPrice =
     selectedFeeType?.calculationBasis === 'AREA' || selectedFeeType?.calculationBasis === 'VEHICLE_COUNT';
   const isVoluntary = selectedFeeType?.obligation === 'VOLUNTARY';
@@ -99,7 +101,7 @@ export default function FeeCampaignModal({ isOpen, onClose, editingCampaign, fee
 
   const handleSubmit = async (event) => {
     event.preventDefault();
-    if (!feeTypeCode || !campaignCode.trim() || !name.trim() || !billingMonth || !startsOn || !endsOn) {
+    if (!feeTypeCode || !name.trim() || !billingMonth || !startsOn || !endsOn) {
       toast({
         title: 'Thiếu thông tin bắt buộc.',
         description: 'Vui lòng nhập đầy đủ loại phí, mã đợt, tên đợt, tháng thu và khoảng ngày.',
@@ -109,7 +111,7 @@ export default function FeeCampaignModal({ isOpen, onClose, editingCampaign, fee
       });
       return;
     }
-    if (!hasMeaningfulText(campaignCode.trim()) || !hasMeaningfulText(name.trim())
+    if (!hasMeaningfulText((isEditing ? campaignCode : generatedCampaignCode).trim()) || !hasMeaningfulText(name.trim())
       || (description.trim() && !hasMeaningfulText(description.trim()))) {
       toast({
         title: 'Nội dung nhập không hợp lệ.',
@@ -141,7 +143,7 @@ export default function FeeCampaignModal({ isOpen, onClose, editingCampaign, fee
 
     const payload = {
       feeTypeCode,
-      campaignCode: campaignCode.trim(),
+      campaignCode: isEditing ? campaignCode.trim() : generatedCampaignCode,
       name: name.trim(),
       billingMonth,
       startsOn,
@@ -205,15 +207,6 @@ export default function FeeCampaignModal({ isOpen, onClose, editingCampaign, fee
                 </Select>
               </FormControl>
 
-              <FormControl isRequired isDisabled={coreLocked}>
-                <FormLabel>Mã đợt thu</FormLabel>
-                <Input
-                  value={campaignCode}
-                  onChange={(e) => setCampaignCode(e.target.value)}
-                  placeholder="VD: SERVICE-2026-12"
-                  maxLength={48}
-                />
-              </FormControl>
             </SimpleGrid>
 
             <FormControl isRequired>
