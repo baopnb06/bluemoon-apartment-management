@@ -95,6 +95,9 @@ public class ParkingService {
         if (code == null) {
             throw bad("Cần nhập mã vị trí.");
         }
+        if (!code.matches("[A-Za-z0-9][A-Za-z0-9._/-]{0,49}")) {
+            throw bad("Lot code contains unsupported characters.");
+        }
         String location = text(request.location(), 100);
         var type = VehicleType.valueOf(request.vehicleType());
         var status = ParkingLotStatus.valueOf(request.status());

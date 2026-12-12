@@ -151,6 +151,21 @@ export default function FeeCampaignManagement() {
     }
   };
 
+  const obligationFeeTypes = filterObligation
+    ? feeTypes.filter((feeType) => feeType.obligation === filterObligation)
+    : feeTypes;
+
+  const changeObligationFilter = (event) => {
+    const nextObligation = event.target.value;
+    setFilterObligation(nextObligation);
+    if (filterTypeCode) {
+      const selectedType = feeTypes.find((feeType) => feeType.code === filterTypeCode);
+      if (selectedType && nextObligation && selectedType.obligation !== nextObligation) {
+        setFilterTypeCode('');
+      }
+    }
+  };
+
   return (
     <Box pt={{ base: '130px', md: '80px', xl: '80px' }}>
       <Alert status="info" borderRadius="lg" mb={4}>
@@ -186,7 +201,7 @@ export default function FeeCampaignManagement() {
                     value={filterTypeCode}
                     onChange={(e) => setFilterTypeCode(e.target.value)}
                   >
-                    {feeTypes.map((ft) => (
+                    {obligationFeeTypes.map((ft) => (
                       <option key={ft.code} value={ft.code}>
                         {ft.code}
                       </option>
@@ -196,7 +211,7 @@ export default function FeeCampaignManagement() {
                     w="170px"
                     placeholder="Tất cả nghĩa vụ"
                     value={filterObligation}
-                    onChange={(e) => setFilterObligation(e.target.value)}
+                    onChange={changeObligationFilter}
                   >
                     <option value="MANDATORY">Bắt buộc</option>
                     <option value="VOLUNTARY">Tự nguyện</option>

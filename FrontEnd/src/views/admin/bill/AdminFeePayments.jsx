@@ -9,6 +9,8 @@ import SearchableSelect, { residentOptions } from 'components/fields/SearchableS
 import api from 'services/apiConfig';
 
 const API_BASE_URL = process.env.REACT_APP_API_BASE_URL;
+const validPaymentAmount = (amount) => /^[1-9]\d{0,14}$/.test(String(amount));
+const paymentAmountError = 'Số tiền phải là VND nguyên dương, tối đa 15 chữ số.';
 const authHeaders = () => ({ Authorization: `Bearer ${localStorage.getItem('token')}` });
 const vietnamToday = () => new Intl.DateTimeFormat('sv-SE', {
   timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit',
@@ -201,8 +203,8 @@ export default function AdminFeePayments({ active = true, initialBill, onInitial
   const submit = (event) => {
     event.preventDefault();
     if (submitting.current || confirmation || !targetId || !payerId || !paidOn || lookingUp || payerLoading) return;
-    if (!/^[1-9]\d{0,14}$/.test(String(amount))) {
-      setAmountError('Số tiền phải là VND nguyên dương, tối đa 15 chữ số.');
+    if (!validPaymentAmount(amount)) {
+      setAmountError(paymentAmountError);
       return;
     }
     const payment = {
@@ -318,7 +320,8 @@ export default function AdminFeePayments({ active = true, initialBill, onInitial
       <SearchableSelect label="Người thanh toán" value={payerId} options={residentOptions(payers)} onChange={setPayerId}
         isRequired isDisabled={!targetId} loading={payerLoading} error={payerError} />
       <FormControl id="payment-amount" isRequired isInvalid={Boolean(amountError)}><FormLabel>{target === 'bill' ? 'Số tiền đóng góp' : 'Số tiền toàn phần'}</FormLabel><Input inputMode="numeric" value={amount}
-        onChange={(event) => { if (target === 'bill') setAmount(event.target.value); setAmountError(''); }} isReadOnly={target === 'invoice'} />
+        onChange={(event) => { if (target === 'bill') setAmount(event.target.value); setAmountError(''); }}
+        onBlur={() => setAmountError(amount && !validPaymentAmount(amount) ? paymentAmountError : '')} isReadOnly={target === 'invoice'} />
         <FormErrorMessage>{amountError}</FormErrorMessage></FormControl>
       <FormControl isRequired>
         <FormLabel htmlFor="payment-paid-on">Ngày nộp</FormLabel>

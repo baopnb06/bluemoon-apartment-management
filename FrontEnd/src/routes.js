@@ -163,14 +163,14 @@ export const userRoutes = [
     layout: '/user',
     path: '/payment',
     icon: <Icon as={MdPayment} width="20px" height="20px" color="inherit" />,
-    component: <ResidentBillingPortal key="resident-payment" initialTab={1} />,
+    component: <ResidentBillingPortal key="resident-payment" page="payment" initialTab={0} />,
   },
   {
-    name: 'Khoản thu & thông báo',
+    name: 'Th\u00f4ng b\u00e1o',
     layout: '/user',
     path: '/billing',
     icon: <Icon as={MdNotifications} width="20px" height="20px" color="inherit" />,
-    component: <ResidentBillingPortal />,
+    component: <ResidentBillingPortal key="resident-notifications" page="notifications" />,
   },
   {
     name: 'Yêu cầu & phản ánh',

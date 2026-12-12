@@ -49,7 +49,10 @@ import {
   markResidentNotificationRead,
 } from './residentBillingApi';
 
-export default function ResidentBillingPortal({ initialTab = 0 }) {
+const canPayInvoice = (invoice) => invoice?.status === 'ISSUED' && Number(invoice.totalAmount) > 0;
+
+export default function ResidentBillingPortal({ initialTab = 0, page = 'billing' }) {
+  const notificationsOnly = page === 'notifications';
   const toast = useToast();
   const cardBg = useColorModeValue('white', 'navy.800');
 
@@ -73,7 +76,7 @@ export default function ResidentBillingPortal({ initialTab = 0 }) {
         }}>
           Xem ({(invoice.bills || []).length} khoản)
         </Button>
-        {invoice.status === 'ISSUED' && Number(invoice.totalAmount) > 0 && (
+        {canPayInvoice(invoice) && (
           <Button size="sm" colorScheme="blue" onClick={() => setQrInvoice(invoice)}>Thanh toán QR</Button>
         )}
       </Flex>
@@ -158,9 +161,9 @@ export default function ResidentBillingPortal({ initialTab = 0 }) {
   const unreadCount = overview?.unreadNotificationCount || 0;
 
   const unpaidBillsCount = bills.filter((b) => b.status === 'UNPAID' && b.obligation === 'MANDATORY').length;
-  const invoiceStatusById = new Map(invoices.map((invoice) => [String(invoice.id), invoice.status]));
+  const invoicesById = new Map(invoices.map((invoice) => [String(invoice.id), invoice]));
   const debtWithoutIssuedInvoice = bills.filter((bill) => bill.obligation === 'MANDATORY' && bill.status === 'UNPAID'
-    && invoiceStatusById.get(String(bill.billingInvoiceId)) !== 'ISSUED').length;
+    && invoicesById.get(String(bill.billingInvoiceId))?.status !== 'ISSUED').length;
   const issuedInvoicesTotal = invoices
     .filter((inv) => inv.status === 'ISSUED')
     .reduce((sum, inv) => sum + BigInt(inv.totalAmount ?? 0), 0n);
@@ -170,15 +173,17 @@ export default function ResidentBillingPortal({ initialTab = 0 }) {
       <Flex justify="space-between" align="center" wrap="wrap" gap={3} mb={4}>
         <Box>
           <Text fontSize="xl" fontWeight="700">
-            Cổng tra cứu khoản thu, hóa đơn & thông báo
+            {notificationsOnly ? 'Thông báo' : 'Thanh toán & hóa đơn'}
           </Text>
           <Text fontSize="sm" color="gray.500">
-            Dữ liệu hiển thị theo phạm vi hộ hiện tại của tài khoản cư dân đang đăng nhập.
+            {notificationsOnly
+              ? 'Danh sách thông báo dành cho cư dân.'
+              : 'Theo dõi hóa đơn, khoản thu, đóng góp và lịch sử thanh toán của hộ gia đình.'}
           </Text>
         </Box>
 
         <HStack spacing={3}>
-          {households.length > 1 && (
+          {!notificationsOnly && households.length > 1 && (
             <Select
               w="240px"
               bg={cardBg}
@@ -199,12 +204,12 @@ export default function ResidentBillingPortal({ initialTab = 0 }) {
         </HStack>
       </Flex>
 
-      <Alert status="info" borderRadius="lg" mb={4}>
+      {!notificationsOnly && <Alert status="info" borderRadius="lg" mb={4}>
         <AlertIcon />
         <AlertDescription>
           Mở hóa đơn còn phải thu để thanh toán qua QR. Trạng thái cập nhật sau khi Ban quản trị đối chiếu và ghi nhận giao dịch.
         </AlertDescription>
-      </Alert>
+      </Alert>}
 
       {error && (
         <Alert status="error" borderRadius="lg" mb={4}>
@@ -226,7 +231,7 @@ export default function ResidentBillingPortal({ initialTab = 0 }) {
         </Card>
       ) : (
         <>
-          <SimpleGrid columns={{ base: 1, md: 4 }} spacing={4} mb={5}>
+          {!notificationsOnly && <SimpleGrid columns={{ base: 1, md: 3 }} spacing={4} mb={5}>
             <Card bg={cardBg} p={4}>
               <Stat>
                 <StatLabel>Khoản thu bắt buộc chưa nộp</StatLabel>
@@ -247,33 +252,27 @@ export default function ResidentBillingPortal({ initialTab = 0 }) {
                 <StatNumber>{payments.length}</StatNumber>
               </Stat>
             </Card>
-            <Card bg={cardBg} p={4}>
-              <Stat>
-                <StatLabel>Thông báo chưa đọc</StatLabel>
-                <StatNumber>{unreadCount}</StatNumber>
-              </Stat>
-            </Card>
-          </SimpleGrid>
+
+          </SimpleGrid>}
 
           <Card bg={cardBg} p={5}>
-            <Tabs colorScheme="brand" variant="enclosed" defaultIndex={initialTab}>
+            <Tabs colorScheme="brand" variant="enclosed" defaultIndex={notificationsOnly ? 0 : initialTab}>
               <TabList flexWrap="wrap">
-                <Tab fontWeight="600">
-                  Thông báo{' '}
-                  {unreadCount > 0 && (
-                    <Badge ml={2} colorScheme="red" borderRadius="full">
-                      {unreadCount}
-                    </Badge>
-                  )}
-                </Tab>
-                <Tab fontWeight="600">Hóa đơn ({invoices.length})</Tab>
-                <Tab fontWeight="600">Khoản thu ({bills.length})</Tab>
-                <Tab fontWeight="600">Lịch sử thanh toán ({payments.length})</Tab>
-                <Tab fontWeight="600">Đóng góp tự nguyện ({voluntaryCampaigns.length})</Tab>
+                {notificationsOnly ? (
+                  <Tab fontWeight="600">Thông báo {unreadCount > 0 && <Badge ml={2} colorScheme="red">{unreadCount}</Badge>}</Tab>
+                ) : (
+                  <>
+                    <Tab fontWeight="600">Hóa đơn ({invoices.length})</Tab>
+                    <Tab fontWeight="600">Khoản thu ({bills.length})</Tab>
+                    <Tab fontWeight="600">Đóng góp tự nguyện ({voluntaryCampaigns.length})</Tab>
+                    <Tab fontWeight="600">Lịch sử thanh toán ({payments.length})</Tab>
+                  </>
+                )}
               </TabList>
 
-              <TabPanels>
-                <TabPanel px={0} pt={4}>
+              {notificationsOnly ? (
+                <TabPanels>
+                  <TabPanel px={0} pt={4}>
                   <Flex justify="space-between" align="center" mb={4}>
                     <Text fontWeight="600">Danh sách thông báo của bạn</Text>
                     <Button
@@ -341,8 +340,10 @@ export default function ResidentBillingPortal({ initialTab = 0 }) {
                     </Box>
                   )}
                 </TabPanel>
-
-                <TabPanel px={0} pt={4}>
+                </TabPanels>
+              ) : (
+                <TabPanels>
+                  <TabPanel px={0} pt={4}>
                   {invoices.length === 0 ? (
                     <Text color="gray.500" py={6} textAlign="center">
                       Chưa có hóa đơn nào thuộc hộ hiện tại của bạn.
@@ -389,8 +390,7 @@ export default function ResidentBillingPortal({ initialTab = 0 }) {
                     </Box>
                   </>)}
                 </TabPanel>
-
-                <TabPanel px={0} pt={4}>
+                  <TabPanel px={0} pt={4}>
                   {bills.length === 0 ? (
                     <Text color="gray.500" py={6} textAlign="center">
                       Chưa có khoản thu nào thuộc hộ hiện tại của bạn.
@@ -408,10 +408,14 @@ export default function ResidentBillingPortal({ initialTab = 0 }) {
                             <Th isNumeric>Số tiền</Th>
                             <Th>Hạn thu</Th>
                             <Th>Trạng thái</Th>
+                            <Th>Thanh toán</Th>
                           </Tr>
                         </Thead>
                         <Tbody>
-                          {bills.map((bill) => (
+                          {bills.map((bill) => {
+                            const invoice = invoicesById.get(String(bill.billingInvoiceId));
+                            const unpaidMandatory = bill.status === 'UNPAID' && bill.obligation === 'MANDATORY';
+                            return (
                             <Tr key={bill.id}>
                               <Td fontWeight="600">{bill.apartmentNumber}</Td>
                               <Td>
@@ -427,14 +431,53 @@ export default function ResidentBillingPortal({ initialTab = 0 }) {
                               <Td>{formatDay(bill.dueDate)}</Td>
                               <Td>
                                 <EnumBadge value={bill.status} />
-                                {bill.status === 'UNPAID' && bill.obligation === 'MANDATORY' && (
+                                {unpaidMandatory && (
                                   <Text fontSize="xs" mt={1}>
-                                    {invoiceStatusById.get(String(bill.billingInvoiceId)) === 'ISSUED'
-                                      ? 'Đã lập hóa đơn' : invoiceStatusById.get(String(bill.billingInvoiceId)) === 'CANCELLED'
+                                    {invoice?.status === 'ISSUED'
+                                      ? 'Đã lập hóa đơn' : invoice?.status === 'CANCELLED'
                                         ? 'Hóa đơn đã hủy · còn khoản phải nộp' : 'Chưa có hóa đơn phát hành'}
                                   </Text>
                                 )}
                               </Td>
+                              <Td>
+                                {unpaidMandatory && canPayInvoice(invoice) &&
+                                  <Button size="sm" colorScheme="blue" onClick={() => setQrInvoice(invoice)}>
+                                    Thanh toán hóa đơn qua QR
+                                  </Button>}
+                              </Td>
+                            </Tr>
+                            );
+                          })}
+                        </Tbody>
+                      </Table>
+                    </Box>
+                  )}
+                </TabPanel>
+                  <TabPanel px={0} pt={4}>
+                  {voluntaryCampaigns.length === 0 ? (
+                    <Text color="gray.500" py={6} textAlign="center">
+                      Hiện chưa có đợt đóng góp tự nguyện nào đang mở.
+                    </Text>
+                  ) : (
+                    <Box overflowX="auto">
+                      <Table size="sm" variant="simple">
+                        <Thead>
+                          <Tr>
+                            <Th>Mã đợt</Th>
+                            <Th>Tên đợt đóng góp</Th>
+                            <Th>Thời gian</Th>
+                            <Th isNumeric>Mục tiêu (tùy chọn)</Th>
+                            <Th>Mô tả</Th>
+                          </Tr>
+                        </Thead>
+                        <Tbody>
+                          {voluntaryCampaigns.map((c) => (
+                            <Tr key={c.id}>
+                              <Td fontWeight="600">{c.campaignCode}</Td>
+                              <Td>{c.name}</Td>
+                              <Td>{formatDay(c.startsOn)} – {formatDay(c.endsOn)}</Td>
+                              <Td isNumeric>{formatVnd(c.targetAmount)}</Td>
+                              <Td>{c.description || '—'}</Td>
                             </Tr>
                           ))}
                         </Tbody>
@@ -442,8 +485,7 @@ export default function ResidentBillingPortal({ initialTab = 0 }) {
                     </Box>
                   )}
                 </TabPanel>
-
-                <TabPanel px={0} pt={4}>
+                  <TabPanel px={0} pt={4}>
                   {payments.length === 0 ? (
                     <Text color="gray.500" py={6} textAlign="center">
                       Chưa có giao dịch thanh toán nào được ghi nhận.
@@ -479,40 +521,8 @@ export default function ResidentBillingPortal({ initialTab = 0 }) {
                     </Box>
                   )}
                 </TabPanel>
-
-                <TabPanel px={0} pt={4}>
-                  {voluntaryCampaigns.length === 0 ? (
-                    <Text color="gray.500" py={6} textAlign="center">
-                      Hiện chưa có đợt đóng góp tự nguyện nào đang mở.
-                    </Text>
-                  ) : (
-                    <Box overflowX="auto">
-                      <Table size="sm" variant="simple">
-                        <Thead>
-                          <Tr>
-                            <Th>Mã đợt</Th>
-                            <Th>Tên đợt đóng góp</Th>
-                            <Th>Thời gian</Th>
-                            <Th isNumeric>Mục tiêu (tùy chọn)</Th>
-                            <Th>Mô tả</Th>
-                          </Tr>
-                        </Thead>
-                        <Tbody>
-                          {voluntaryCampaigns.map((c) => (
-                            <Tr key={c.id}>
-                              <Td fontWeight="600">{c.campaignCode}</Td>
-                              <Td>{c.name}</Td>
-                              <Td>{c.startsOn} → {c.endsOn}</Td>
-                              <Td isNumeric>{formatVnd(c.targetAmount)}</Td>
-                              <Td>{c.description || '—'}</Td>
-                            </Tr>
-                          ))}
-                        </Tbody>
-                      </Table>
-                    </Box>
-                  )}
-                </TabPanel>
-              </TabPanels>
+                </TabPanels>
+              )}
             </Tabs>
           </Card>
         </>
@@ -571,7 +581,7 @@ export default function ResidentBillingPortal({ initialTab = 0 }) {
             )}
           </ModalBody>
           <ModalFooter>
-            {activeInvoice?.status === 'ISSUED' && Number(activeInvoice.totalAmount) > 0 && (
+            {canPayInvoice(activeInvoice) && (
               <Button colorScheme="blue" mr="3" onClick={() => {
                 invoiceModal.onClose();
                 setQrInvoice(activeInvoice);
