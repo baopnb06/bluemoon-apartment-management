@@ -10,6 +10,7 @@ import Pager from 'views/admin/residents/Pager';
 import usePagedList from 'views/admin/residents/usePagedList';
 import { apartmentStatuses, apartmentTypes, errorMessage } from 'views/admin/residents/residentDisplay';
 import { codes, validArea, validCount } from 'utils/businessInput';
+import { BulkEntryDialog } from 'components/bulk/BulkDialog';
 
 const endpoint = '/admin/apartments';
 const emptyFilters = { query: '', status: '', floor: '', type: '', minArea: '', maxArea: '' };
@@ -18,6 +19,19 @@ const emptyRoom = { roomCode: '', kind: '', areaM2: '' };
 const roomKinds = { BEDROOM: 'Phòng ngủ', LIVING_ROOM: 'Phòng khách', KITCHEN: 'Bếp', BATHROOM: 'Phòng tắm', OTHER: 'Khác' };
 const relationships = { SPOUSE: 'Vợ/chồng', CHILD: 'Con', PARENT: 'Cha/mẹ', SIBLING: 'Anh/chị/em', OTHER: 'Khác' };
 const areaText = (value) => value == null ? 'Chưa khai báo' : `${Number(value).toLocaleString('vi-VN')} m²`;
+const apartmentFields = [
+  { key: 'apartmentNumber', label: 'Mã căn hộ' },
+  { key: 'floor', label: 'Tầng', inputMode: 'numeric', common: true },
+  { key: 'type', label: 'Loại căn hộ', options: apartmentTypes, common: true },
+  { key: 'area', label: 'Diện tích (m²)', inputMode: 'decimal' },
+  { key: 'roomNumber', label: 'Số phòng', inputMode: 'numeric' },
+  { key: 'status', label: 'Trạng thái', options: Object.fromEntries(Object.entries(apartmentStatuses).map(([k, v]) => [k, v.label])), common: true },
+];
+const bulkRoomFields = [
+  { key: 'roomCode', label: 'Mã phòng' },
+  { key: 'kind', label: 'Loại phòng', common: true },
+  { key: 'areaM2', label: 'Diện tích (m²)', inputMode: 'decimal', common: true },
+];
 
 function ApartmentFormDialog({ initial, onClose, onSaved }) {
   const [form, setForm] = useState(initial ? {
@@ -102,6 +116,7 @@ function ApartmentFormDialog({ initial, onClose, onSaved }) {
 }
 
 function ApartmentDetailDialog({ id, onClose, onChanged }) {
+  const [bulk, setBulk] = useState(false);
   const [detail, setDetail] = useState(null);
   const [error, setError] = useState('');
   const [room, setRoom] = useState(emptyRoom);
@@ -159,7 +174,7 @@ function ApartmentDetailDialog({ id, onClose, onChanged }) {
     if (ok) { setRoom(emptyRoom); setEditingRoomId(null); }
   }
 
-  return (
+  return (<>
     <Modal isOpen onClose={onClose} size="4xl" scrollBehavior="inside" closeOnOverlayClick={!busy} closeOnEsc={!busy}>
       <ModalOverlay />
       <ModalContent>
@@ -220,6 +235,7 @@ function ApartmentDetailDialog({ id, onClose, onChanged }) {
                         onChange={(e) => setRoom({ ...room, areaM2: e.target.value })} /><FormErrorMessage>{roomFields.area}</FormErrorMessage></FormControl>
                     <Flex gap={2}>
                       <Button size="sm" type="submit" colorScheme="blue" isLoading={busy}>{editingRoomId ? 'Lưu phòng' : 'Thêm phòng'}</Button>
+                      {!editingRoomId && <Button type="button" size="sm" variant="outline" onClick={() => setBulk(true)}>Thêm nhiều phòng</Button>}
                       {editingRoomId && <Button type="button" size="sm" variant="ghost" isDisabled={busy}
                         onClick={() => { setEditingRoomId(null); setRoom(emptyRoom); }}>Hủy</Button>}
                     </Flex>
@@ -273,7 +289,15 @@ function ApartmentDetailDialog({ id, onClose, onChanged }) {
           }
         }} />}
     </Modal>
-  );
+    {bulk && detail && <BulkEntryDialog title="Thêm nhiều phòng" endpoint={`/admin/bulk/apartments/${id}/rooms`}
+      fields={bulkRoomFields} initial={emptyRoom} generator="roomCode"
+      summary={<Text>Căn {detail.apartmentNumber} · {areaText(detail.area)} · Khai báo {detail.roomNumber} phòng ·
+        Còn thêm {Math.max(0, Number(detail.roomNumber) - detail.rooms.length)} phòng ·
+        Diện tích còn lại đã biết {areaText(detail.remainingKnownArea)}
+        {detail.roomsWithoutArea > 0 && ` · ${detail.roomsWithoutArea} phòng chưa khai báo diện tích`}
+      </Text>}
+      onClose={() => setBulk(false)} onSaved={() => { setBulk(false); load(); onChanged(); }} />}
+  </>);
 }
 
 function ConfirmDelete({ title, description, busy, onConfirm, onClose, error }) {
@@ -297,6 +321,7 @@ function ConfirmDelete({ title, description, busy, onConfirm, onClose, error }) 
 }
 
 export default function ApartmentRoomsPanel() {
+  const [bulk, setBulk] = useState(false);
   const [filters, setFilters] = useState(emptyFilters);
   const [query, setQuery] = useState({ page: 0 });
   const [revision, setRevision] = useState(0);
@@ -341,6 +366,7 @@ export default function ApartmentRoomsPanel() {
       <Flex justify="space-between" align="center" gap={4} wrap="wrap" mb={5}>
         <Heading as="h2" size="md">Quản lý căn hộ</Heading>
         <Button variant="brand" onClick={() => setEditing({})}>Thêm căn hộ</Button>
+        <Button variant="outline" onClick={() => setBulk(true)}>Thêm nhiều căn hộ</Button>
       </Flex>
       <Box as="form" mb={5} onSubmit={(e) => { e.preventDefault(); changeQuery({ ...filters, page: 0 }); }}>
         <SimpleGrid columns={{ base: 1, sm: 3 }} spacing={3}>
@@ -430,6 +456,9 @@ export default function ApartmentRoomsPanel() {
           onSaved={(msg) => { setEditing(null); refresh(); toast({ title: msg, status: 'success', isClosable: true }); }} />
       )}
       {detailId && <ApartmentDetailDialog id={detailId} onClose={() => setDetailId(null)} onChanged={refresh} />}
+      {bulk && <BulkEntryDialog title="Thêm nhiều căn hộ" endpoint="/admin/bulk/apartments"
+        fields={apartmentFields} initial={emptyApartment} generator="apartmentNumber"
+        onClose={() => setBulk(false)} onSaved={() => { setBulk(false); refresh(); }} />}
       {deleteTarget && <ConfirmDelete title="Xóa căn hộ" description={Array.isArray(deleteTarget)
         ? `Xóa ${deleteTarget.length} căn hộ · ${deleteTarget.map((item) => item.apartmentNumber).join(', ')}?`
         : `Xóa căn hộ ${deleteTarget.apartmentNumber}?`}

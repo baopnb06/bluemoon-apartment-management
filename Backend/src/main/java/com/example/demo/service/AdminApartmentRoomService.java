@@ -121,20 +121,35 @@ public class AdminApartmentRoomService {
 
     @Transactional
     public ApartmentDetail create(ApartmentRequest request) {
-        String aptNum = apartmentCode(request.apartmentNumber());
-        int roomCount = BusinessInput.roomCount(request.roomNumber());
+        return toDetail(apartments.save(newApartment(request)));
+    }
+
+    private Apartment newApartment(ApartmentRequest request) {
+        String aptNum = BulkRows.field("apartmentNumber", () -> apartmentCode(request.apartmentNumber()));
+        int roomCount = BulkRows.field("roomNumber", () -> BusinessInput.roomCount(request.roomNumber()));
         if (apartments.findByApartmentNumber(aptNum) != null) {
-            throw new ResponseStatusException(CONFLICT, "Mã căn hộ đã tồn tại.");
+            throw BulkRows.error(CONFLICT, "apartmentNumber", "Mã căn hộ đã tồn tại.");
         }
         Apartment apartment = new Apartment();
         apartment.setApartmentNumber(aptNum);
         apartment.setRoomNumber(Integer.toString(roomCount));
         apartment.setFloor(request.floor());
-        apartment.setArea(BusinessInput.area(request.area()).doubleValue());
+        apartment.setArea(BulkRows.field("area", () -> BusinessInput.area(request.area())).doubleValue());
         apartment.setStatus(request.status());
         apartment.setType(request.type());
-        Apartment saved = apartments.save(apartment);
-        return toDetail(saved);
+        return apartment;
+    }
+
+    @Transactional
+    public int createMany(List<ApartmentRequest> requests, boolean preview) {
+        var seen = new java.util.HashSet<String>();
+        var prepared = BulkRows.prepare(requests, request -> {
+            var apartment = newApartment(request);
+            BulkRows.unique(seen, apartment.getApartmentNumber(), "apartmentNumber", "Mã căn hộ trùng trong lô.");
+            return apartment;
+        });
+        if (!preview) BulkRows.persist(prepared, apartments::saveAndFlush);
+        return prepared.size();
     }
 
     @Transactional
@@ -248,19 +263,40 @@ public class AdminApartmentRoomService {
     @Transactional
     public ApartmentDetail addRoom(long apartmentId, RoomRequest request) {
         Apartment apartment = lockApartment(apartmentId);
-        String code = roomCode(request.roomCode());
-        BigDecimal area = BusinessInput.area(request.areaM2());
-        checkRoomWrite(apartment, null, area);
-        if (rooms.existsByApartmentIdAndRoomCodeIgnoreCase(apartmentId, code)) {
-            throw new ResponseStatusException(CONFLICT, "Mã phòng đã tồn tại trong căn hộ này.");
-        }
+        var room = newRoom(apartmentId, request);
+        checkRoomWrite(apartment, null, room.getAreaM2());
+        rooms.save(room);
+        return toDetail(apartment);
+    }
+
+    private ApartmentRoom newRoom(long apartmentId, RoomRequest request) {
+        String code = BulkRows.field("roomCode", () -> roomCode(request.roomCode()));
+        BigDecimal area = BulkRows.field("areaM2", () -> BusinessInput.area(request.areaM2()));
+        if (rooms.existsByApartmentIdAndRoomCodeIgnoreCase(apartmentId, code))
+            throw BulkRows.error(CONFLICT, "roomCode", "Mã phòng đã tồn tại trong căn hộ này.");
         ApartmentRoom room = new ApartmentRoom();
         room.setApartmentId(apartmentId);
         room.setRoomCode(code);
         room.setKind(request.kind().trim());
         room.setAreaM2(area);
-        rooms.save(room);
-        return toDetail(apartment);
+        return room;
+    }
+
+    @Transactional
+    public int addRooms(long id, List<RoomRequest> requests, boolean preview) {
+        var apartment = lockApartment(id);
+        var seen = new java.util.HashSet<String>();
+        var prepared = BulkRows.prepare(requests, request -> {
+            var room = newRoom(id, request);
+            BulkRows.unique(seen, room.getRoomCode(), "roomCode", "Mã phòng trùng trong lô.");
+            return room;
+        });
+        var current = rooms.findByApartmentIdOrderByRoomCode(id);
+        int declared = BusinessInput.roomCount(apartment.getRoomNumber());
+        var capacity = apartment.getArea() == null ? null : BigDecimal.valueOf(apartment.getArea());
+        checkCapacity(declared, capacity, current.size() + prepared.size(), knownArea(current).add(knownArea(prepared)));
+        if (!preview) BulkRows.persist(prepared, rooms::saveAndFlush);
+        return prepared.size();
     }
 
     @Transactional

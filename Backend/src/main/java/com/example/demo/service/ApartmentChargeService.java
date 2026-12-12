@@ -69,6 +69,21 @@ public class ApartmentChargeService {
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public IssueBillResult issue(ApartmentChargeRequest request, Long actorId) {
+        return issuePrepared(request, prepare(request), actorId);
+    }
+
+    public record BulkChargePreview(Long householdId, String apartmentNumber, BigDecimal amount) {}
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public List<BulkChargePreview> issueMany(List<ApartmentChargeRequest> rows, Long actorId, boolean preview) {
+        var prepared = BulkRows.prepare(rows, this::prepare);
+        if (!preview) BulkRows.persist(prepared, input -> issuePrepared(input.request(), input, actorId));
+        return prepared.stream().map(input -> input.original() == null
+                ? new BulkChargePreview(input.householdId(), input.apartment().getApartmentNumber(), input.amount())
+                : new BulkChargePreview(input.original().householdId(), input.original().apartmentNumber(), input.amount())).toList();
+    }
+
+    private ChargePlan prepare(ApartmentChargeRequest request) {
         String sourceKey = "UC004:" + request.idempotencyKey();
         if ((request.billType() == null) == (request.feeTypeCode() == null)) {
             throw new ResponseStatusException(BAD_REQUEST, "Cần chọn đúng một loại khoản thu.");
@@ -96,8 +111,9 @@ public class ApartmentChargeService {
                     || amount.compareTo(existing.getAmountDue()) != 0) {
                 throw new ResponseStatusException(CONFLICT, "Khóa yêu cầu đã dùng cho khoản thu có nội dung khác.");
             }
-            return new IssueBillResult(existing.getId(), existing.getCampaignId(), existing.getHouseholdId(),
-                    existing.getApartmentNumber(), existing.getAmountDue(), sourceKey, IssueBillOutcome.EXISTING);
+            return new ChargePlan(request, feeCode, null, null, null, amount, description, sourceKey,
+                    new IssueBillResult(existing.getId(), existing.getCampaignId(), existing.getHouseholdId(),
+                            existing.getApartmentNumber(), existing.getAmountDue(), sourceKey, IssueBillOutcome.EXISTING));
         }
         if (type.getObligation() != FeeObligation.MANDATORY || type.getCalculationBasis() != CalculationBasis.PROVIDER_AMOUNT
                 || !type.isActive()) {
@@ -112,12 +128,6 @@ public class ApartmentChargeService {
         if (apartment == null) {
             throw new ResponseStatusException(NOT_FOUND, "Mã căn hộ không tồn tại.");
         }
-        YearMonth month = YearMonth.from(today);
-        Long campaignId = campaigns.findMonthlyCampaignId(month.atDay(1), feeCode, FeeObligation.MANDATORY,
-                        CalculationBasis.PROVIDER_AMOUNT)
-                .orElseGet(() -> createMonthlyCampaign(feeCode, type.getName(), month, actorId));
-        campaigns.findLockedById(campaignId).orElseThrow();
-
         var matches = households.findEffectiveForApartment(apartment.getId(), today);
         if (matches.size() != 1 || (request.householdId() != null && !request.householdId().equals(matches.get(0).getId()))) {
             throw new ResponseStatusException(CONFLICT, "Căn hộ phải có đúng một hộ hiệu lực và khớp hộ đã chọn.");
@@ -128,10 +138,23 @@ public class ApartmentChargeService {
                 .noneMatch(member -> member.getId() != systemId)) {
             throw new ResponseStatusException(CONFLICT, "Hộ đã chọn chưa có cư dân hiệu lực để nhận khoản thu.");
         }
-        return issuance.issueBill(new IssueBillCommand(campaignId, month, feeCode, household.getId(),
-                apartment.getId(), apartment.getApartmentNumber(), null, null, null, amount, request.dueDate(),
-                description, sourceKey, null));
+        return new ChargePlan(request, feeCode, type.getName(), apartment, household.getId(), amount, description, sourceKey, null);
     }
+
+    private IssueBillResult issuePrepared(ApartmentChargeRequest request, ChargePlan input, Long actorId) {
+        if (input.original() != null) return input.original();
+        YearMonth month = YearMonth.now(BUSINESS_ZONE);
+        Long campaignId = campaigns.findMonthlyCampaignId(month.atDay(1), input.feeCode(), FeeObligation.MANDATORY,
+                        CalculationBasis.PROVIDER_AMOUNT)
+                .orElseGet(() -> createMonthlyCampaign(input.feeCode(), input.label(), month, actorId));
+        return issuance.issueBill(new IssueBillCommand(campaignId, month, input.feeCode(), input.householdId(),
+                input.apartment().getId(), input.apartment().getApartmentNumber(), null, null, null, input.amount(),
+                request.dueDate(), input.description(), input.sourceKey(), null));
+    }
+
+    private record ChargePlan(ApartmentChargeRequest request, String feeCode, String label,
+                              com.example.demo.entity.Apartment apartment, Long householdId, BigDecimal amount,
+                              String description, String sourceKey, IssueBillResult original) {}
 
     @Transactional(readOnly = true)
     public List<ApartmentChargeRequest.ChargeTypeOption> eligibleTypes() {

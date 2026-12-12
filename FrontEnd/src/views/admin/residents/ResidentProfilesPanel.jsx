@@ -9,9 +9,19 @@ import Pager from './Pager';
 import usePagedList from './usePagedList';
 import { businessToday, errorMessage, formatDate, residentStatuses } from './residentDisplay';
 import { emailValue, nameValue, phoneValue, validCount, validEmail, validName } from 'utils/businessInput';
+import { BulkEntryDialog } from 'components/bulk/BulkDialog';
 
 const endpoint = '/admin/residents';
 const emptyForm = { fullName: '', email: '', phone: '', birthDate: '', birthYear: '', gender: '', status: 'THUONGTRU' };
+const bulkFields = [
+  { key: 'fullName', label: 'Họ tên', width: '170px' },
+  { key: 'gender', label: 'Giới tính', optional: true, options: { Nam: 'Nam', Nữ: 'Nữ', Khác: 'Khác' } },
+  { key: 'birthDate', label: 'Ngày sinh', type: 'date' },
+  { key: 'birthYear', label: 'Năm sinh', inputMode: 'numeric' },
+  { key: 'phone', label: 'Số điện thoại', type: 'tel' },
+  { key: 'email', label: 'Email', inputMode: 'email', width: '160px' },
+  { key: 'status', label: 'Tình trạng cư trú', common: true, options: Object.fromEntries(Object.entries(residentStatuses).map(([k, v]) => [k, v.label])) },
+];
 
 export function ResidentFormDialog({ residentId, onClose, onSaved, standaloneNotice }) {
   const [form, setForm] = useState(emptyForm);
@@ -151,6 +161,7 @@ export function ResidentFormDialog({ residentId, onClose, onSaved, standaloneNot
 }
 
 export default function ResidentProfilesPanel() {
+  const [bulk, setBulk] = useState(false);
   const emptyFilters = { query: '', status: '' };
   const [filters, setFilters] = useState(emptyFilters);
   const [query, setQuery] = useState({ page: 0 });
@@ -175,7 +186,10 @@ export default function ResidentProfilesPanel() {
     <Box>
       <Flex justify="space-between" align="center" gap={4} wrap="wrap" mb={5}>
         <Heading as="h2" size="md">Hồ sơ nhân khẩu</Heading>
-        <Button variant="brand" onClick={() => setEditing({})}>Thêm nhân khẩu</Button>
+        <Flex gap={2} wrap="wrap">
+          <Button variant="brand" onClick={() => setEditing({})}>Thêm nhân khẩu</Button>
+          <Button variant="outline" onClick={() => setBulk(true)}>Thêm nhiều nhân khẩu</Button>
+        </Flex>
       </Flex>
       <Box as="form" mb={5} onSubmit={(e) => { e.preventDefault(); setQuery({ ...filters, page: 0 }); }}>
         <SimpleGrid columns={{ base: 1, sm: 2 }} spacing={3}>
@@ -229,6 +243,9 @@ export default function ResidentProfilesPanel() {
         <ResidentFormDialog residentId={editing.id || null} onClose={() => setEditing(null)}
           onSaved={(msg) => { setEditing(null); refresh(); toast({ title: msg, status: 'success', isClosable: true }); }} />
       )}
+      {bulk && <BulkEntryDialog title="Thêm nhiều nhân khẩu" endpoint="/admin/bulk/residents" fields={bulkFields} initial={emptyForm}
+        summary={<Text>Hồ sơ được tạo riêng. Liên kết thành viên thực hiện trong Quản lý hộ gia đình.</Text>}
+        onClose={() => setBulk(false)} onSaved={() => { setBulk(false); refresh(); }} />}
     </Box>
   );
 }

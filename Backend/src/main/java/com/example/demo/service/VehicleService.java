@@ -91,9 +91,27 @@ public class VehicleService {
     public Detail create(Registration request) {
         String plate = normalize(request.licensePlate(), 5);
         validateDates(request.registeredFrom(), request.registeredUntil());
+        return createInTransaction(() -> detail(vehicles.saveAndFlush(prepareVehicle(request, plate)), today()));
+    }
+
+    public int createMany(List<Registration> requests, boolean preview) {
+        return createInTransaction(() -> {
+            var seen = new java.util.HashSet<String>();
+            var prepared = BulkRows.prepare(requests, request -> {
+                String plate = BulkRows.field("licensePlate", () -> normalize(request.licensePlate(), 5));
+                BulkRows.unique(seen, plate, "licensePlate", "Biển số trùng trong lô.");
+                BulkRows.field("registeredUntil", () -> { validateDates(request.registeredFrom(), request.registeredUntil()); return null; });
+                return prepareVehicle(request, plate);
+            });
+            if (!preview) BulkRows.persist(prepared, vehicles::saveAndFlush);
+            return prepared.size();
+        });
+    }
+
+    private <T> T createInTransaction(java.util.function.Supplier<T> action) {
         for (int attempt = 1; ; attempt++) {
             try {
-                return creation.execute(transaction -> insert(request, plate));
+                return creation.execute(transaction -> action.get());
             } catch (PessimisticLockingFailureException ex) {
                 // Empty ranges can share gap locks and deadlock at INSERT. Retry from a new transaction.
                 if (attempt == CREATE_ATTEMPTS) {
@@ -103,13 +121,13 @@ public class VehicleService {
         }
     }
 
-    private Detail insert(Registration request, String plate) {
+    private Vehicle prepareVehicle(Registration request, String plate) {
         validateContext(request);
         for (Vehicle existing : vehicles.lockPlateRegistrations(plate)) {
             if ((request.registeredUntil() == null || existing.getRegisteredFrom().isBefore(request.registeredUntil()))
                     && (existing.getRegisteredUntil() == null
                         || request.registeredFrom().isBefore(existing.getRegisteredUntil()))) {
-                throw new ResponseStatusException(CONFLICT, "Biển số đã có đăng ký chồng lấn trong khoảng ngày này.");
+                throw BulkRows.error(CONFLICT, "licensePlate", "Biển số đã có đăng ký chồng lấn trong khoảng ngày này.");
             }
         }
 
@@ -120,7 +138,7 @@ public class VehicleService {
         vehicle.setVehicleType(VehicleType.valueOf(request.vehicleType()));
         vehicle.setRegisteredFrom(request.registeredFrom());
         vehicle.setRegisteredUntil(request.registeredUntil());
-        return detail(vehicles.saveAndFlush(vehicle), today());
+        return vehicle;
     }
 
     @Transactional

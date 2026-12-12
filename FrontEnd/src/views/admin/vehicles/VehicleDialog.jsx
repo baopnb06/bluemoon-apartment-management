@@ -8,7 +8,7 @@ import api from 'services/apiConfig';
 import SearchableHouseholdInput from 'components/fields/SearchableHouseholdInput';
 import { businessToday, endpoint, errorMessage, formatDate, householdLabel, statuses, types } from './vehicleDisplay';
 
-function covers(option, start, end) {
+export function covers(option, start, end) {
   return start && option.startDate <= start && (!option.endDate || (end && option.endDate >= end));
 }
 
