@@ -49,11 +49,22 @@ public class NotificationService {
     private SystemResident systemResident;
 
     public void createNotification(Long residentId, String message, String linkHeader, String linkAPI) {
+        createNotification(residentId, null, message, linkHeader, linkAPI);
+    }
+
+    void notifyDemoPayment(Long residentId, String receiptNumber) {
+        createNotification(residentId, "Thanh toán mô phỏng",
+                "Đã ghi nhận thanh toán mô phỏng. Biên nhận " + receiptNumber + ".",
+                "Xem thông báo", "/user/billing");
+    }
+
+    private void createNotification(Long residentId, String title, String message, String linkHeader, String linkAPI) {
         Resident resident = residentRepository.findById(residentId)
                 .orElseThrow(() -> new RuntimeException("Resident not found with id: " + residentId));
 
         Notification notification = new Notification();
         notification.setResident(resident);
+        notification.setTitle(title);
         notification.setMessage(message);
         notification.setRead(false);
         notification.setLinkHeader(linkHeader);

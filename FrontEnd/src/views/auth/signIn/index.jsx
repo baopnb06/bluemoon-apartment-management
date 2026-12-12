@@ -24,7 +24,7 @@
 import React, { useState, useEffect } from "react";
 import { useToast } from "@chakra-ui/react";
 import { NavLink } from "react-router-dom";
-import { useNavigate } from "react-router-dom"; // Add this import
+import { useLocation, useNavigate } from "react-router-dom";
 import { jwtDecode } from "jwt-decode";
 import { WarningIcon } from "@chakra-ui/icons"; // Import icon from Chakra UI
 // Chakra imports
@@ -67,6 +67,9 @@ const API_BASE_URL = process.env.REACT_APP_API_BASE_URL;
 function SignIn() {
   // Chakra color mode
   const navigate = useNavigate(); // 🔹 Must declare useNavigate() here
+  const { search } = useLocation();
+  const demoToken = new URLSearchParams(search).get('demoToken') || '';
+  const residentDestination = /^[A-Za-z0-9_-]{43}$/.test(demoToken) ? `/demo-payment/${demoToken}` : '/user/profile';
   const toast = useToast(); // 🔹 Hook to display notifications
   const textColor = useColorModeValue("navy.700", "white");
   const textColorSecondary = "gray.400";
@@ -109,7 +112,7 @@ function SignIn() {
           if (tokenPayload.role === "ROLE_ADMIN") {
             navigate("/admin/data-tables");
           } else if (tokenPayload.role === "ROLE_USER") {
-            navigate("/user/profile");
+            navigate(residentDestination);
           }
         }, 2000);
       } catch {
@@ -117,7 +120,7 @@ function SignIn() {
         localStorage.removeItem("token"); // Remove token if error
       }
     }
-  }, [navigate, toast]);
+  }, [navigate, toast, residentDestination]);
 
 
   const handleLogin = async () => {
@@ -180,7 +183,7 @@ function SignIn() {
           if (tokenPayload.role === "ROLE_ADMIN") {
             navigate("/admin/data-tables");
           } else if (tokenPayload.role === "ROLE_USER") {
-            navigate("/user/profile");
+            navigate(residentDestination);
           } else {
             setError("Tài khoản không có vai trò hợp lệ.");
           }

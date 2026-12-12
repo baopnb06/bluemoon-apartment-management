@@ -8,6 +8,8 @@ import { vietQrImageSource } from 'utils/vietQr';
 export default function VietQrModal({ qr, error, onRetry, onClose }) {
   const toast = useToast();
   const imageUrl = vietQrImageSource(qr?.pngBase64);
+  const demo = qr?.mode === 'DEMO';
+  const demoWarning = 'Thanh toán mô phỏng — Không phát sinh giao dịch ngân hàng thật';
   const details = qr ? [
     ['Ngân hàng', qr.bankName],
     ['Số tài khoản', qr.accountNumber],
@@ -39,9 +41,13 @@ export default function VietQrModal({ qr, error, onRetry, onClose }) {
           </Stack>}
           {qr && <Stack spacing="4">
             <Text fontWeight="semibold" overflowWrap="anywhere">Hóa đơn {qr.invoiceNumber}</Text>
-            {imageUrl && <Image src={imageUrl} alt="Mã VietQR chuyển khoản hóa đơn" boxSize="230px"
+            {imageUrl && <Image src={imageUrl} alt={demo ? 'Mã QR mở thanh toán mô phỏng' : 'Mã VietQR chuyển khoản hóa đơn'} boxSize="230px"
               maxW="100%" objectFit="contain" alignSelf="center" />}
-            <SimpleGrid as="dl" columns={{ base: 1, sm: 2 }} spacing="3">
+            {demo ? <>
+              <Alert status="warning"><AlertIcon />{demoWarning}</Alert>
+              <Text>Số tiền mô phỏng {formatVnd(qr.amount)}</Text>
+              <Text fontSize="sm">Quét bằng camera hoặc mở đường dẫn và đăng nhập bằng tài khoản cư dân của hộ.</Text>
+            </> : <><SimpleGrid as="dl" columns={{ base: 1, sm: 2 }} spacing="3">
               {details.map(([label, value]) => (
                 <Stack key={label} spacing="1" minW="0">
                   <Text as="dt" fontSize="sm" color="gray.500">{label}</Text>
@@ -54,14 +60,16 @@ export default function VietQrModal({ qr, error, onRetry, onClose }) {
             </SimpleGrid>
             <Text fontSize="sm">Kiểm tra người nhận, số tiền và giữ nguyên nội dung chuyển khoản.</Text>
             <Alert status="info"><AlertIcon />Sau khi chuyển khoản, chờ Ban quản trị đối chiếu sao kê. Kết quả sẽ xuất hiện trong lịch sử thanh toán.</Alert>
+            </>}
           </Stack>}
         </ModalBody>
         <ModalFooter>
           <Stack direction={{ base: 'column', sm: 'row' }} gap="2">
-            {qr && <Button variant="outline" onClick={() => copy(details.map(([label, value]) => `${label}: ${value}`).join('\n'))}>
+            {demo && <Button as="a" href={qr.paymentUrl} colorScheme="blue">Mở thanh toán mô phỏng</Button>}
+            {qr && !demo && <Button variant="outline" onClick={() => copy(details.map(([label, value]) => `${label}: ${value}`).join('\n'))}>
               Sao chép tất cả
             </Button>}
-            {imageUrl && <Button as="a" href={imageUrl} download={`VietQR-${qr.transferReference}.png`} colorScheme="blue">Tải mã QR</Button>}
+            {imageUrl && !demo && <Button as="a" href={imageUrl} download={`VietQR-${qr.transferReference}.png`} colorScheme="blue">Tải mã QR</Button>}
             <Button onClick={onClose}>Đóng</Button>
           </Stack>
         </ModalFooter>

@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
-import { extractApiError, fetchInvoiceQr } from './residentBillingApi';
+import { extractApiError, fetchDemoStatus, fetchInvoiceQr } from './residentBillingApi';
 import VietQrModal from './VietQrModal';
 
-export default function InvoiceQrModal({ invoice, onClose }) {
+export default function InvoiceQrModal({ invoice, onClose, onDemoSettled }) {
   const [qr, setQr] = useState(null);
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
@@ -19,6 +19,48 @@ export default function InvoiceQrModal({ invoice, onClose }) {
       });
     return () => request.abort();
   }, [invoiceId, attempt]);
+
+  useEffect(() => {
+    if (qr?.mode !== 'DEMO' || !qr.token || !qr.expiresAt) return;
+    const request = new AbortController();
+    let poll;
+    const remaining = Math.max(0, Date.parse(qr.expiresAt) - Date.now());
+    const expire = () => {
+      request.abort();
+      clearTimeout(poll);
+      setQr(null);
+      setError('Đường dẫn đã hết hạn. Tạo mã QR mới để tiếp tục.');
+    };
+    const deadline = setTimeout(expire, remaining);
+    async function check() {
+      try {
+        const { status } = await fetchDemoStatus(qr.token, request.signal);
+        if (request.signal.aborted) return;
+        if (status === 'PAID' || status === 'CANCELLED') {
+          clearTimeout(deadline);
+          onDemoSettled?.();
+          return;
+        }
+      } catch (failure) {
+        if (request.signal.aborted) return;
+        const status = failure.response?.status;
+        if (status === 410) { expire(); return; }
+        if (status === 401 || status === 403 || status === 404) {
+          clearTimeout(deadline);
+          setQr(null);
+          setError(extractApiError(failure, 'Không thể theo dõi hóa đơn.'));
+          return;
+        }
+      }
+      poll = setTimeout(check, 2000);
+    }
+    poll = setTimeout(check, 2000);
+    return () => {
+      request.abort();
+      clearTimeout(poll);
+      clearTimeout(deadline);
+    };
+  }, [qr, onDemoSettled]);
 
   return <VietQrModal qr={qr} error={error} onRetry={() => setAttempt((count) => count + 1)} onClose={onClose} />;
 }

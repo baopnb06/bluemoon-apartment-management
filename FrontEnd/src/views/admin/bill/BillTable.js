@@ -170,10 +170,13 @@ export default function BillTable({ active = true, onViewInvoice, onPayBill }) {
       {loading ? <Flex justify="center" py="12"><Spinner /><Text ml="3">Đang tải khoản thu…</Text></Flex>
         : error ? null : rows.length === 0 ? <Text px="25px" py="8">Không có khoản thu phù hợp bộ lọc.</Text> : (
           <TableContainer overflowX="auto" w="100%"><Table variant="simple" minW="1250px" mb="24px">
-            <Thead><Tr>{['Mã khoản thu', 'Hộ gia đình', 'Căn hộ', 'Mô tả', 'Đợt thu', 'Loại phí', 'Kỳ thu', 'Hạn nộp', 'Số tiền phải thu', 'Trạng thái', 'Hóa đơn liên kết', 'Thao tác'].map((label) => <Th key={label} borderColor={borderColor} whiteSpace="nowrap">{label}</Th>)}</Tr></Thead>
+            <Thead><Tr>{['Mã khoản thu', 'Hộ gia đình', 'Căn hộ', 'Mô tả', 'Đợt thu', 'Loại phí', 'Kỳ thu', 'Hạn nộp', 'Số tiền phải thu', 'Trạng thái', 'Hóa đơn liên kết', 'Thao tác'].map((label, index) => <Th key={label} borderColor={borderColor}
+              whiteSpace={index === 0 ? 'normal' : 'nowrap'} wordBreak={index === 0 ? 'keep-all' : undefined}
+              overflowWrap={index === 0 ? 'normal' : undefined} width={index === 0 ? '90px' : undefined}
+              minW={index === 0 ? '90px' : undefined} maxW={index === 0 ? '90px' : undefined}>{label}</Th>)}</Tr></Thead>
             <Tbody>{rows.map((bill) => <Tr key={bill.id}>
-              <Td>{bill.id}</Td><Td>{bill.householdCode || (bill.householdId ? `#${bill.householdId}` : 'Dữ liệu cũ')}</Td>
-              <Td>{bill.apartmentNumber || '—'}</Td><Td whiteSpace="normal" maxW="240px" overflowWrap="anywhere">{bill.description || '—'}</Td><Td>{bill.campaignCode || '—'}</Td><Td>{feeTypeLabel(bill.feeTypeCode, catalog.feeTypes.find((type) => type.code === bill.feeTypeCode)?.name)}</Td>
+              <Td width="90px" minW="90px" maxW="90px" whiteSpace="nowrap">{bill.id}</Td><Td>{bill.householdCode || (bill.householdId ? `#${bill.householdId}` : 'Dữ liệu cũ')}</Td>
+              <Td>{bill.apartmentNumber || '—'}</Td><Td whiteSpace="normal" width="300px" minW="300px" maxW="300px" overflowWrap="anywhere">{bill.description || '—'}</Td><Td>{bill.campaignCode || '—'}</Td><Td>{feeTypeLabel(bill.feeTypeCode, catalog.feeTypes.find((type) => type.code === bill.feeTypeCode)?.name)}</Td>
               <Td whiteSpace="nowrap">{formatPeriod(bill.billingMonth)}</Td><Td whiteSpace="nowrap">{formatDay(bill.dueDate)}</Td><Td whiteSpace="nowrap" isNumeric>{formatVnd(bill.amountDue)}</Td><Td>
                 <EnumBadge value={bill.status} />
                 {bill.cancellationReason && <Text fontSize="xs" whiteSpace="normal" maxW="180px" overflowWrap="anywhere">{bill.cancellationReason}</Text>}

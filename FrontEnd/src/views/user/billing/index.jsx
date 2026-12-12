@@ -100,6 +100,11 @@ export default function ResidentBillingPortal({ initialTab = 0, page = 'billing'
     loadOverview(selectedHouseholdId);
   }, [loadOverview, selectedHouseholdId]);
 
+  const onDemoSettled = useCallback(() => {
+    setQrInvoice(null);
+    loadOverview();
+  }, [loadOverview]);
+
   const handleMarkRead = async (notificationId) => {
     setMarkingId(notificationId);
     try {
@@ -508,7 +513,7 @@ export default function ResidentBillingPortal({ initialTab = 0, page = 'billing'
                             <Tr key={p.id}>
                               <Td fontWeight="600">{p.receiptNumber}</Td>
                               <Td>{p.invoiceId ? 'Hóa đơn' : 'Khoản thu'}</Td>
-                              <Td>{p.paymentChannel || p.method}</Td>
+                              <Td>{p.providerCode === 'BLUEMOON_DEMO' ? 'QR mô phỏng' : p.paymentChannel || p.method}</Td>
                               <Td isNumeric fontWeight="600">{formatVnd(p.amount)}</Td>
                               <Td>
                                 <EnumBadge value={p.status} />
@@ -591,7 +596,8 @@ export default function ResidentBillingPortal({ initialTab = 0, page = 'billing'
           </ModalFooter>
         </ModalContent>
       </Modal>
-      {qrInvoice && <InvoiceQrModal key={qrInvoice.id} invoice={qrInvoice} onClose={() => setQrInvoice(null)} />}
+      {qrInvoice && <InvoiceQrModal key={qrInvoice.id} invoice={qrInvoice}
+        onClose={() => setQrInvoice(null)} onDemoSettled={onDemoSettled} />}
     </Box>
   );
 }
