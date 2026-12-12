@@ -126,7 +126,7 @@ export default function UtilityChargeDialog({ charge, households, month, onClose
               </FormControl>
               <FormControl isRequired isDisabled={saving || confirmDelete}>
                 <FormLabel htmlFor="utility-form-amount">Số tiền (VND)</FormLabel>
-                <Input id="utility-form-amount" name="reportedAmount" type="number" min="1" max="999999999999999"
+                <Input id="utility-form-amount" name="reportedAmount" type="number" min="0" max="999999999999999"
                   step="1" inputMode="numeric" value={form.reportedAmount} onChange={change} />
               </FormControl>
               <FormControl isRequired isDisabled={saving || confirmDelete}>

@@ -103,7 +103,7 @@ function LotDialog({ id, close, onSaved }) {
           {form && <SimpleGrid columns={{ base: 1, sm: 2 }} spacing={3}>
             <FormControl isRequired><FormLabel>Mã vị trí</FormLabel>
               <Input name="lotCode" value={form.lotCode} onChange={change}
-                pattern="[A-Za-z0-9][A-Za-z0-9._/-]{0,49}"
+                pattern={String.raw`[A-Za-z0-9][A-Za-z0-9._\/\-]{0,49}`}
                 title="Chỉ gồm chữ, số, dấu chấm, gạch dưới, gạch chéo hoặc gạch ngang" />
             </FormControl>
             <FormControl><FormLabel>Khu vực</FormLabel>

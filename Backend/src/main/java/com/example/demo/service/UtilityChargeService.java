@@ -183,7 +183,7 @@ public class UtilityChargeService {
         String provider = requiredText(notice.providerName(), "Tên nhà cung cấp");
         String reference = requiredText(notice.providerNoticeRef(), "Mã thông báo");
         BigDecimal amount = notice.reportedAmount();
-        if (amount == null || amount.signum() <= 0 || amount.compareTo(MAX_AMOUNT) > 0
+        if (amount == null || amount.signum() < 0 || amount.compareTo(MAX_AMOUNT) > 0
                 || amount.stripTrailingZeros().scale() > 0) {
             throw bad("Số tiền phải là số nguyên VND từ 0 đến 999999999999999.");
         }
