@@ -9,6 +9,7 @@ import api from 'services/apiConfig';
 import VehicleDialog from './VehicleDialog';
 import SearchableHouseholdInput from 'components/fields/SearchableHouseholdInput';
 import { endpoint, errorMessage, householdLabel, statuses, types, formatDate } from './vehicleDisplay';
+import BulkVehicleDialog from './BulkVehicleDialog';
 
 const emptyFilters = { licensePlate: '', vehicleType: '', householdId: '', status: '' };
 
@@ -22,6 +23,7 @@ export default function AdminVehicles() {
   const [loading, setLoading] = useState(true);
   const [revision, setRevision] = useState(0);
   const [dialog, setDialog] = useState(null);
+  const [bulk, setBulk] = useState(false);
   const toast = useToast();
 
   useEffect(() => {
@@ -74,7 +76,10 @@ export default function AdminVehicles() {
       <Card p={{ base: 4, md: 6 }}>
         <Flex justify="space-between" align="center" gap={4} wrap="wrap" mb={5}>
           <Heading as="h2" size="md">Danh sách đăng ký</Heading>
-          <Button variant="brand" onClick={() => setDialog({})}>Đăng ký phương tiện</Button>
+          <Flex gap={2} wrap="wrap">
+            <Button variant="brand" onClick={() => setDialog({})}>Đăng ký phương tiện</Button>
+            <Button variant="outline" onClick={() => setBulk(true)}>Đăng ký nhiều phương tiện</Button>
+          </Flex>
         </Flex>
         <Box as="form" onSubmit={applyFilters} mb={5}>
           <SimpleGrid columns={{ base: 1, sm: 2, xl: 4 }} spacing={3}>
@@ -148,6 +153,8 @@ export default function AdminVehicles() {
         )}
       </Card>
       {dialog && <VehicleDialog id={dialog.id} households={households} onClose={() => setDialog(null)} onSaved={saved} />}
+      {bulk && <BulkVehicleDialog households={households} onClose={() => setBulk(false)}
+        onSaved={() => { setBulk(false); saved('Đã đăng ký lô phương tiện.'); }} />}
     </Box>
   );
 }

@@ -6,6 +6,7 @@ import {
 } from '@chakra-ui/react';
 import Card from 'components/card/Card';
 import ApartmentChargeDialog from './ApartmentChargeDialog';
+import { BulkChargeDialog } from 'components/bulk/BulkFinanceDialogs';
 import { EnumBadge, feeTypeLabel, formatDay, formatPeriod, formatVnd } from 'utils/formatters';
 import SearchableSelect, { householdOptions } from 'components/fields/SearchableSelect';
 import api from 'services/apiConfig';
@@ -23,6 +24,7 @@ export default function BillTable({ active = true, onViewInvoice, onPayBill }) {
   const currentRequest = useRef(null);
   const cancelRequest = useRef(false);
   const [cancelTarget, setCancelTarget] = useState(null);
+  const [bulk, setBulk] = useState(false);
   const [cancelReason, setCancelReason] = useState('');
   const [cancelError, setCancelError] = useState('');
   const [cancelling, setCancelling] = useState(false);
@@ -116,9 +118,12 @@ export default function BillTable({ active = true, onViewInvoice, onPayBill }) {
         <Flex wrap="wrap" gap={2}>
           <Button onClick={() => loadBills(filters)} isLoading={loading} variant="outline">Làm mới</Button>
           <Button onClick={dialog.onOpen} colorScheme="blue">Tạo khoản thu riêng</Button>
+          <Button onClick={() => setBulk(true)} variant="outline">Tạo khoản thu hàng loạt</Button>
         </Flex>
       </Flex>
       <ApartmentChargeDialog isOpen={dialog.isOpen} onClose={dialog.onClose} onIssued={showIssuedBill} />
+      {bulk && <BulkChargeDialog onClose={() => setBulk(false)}
+        onSaved={() => { setBulk(false); loadBills(filters); }} />}
       <Modal isOpen={Boolean(cancelTarget)} onClose={() => { if (!cancelling) setCancelTarget(null); }}
         closeOnOverlayClick={!cancelling} closeOnEsc={!cancelling} scrollBehavior="inside">
         <ModalOverlay />

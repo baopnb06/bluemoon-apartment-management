@@ -101,7 +101,7 @@ public interface BillRepository extends JpaRepository<Bill, Long>, JpaSpecificat
     @Query("""
             SELECT b FROM Bill b LEFT JOIN FeeCampaign c ON c.id = b.campaignId
             WHERE b.householdId = :householdId AND b.obligation = com.example.demo.enums.FeeObligation.MANDATORY
-              AND b.billingInvoiceId IS NULL AND b.amountDue IS NOT NULL
+              AND b.billingInvoiceId IS NULL AND b.invoiceId IS NULL AND b.amountDue IS NOT NULL
               AND b.status = com.example.demo.enums.BillStatus.UNPAID
               AND (:billingMonth IS NULL OR c.billingMonth = :billingMonth)
             ORDER BY b.id ASC

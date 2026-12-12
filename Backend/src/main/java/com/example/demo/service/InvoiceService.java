@@ -106,6 +106,37 @@ public class InvoiceService {
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public InvoiceView create(CreateRequest request) {
+        return savePrepared(prepareCreate(request));
+    }
+
+    public record BulkInvoicePreview(Long householdId, Long apartmentId, BigDecimal total, List<BillItem> bills) {}
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public List<BulkInvoicePreview> createMany(List<CreateRequest> requests, boolean preview, boolean issue) {
+        var prepared = BulkRows.prepare(requests, this::prepareCreate);
+        var summaries = prepared.stream().map(plan -> {
+            if (plan.replay() != null) {
+                var replay = plan.replay();
+                return new BulkInvoicePreview(replay.householdId(), replay.apartmentId(),
+                        new BigDecimal(replay.totalAmount()), replay.bills());
+            }
+            var invoice = plan.invoice();
+            return new BulkInvoicePreview(invoice.getHouseholdId(), invoice.getApartmentId(),
+                    invoice.getTotalAmount(), billViews(plan.selected()));
+        }).toList();
+        if (issue && summaries.stream().anyMatch(item -> item.total().signum() <= 0))
+            throw badRequest("Chỉ phát hành hóa đơn có tổng tiền lớn hơn 0 đồng.");
+        if (!preview) BulkRows.persist(prepared, plan -> {
+            var invoice = savePrepared(plan);
+            return issue && invoice.status() == InvoiceStatus.DRAFT
+                    ? transition(invoice.id(), InvoiceStatus.ISSUED) : invoice;
+        });
+        return summaries;
+    }
+
+    private record InvoicePlan(Invoice invoice, List<Bill> selected, InvoiceView replay) {}
+
+    private InvoicePlan prepareCreate(CreateRequest request) {
         String invoiceNumber = invoiceNumber(request.idempotencyKey());
         String description = blankToNull(request.description());
         List<Long> requestedIds = request.billIds().stream().distinct().sorted().toList();
@@ -126,7 +157,7 @@ public class InvoiceService {
                     || !Objects.equals(blankToNull(old.getDescription()), description)
                     || !Objects.equals(old.getDueDate(), request.dueDate()))
                 throw new ResponseStatusException(HttpStatus.CONFLICT, "Mã yêu cầu đã được dùng cho hóa đơn có nội dung khác.");
-            return view(old);
+            return new InvoicePlan(null, List.of(), view(old));
         }
 
         Apartment apartment = apartments.findById(request.apartmentId())
@@ -140,7 +171,7 @@ public class InvoiceService {
             if (!Objects.equals(bill.getHouseholdId(), household.getId())
                     || !Objects.equals(apartment.getApartmentNumber(), bill.getApartmentNumber()))
                 throw badRequest("Tất cả khoản thu phải thuộc cùng hộ và căn hộ với hóa đơn.");
-            if (bill.getBillingInvoiceId() != null)
+            if (bill.getBillingInvoiceId() != null || bill.getInvoiceId() != null)
                 throw new ResponseStatusException(HttpStatus.CONFLICT, "Khoản thu đã được gắn với hóa đơn.");
             if (bill.getObligation() != FeeObligation.MANDATORY || bill.getAmountDue() == null)
                 throw badRequest("Chỉ được chọn khoản thu bắt buộc đã xác định số tiền.");
@@ -161,6 +192,13 @@ public class InvoiceService {
         invoice.setDueDate(request.dueDate());
         invoice.setCreatedAt(LocalDateTime.now());
         invoice.setStatus(InvoiceStatus.DRAFT);
+        return new InvoicePlan(invoice, selected, null);
+    }
+
+    private InvoiceView savePrepared(InvoicePlan plan) {
+        if (plan.replay() != null) return plan.replay();
+        var invoice = plan.invoice();
+        var selected = plan.selected();
         invoices.saveAndFlush(invoice);
         for (Bill bill : selected) bill.setBillingInvoiceId(invoice.getId());
         bills.saveAllAndFlush(selected);

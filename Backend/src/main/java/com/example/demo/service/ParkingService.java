@@ -33,6 +33,7 @@ import org.springframework.web.server.ResponseStatusException;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.function.Function;
@@ -91,33 +92,51 @@ public class ParkingService {
     }
 
     public Lot saveLot(Long id, LotRequest request) {
-        String code = text(request.lotCode(), 50);
-        if (code == null) {
-            throw bad("Cần nhập mã vị trí.");
-        }
-        if (!code.matches("[A-Za-z0-9][A-Za-z0-9._/-]{0,49}")) {
-            throw bad("Lot code contains unsupported characters.");
-        }
-        String location = text(request.location(), 100);
-        var type = VehicleType.valueOf(request.vehicleType());
-        var status = ParkingLotStatus.valueOf(request.status());
+        ParkingLot candidate = newLot(request);
         return write(() -> {
-            ParkingLot lot = id == null ? new ParkingLot() : lockLot(id);
+            ParkingLot lot = id == null ? candidate : lockLot(id);
             if (id != null) {
-                if ((!code.equals(lot.getLotCode()) || type != lot.getVehicleType())
+                if ((!candidate.getLotCode().equals(lot.getLotCode()) || candidate.getVehicleType() != lot.getVehicleType())
                         && !rentals.lockLotHistory(id).isEmpty()) {
                     throw conflict("Vị trí đã có lịch sử thuê; mã và loại xe được giữ cố định.");
                 }
-                if (status == OUT_OF_SERVICE && lot.getStatus() != OUT_OF_SERVICE
+                if (candidate.getStatus() == OUT_OF_SERVICE && lot.getStatus() != OUT_OF_SERVICE
                         && !rentals.lockLotOverlap(id, today(), null, 0).isEmpty()) {
                     throw conflict("Vị trí còn hợp đồng hiện tại hoặc tương lai.");
                 }
             }
-            lot.setLotCode(code);
-            lot.setLocation(location);
-            lot.setVehicleType(type);
-            lot.setStatus(status);
+            lot.setLotCode(candidate.getLotCode());
+            lot.setLocation(candidate.getLocation());
+            lot.setVehicleType(candidate.getVehicleType());
+            lot.setStatus(candidate.getStatus());
             return describeLot(lots.saveAndFlush(lot), null);
+        });
+    }
+
+    private static ParkingLot newLot(LotRequest request) {
+        String code = text(request.lotCode(), 50);
+        if (code == null || !code.matches("[A-Za-z0-9][A-Za-z0-9._/-]{0,49}"))
+            throw BulkRows.invalid("lotCode", "Mã vị trí phải bắt đầu bằng chữ hoặc số và tối đa 50 ký tự.");
+        ParkingLot lot = new ParkingLot();
+        lot.setLotCode(code);
+        lot.setLocation(BulkRows.field("location", () -> text(request.location(), 100)));
+        lot.setVehicleType(VehicleType.valueOf(request.vehicleType()));
+        lot.setStatus(ParkingLotStatus.valueOf(request.status()));
+        return lot;
+    }
+
+    public int createLots(List<LotRequest> requests, boolean preview) {
+        return write(() -> {
+            var seen = new HashSet<String>();
+            var prepared = BulkRows.prepare(requests, request -> {
+                ParkingLot lot = newLot(request);
+                BulkRows.unique(seen, lot.getLotCode(), "lotCode", "Mã vị trí trùng trong lô.");
+                if (lots.findByLotCode(lot.getLotCode()).isPresent())
+                    throw BulkRows.error(CONFLICT, "lotCode", "Mã vị trí đã tồn tại.");
+                return lot;
+            });
+            if (!preview) BulkRows.persist(prepared, lots::saveAndFlush);
+            return prepared.size();
         });
     }
 

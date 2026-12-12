@@ -8,6 +8,7 @@ import {
 import api from 'services/apiConfig';
 import { CompactId, EnumBadge, feeTypeLabel, formatDay, formatPeriod, formatVnd } from 'utils/formatters';
 import SearchableSelect, { householdOptions } from 'components/fields/SearchableSelect';
+import { BulkInvoiceDialog } from 'components/bulk/BulkFinanceDialogs';
 import './invoicePrint.css';
 
 const money = formatVnd;
@@ -16,6 +17,7 @@ const noFilters = { billingMonth: '', householdId: '', apartmentId: '', status: 
 const statuses = { DRAFT: 'Bản nháp', ISSUED: 'Đã phát hành', PAID: 'Đã thanh toán', CANCELLED: 'Đã hủy' };
 
 export default function AdminInvoices({ embedded = false, active = true, focusInvoiceId, onFocused = () => {} }) {
+  const [bulk, setBulk] = useState(false);
   const toast = useToast();
   const createDialog = useDisclosure();
   const [rows, setRows] = useState([]);
@@ -140,8 +142,13 @@ export default function AdminInvoices({ embedded = false, active = true, focusIn
   return <Box pt={embedded ? 4 : { base: '120px', md: '80px', xl: '80px' }}>
     <Flex justify="space-between" align="center" mb={5} wrap="wrap" gap={3}>
       <Heading size="lg">Quản lý hóa đơn</Heading>
-      <Button colorScheme="blue" onClick={() => { loadAvailable(''); setBillingMonth(monthNow); createDialog.onOpen(); }}>Tạo hóa đơn</Button>
+      <Flex gap={2} wrap="wrap">
+        <Button colorScheme="blue" onClick={() => { loadAvailable(''); setBillingMonth(monthNow); createDialog.onOpen(); }}>Tạo hóa đơn</Button>
+        <Button variant="outline" onClick={() => setBulk(true)}>Tạo hóa đơn hàng loạt</Button>
+      </Flex>
     </Flex>
+    {bulk && <BulkInvoiceDialog households={households} onClose={() => setBulk(false)}
+      onSaved={() => { setBulk(false); load(); }} />}
     <Box as="form" mb={4} onSubmit={(event) => { event.preventDefault(); load(filters); }}>
       <SimpleGrid columns={{ base: 1, sm: 2, lg: 3, xl: 5 }} spacing={3} key={filterVersion}>
         <FormControl><FormLabel htmlFor="invoice-period">Kỳ thu</FormLabel><Input id="invoice-period" type="month"

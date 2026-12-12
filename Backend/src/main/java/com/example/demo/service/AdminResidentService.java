@@ -101,9 +101,16 @@ public class AdminResidentService {
 
     @Transactional
     public ResidentDetail create(ResidentRequest request) {
-        String email = BusinessInput.email(request.email());
-        ensureUniqueEmail(email, null);
-        validateBirthInfo(request.birthDate(), request.birthYear());
+        return toDetail(residents.save(newResident(request)));
+    }
+
+    private Resident newResident(ResidentRequest request) {
+        String email = BulkRows.field("email", () -> {
+            String normalized = BusinessInput.email(request.email());
+            ensureUniqueEmail(normalized, null);
+            return normalized;
+        });
+        BulkRows.field("birthDate", () -> { validateBirthInfo(request.birthDate(), request.birthYear()); return null; });
 
         Resident resident = new Resident();
         applyRequest(resident, request, email);
@@ -111,8 +118,19 @@ public class AdminResidentService {
         if (resident.getStatus() == null) {
             resident.setStatus(ResidentStatus.THUONGTRU);
         }
-        Resident saved = residents.save(resident);
-        return toDetail(saved);
+        return resident;
+    }
+
+    @Transactional
+    public int createMany(List<ResidentRequest> requests, boolean preview) {
+        var seen = new java.util.HashSet<String>();
+        var prepared = BulkRows.prepare(requests, request -> {
+            var resident = newResident(request);
+            BulkRows.unique(seen, resident.getEmail(), "email", "Email trùng trong lô.");
+            return resident;
+        });
+        if (!preview) BulkRows.persist(prepared, residents::saveAndFlush);
+        return prepared.size();
     }
 
     @Transactional
@@ -157,9 +175,9 @@ public class AdminResidentService {
     }
 
     private void applyRequest(Resident resident, ResidentRequest request, String email) {
-        resident.setFullName(BusinessInput.name(request.fullName()));
+        resident.setFullName(BulkRows.field("fullName", () -> BusinessInput.name(request.fullName())));
         resident.setEmail(email);
-        resident.setPhone(BusinessInput.phone(request.phone(), true));
+        resident.setPhone(BulkRows.field("phone", () -> BusinessInput.phone(request.phone(), true)));
         resident.setGender(normalizeOptional(request.gender()));
         if (request.status() != null) {
             resident.setStatus(request.status());

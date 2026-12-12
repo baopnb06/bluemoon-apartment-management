@@ -29,7 +29,7 @@ export function Pagination({ listing, onPage, count = false }) {
   </Flex>;
 }
 
-export function ParkingList({ filters, onApply, onReset, onCreate, createLabel, result, onPage, headers, children }) {
+export function ParkingList({ filters, onApply, onReset, onCreate, createLabel, bulkAction, result, onPage, headers, children }) {
   return <Card p={{ base: 4, md: 6 }}>
     <Box as="form" onSubmit={onApply} mb={4}>
       {filters}
@@ -37,6 +37,7 @@ export function ParkingList({ filters, onApply, onReset, onCreate, createLabel, 
         <Button colorScheme="blue" type="submit">Áp dụng bộ lọc</Button>
         <Button variant="ghost" onClick={onReset}>Đặt lại</Button>
         <Button variant="brand" ml="auto" onClick={onCreate}>{createLabel}</Button>
+        {bulkAction}
       </Flex>
     </Box>
     <LoadError error={result.error} retry={result.reload} />
