@@ -1,13 +1,14 @@
 package com.example.demo.service;
 
-import com.example.demo.dto.ManualUserDTO;
-import com.example.demo.dto.ResidentDTO;
 import com.example.demo.entity.Resident;
 import com.example.demo.entity.User;
 import com.example.demo.repository.ResidentRepository;
 import com.example.demo.repository.UserRepository;
 import com.example.demo.security.AccountPrincipal;
 import com.example.demo.enums.ResidentStatus;
+import com.example.demo.repository.MembershipRepository;
+import com.example.demo.validation.BusinessInput;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -21,22 +22,26 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.time.LocalDate;
+import java.time.ZoneId;
 
 @Service
 public class AdminAccountService {
     private final UserRepository users;
     private final ResidentRepository residents;
-    private final UserService userService;
-    private final ApartmentService apartments;
+    private final PasswordEncoder passwords;
+    private final MembershipRepository memberships;
+    private final SystemResident systemResident;
     private final String administratorUsername;
 
-    public AdminAccountService(UserRepository users, ResidentRepository residents, UserService userService,
-                               ApartmentService apartments,
+    public AdminAccountService(UserRepository users, ResidentRepository residents, PasswordEncoder passwords,
+                               MembershipRepository memberships, SystemResident systemResident,
                                @Value("${app.admin.username:admin}") String administratorUsername) {
         this.users = users;
         this.residents = residents;
-        this.userService = userService;
-        this.apartments = apartments;
+        this.passwords = passwords;
+        this.memberships = memberships;
+        this.systemResident = systemResident;
         this.administratorUsername = administratorUsername;
     }
 
@@ -62,12 +67,31 @@ public class AdminAccountService {
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    public void add(AccountPrincipal actor, ManualUserDTO request) {
+    public void add(AccountPrincipal actor, Long residentId, String rawUsername, String password, String role) {
         lockAndCheckActor(actor);
-        if ("ADMIN".equals(request.getRole()) && !canManageAdmins(actor)) {
+        if ("ADMIN".equals(role) && !canManageAdmins(actor)) {
             throw forbidden();
         }
-        userService.addUser(request);
+        systemResident.requireResident(residentId);
+        residents.lockRegistrationProfile(residentId).orElseThrow(() ->
+                new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy hồ sơ nhân khẩu."));
+        if (users.existsByResidentId(residentId)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Nhân khẩu đã có tài khoản.");
+        }
+        String username = BusinessInput.code(rawUsername, BusinessInput.USERNAME, 255,
+                "Tên đăng nhập chỉ gồm chữ, số, dấu chấm, gạch ngang hoặc gạch dưới.");
+        if (administratorUsername.equalsIgnoreCase(username) || users.existsByName(username)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Tên đăng nhập đã được sử dụng.");
+        }
+        if (password.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 72) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Mật khẩu vượt giới hạn cho phép.");
+        }
+        User user = new User();
+        user.setName(username);
+        user.setResidentId(residentId);
+        user.setPassword(passwords.encode(password));
+        user.setRole(role);
+        users.saveAndFlush(user);
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
@@ -83,10 +107,9 @@ public class AdminAccountService {
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    public void edit(AccountPrincipal actor, Long id, ResidentDTO request) {
+    public void edit(AccountPrincipal actor, Long id, String role) {
         var admins = lockAndCheckActor(actor);
         var target = lockEditable(actor, id);
-        String role = request.getRole();
         if (role != null && !role.equals(target.getRole())) {
             if (!canManageAdmins(actor)) {
                 throw forbidden();
@@ -97,25 +120,6 @@ public class AdminAccountService {
             target.setRole(role);
         }
 
-        Resident resident = resident(target);
-        if (resident == null) {
-            return;
-        }
-        if (request.getApartmentNumbers() != null) {
-            apartments.updateResident(resident, request);
-        }
-        if (request.getFullName() != null && !request.getFullName().isBlank()) {
-            resident.setFullName(request.getFullName());
-        }
-        if (request.getAge() != null) {
-            resident.setAge(request.getAge());
-        }
-        if (request.getPhone() != null) {
-            resident.setPhone(request.getPhone());
-        }
-        if (request.getStatus() != null) {
-            resident.setStatus(request.getStatus());
-        }
     }
 
     private List<User> lockAndCheckActor(AccountPrincipal actor) {
@@ -135,7 +139,7 @@ public class AdminAccountService {
     }
 
     private boolean canEdit(AccountPrincipal actor, User target) {
-        return !actor.userId().equals(target.getId())
+        return !actor.userId().equals(target.getId()) && !administratorUsername.equalsIgnoreCase(target.getName())
                 && (!"ADMIN".equals(target.getRole()) || canManageAdmins(actor));
     }
 
@@ -148,11 +152,19 @@ public class AdminAccountService {
     }
 
     private AccountView view(AccountPrincipal actor, User user, Resident resident) {
+        LocalDate today = LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh"));
+        Long age = null;
+        Set<String> apartmentNumbers = Set.of();
+        if (resident != null) {
+            age = ResidentAccountAccess.age(resident);
+            apartmentNumbers = memberships.findCurrentAccess(resident.getId(), today).stream()
+                    .map(MembershipRepository.ResidenceAccess::getApartmentNumber).collect(Collectors.toSet());
+        }
         return new AccountView(user.getId(), user.getName(), user.getRole(), user.isActivation(),
                 canEdit(actor, user), canManageAdmins(actor),
-                resident == null ? null : resident.getFullName(), resident == null ? null : resident.getAge(),
+                resident == null ? null : resident.getFullName(), age,
                 resident == null ? null : resident.getPhone(), resident == null ? null : resident.getEmail(),
-                resident == null ? Set.of() : resident.getApartmentNumbers(), resident == null ? null : resident.getStatus());
+                apartmentNumbers, resident == null ? null : resident.getStatus());
     }
 
     private static boolean contains(String value, String needle) {
@@ -160,15 +172,15 @@ public class AdminAccountService {
     }
 
     private static ResponseStatusException forbidden() {
-        return new ResponseStatusException(HttpStatus.FORBIDDEN, "Account action is not allowed.");
+        return new ResponseStatusException(HttpStatus.FORBIDDEN, "Bạn không có quyền thực hiện thao tác này.");
     }
 
     private static ResponseStatusException notFound() {
-        return new ResponseStatusException(HttpStatus.NOT_FOUND, "Account not found.");
+        return new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy tài khoản.");
     }
 
     private static ResponseStatusException lastAdmin() {
-        return new ResponseStatusException(HttpStatus.CONFLICT, "At least one active admin is required.");
+        return new ResponseStatusException(HttpStatus.CONFLICT, "Cần duy trì ít nhất một quản trị viên đang hoạt động.");
     }
 
     public record AccountView(Long id, String name, String role, boolean activation, boolean canEdit,

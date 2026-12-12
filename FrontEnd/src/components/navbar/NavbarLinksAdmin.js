@@ -80,7 +80,7 @@ export default function HeaderLinks(props) {
       lastUnreadIds.current = new Set(data.unreadNotifications.map((notification) => notification.id));
       if (newUnread.length > 0) {
         toast({
-          title: `You have ${newUnread.length} new notification${newUnread.length > 1 ? 's' : ''}`,
+          title: `Bạn có ${newUnread.length} thông báo mới`,
           status: 'info',
           duration: 3000,
           isClosable: true,
@@ -129,7 +129,7 @@ export default function HeaderLinks(props) {
 
       setMarkAllStatus('success');
       toast({
-        title: 'Notifications marked as read',
+        title: 'Đã đánh dấu thông báo là đã đọc',
         status: 'success',
         duration: 2000,
         isClosable: true,
@@ -143,7 +143,7 @@ export default function HeaderLinks(props) {
       console.error('Error marking notifications as read:', error);
       setMarkAllStatus('idle');
       toast({
-        title: 'Error marking notifications as read',
+        title: 'Không thể đánh dấu các thông báo đã đọc',
         status: 'error',
         duration: 2000,
         isClosable: true,
@@ -187,7 +187,7 @@ export default function HeaderLinks(props) {
       }, 1000);
 
       toast({
-        title: 'Notification deleted',
+        title: 'Đã xóa thông báo',
         status: 'success',
         duration: 2000,
         isClosable: true,
@@ -200,7 +200,7 @@ export default function HeaderLinks(props) {
         return newState;
       });
       toast({
-        title: 'Error deleting notification',
+        title: 'Không thể xóa thông báo',
         status: 'error',
         duration: 2000,
         isClosable: true,
@@ -247,7 +247,7 @@ export default function HeaderLinks(props) {
   
       if (linkHeader && linkAPI) {
         toast({
-          title: `Redirecting to ${linkHeader}...`,
+          title: 'Đang mở nội dung thông báo…',
           status: 'info',
           duration: 2000,
           isClosable: true,
@@ -261,7 +261,7 @@ export default function HeaderLinks(props) {
     } catch (error) {
       console.error('Error marking notification as read:', error);
       toast({
-        title: 'Error marking notification as read',
+        title: 'Không thể đánh dấu thông báo đã đọc',
         status: 'error',
         duration: 2000,
         isClosable: true,
@@ -269,7 +269,7 @@ export default function HeaderLinks(props) {
 
       if (linkHeader && linkAPI) {
         toast({
-          title: `Redirecting to ${linkHeader}...`,
+          title: 'Đang mở nội dung thông báo…',
           status: 'info',
           duration: 2000,
           isClosable: true,
@@ -285,8 +285,7 @@ export default function HeaderLinks(props) {
   const handleLogout = async () => {
     try {
       toast({
-        title: 'Logout successful!',
-        description: 'You will be redirected shortly...',
+        title: 'Đã đăng xuất',
         status: 'success',
         duration: 2000,
         isClosable: true,
@@ -362,7 +361,7 @@ export default function HeaderLinks(props) {
         >
           <Flex w="100%" mb="20px" justify="space-between" align="center">
             <Text fontSize="md" fontWeight="600" color={textColor}>
-              Notifications
+              Thông báo
             </Text>
             {notifications.unreadCount > 0 && (
               <Flex align="center" onClick={handleMarkAllRead} cursor="pointer">
@@ -372,7 +371,7 @@ export default function HeaderLinks(props) {
                   color={textColorBrand}
                   mr="8px"
                 >
-                  Mark all read
+                  Đánh dấu tất cả đã đọc
                 </Text>
                 <Icon
                   as={
@@ -398,7 +397,7 @@ export default function HeaderLinks(props) {
             {notifications.unreadNotifications.length === 0 &&
               notifications.readNotifications.length === 0 && (
                 <Text fontSize="sm" color="gray.500">
-                  No notifications
+                  Chưa có thông báo
                 </Text>
               )}
             {notifications.unreadNotifications.map((notification) => (
@@ -626,7 +625,7 @@ export default function HeaderLinks(props) {
               borderRadius="8px"
               px="14px"
             >
-              <Text fontSize="sm">Profile Settings</Text>
+              <Text fontSize="sm">Hồ sơ</Text>
             </MenuItem>
             <MenuItem
               _hover={{ bg: 'none' }}
@@ -644,7 +643,7 @@ export default function HeaderLinks(props) {
               px="14px"
               onClick={handleLogout}
             >
-              <Text fontSize="sm">Log out</Text>
+              <Text fontSize="sm">Đăng xuất</Text>
             </MenuItem>
           </Flex>
         </MenuList>

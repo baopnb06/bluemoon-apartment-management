@@ -1,6 +1,7 @@
 package com.example.demo.service;
 
 import com.example.demo.dto.RecordPaymentRequest;
+import com.example.demo.dto.InvoiceDtos.PayerOption;
 import com.example.demo.entity.Bill;
 import com.example.demo.entity.Invoice;
 import com.example.demo.entity.Payment;
@@ -31,6 +32,8 @@ import java.util.UUID;
 
 @Service
 public class PaymentLedgerService {
+    public static final String DEMO_PROVIDER = "BLUEMOON_DEMO";
+    private static final String DEMO_KEY_PREFIX = "DEMO-QR:";
     private static final ZoneId BUSINESS_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
     private final PaymentRepository payments;
     private final InvoiceRepository invoices;
@@ -38,33 +41,48 @@ public class PaymentLedgerService {
     private final ResidentRepository residents;
     private final MembershipRepository memberships;
     private final NotificationService notifications;
+    private final SystemResident systemResident;
 
     public PaymentLedgerService(PaymentRepository payments, InvoiceRepository invoices, BillRepository bills,
                                 ResidentRepository residents, MembershipRepository memberships,
-                                NotificationService notifications) {
+                                NotificationService notifications, SystemResident systemResident) {
         this.payments = payments; this.invoices = invoices; this.bills = bills;
         this.residents = residents; this.memberships = memberships;
         this.notifications = notifications;
+        this.systemResident = systemResident;
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public Payment record(RecordPaymentRequest r, AccountPrincipal actor) {
         if (actor == null || !actor.active() || !actor.isAdmin() || actor.userId() == null)
             throw new SecurityException("Chỉ admin đang hoạt động mới được ghi nhận thanh toán");
-        if ((r.billId() == null) == (r.invoiceId() == null)) throw new IllegalArgumentException("Phải chọn đúng một invoice hoặc bill tự nguyện");
+        if (r.idempotencyKey().startsWith(DEMO_KEY_PREFIX))
+            throw new IllegalArgumentException("Khóa giao dịch dành riêng cho thanh toán mô phỏng.");
         validateMethodChannel(r);
+        return recordPayment(r, actor, false);
+    }
+
+    // Called only from DemoQrPaymentService, inside its database-verified transaction.
+    Payment recordDemoInvoice(long invoiceId, BigDecimal amount, AccountPrincipal actor) {
+        String key = DEMO_KEY_PREFIX + invoiceId;
+        var request = new RecordPaymentRequest(null, invoiceId, actor.residentId(), amount,
+                PaymentMethod.BANK_TRANSFER, PaymentChannel.QR, key, null, "Thanh toán mô phỏng — Không chuyển tiền thật");
+        return recordPayment(request, actor, true);
+    }
+
+    private Payment recordPayment(RecordPaymentRequest r, AccountPrincipal actor, boolean demo) {
+        if ((r.billId() == null) == (r.invoiceId() == null)) throw new IllegalArgumentException("Phải chọn đúng một invoice hoặc bill tự nguyện");
         if (r.idempotencyKey().length() > 128) throw new IllegalArgumentException("Idempotency key tối đa 128 ký tự");
         LocalDateTime now = LocalDateTime.now(BUSINESS_ZONE);
         LocalDate paidOn = r.paidOn();
-        if (paidOn != null && (paidOn.getYear() < 1000 || paidOn.isAfter(now.toLocalDate()))) {
-            throw new IllegalArgumentException("Ngày nộp phải hợp lệ và không được sau ngày hiện tại tại Việt Nam.");
-        }
+        validatePaidOn(paidOn, now.toLocalDate());
         var retry = payments.findByIdempotencyKey(r.idempotencyKey());
         if (retry.isPresent()) {
             Payment old = retry.get();
             if (matches(old, r)) return old;
             throw new IllegalStateException("Idempotency key đã được dùng cho giao dịch khác");
         }
+        systemResident.requireResident(r.payerResidentId());
         if (!residents.existsById(r.payerResidentId())) throw new IllegalArgumentException("Người nộp không tồn tại");
 
         Payment p = new Payment();
@@ -72,14 +90,20 @@ public class PaymentLedgerService {
         p.setRecordedByUserId(actor.userId()); p.setAmount(r.amount()); p.setMethod(r.method()); p.setPaymentChannel(r.channel());
         p.setIdempotencyKey(r.idempotencyKey()); p.setExternalReference(blankToNull(r.externalReference()));
         p.setNote(blankToNull(r.note())); p.setReceiptNumber("FEE-" + UUID.randomUUID());
+        if (demo) {
+            p.setProviderCode(DEMO_PROVIDER);
+            p.setProviderTransactionId(r.idempotencyKey());
+        }
         p.setPaidAt(paidOn == null ? now : paidOn.atStartOfDay());
         p.setRecordedAt(now); p.setStatus(PaymentStatus.PAID);
 
         LocalDate payerDate = p.getPaidAt().toLocalDate();
-        Payment retryAfterLock = r.invoiceId() != null ? recordInvoice(r, payerDate) : recordVoluntaryBill(r, payerDate);
+        Payment retryAfterLock = r.invoiceId() != null ? recordInvoice(r, payerDate, demo) : recordVoluntaryBill(r, payerDate);
         if (retryAfterLock != null) return retryAfterLock;
         Payment recorded = payments.save(p);
-        if (r.invoiceId() != null && r.channel() == PaymentChannel.TRANSFER) {
+        if (demo) {
+            notifications.notifyDemoPayment(r.payerResidentId(), recorded.getReceiptNumber());
+        } else if (r.invoiceId() != null && r.channel() == PaymentChannel.TRANSFER) {
             notifications.createNotification(r.payerResidentId(),
                     "Ban quản trị đã xác nhận chuyển khoản " + InvoiceTransferReference.forInvoice(r.invoiceId())
                             + ". Biên nhận " + recorded.getReceiptNumber() + ".",
@@ -88,8 +112,11 @@ public class PaymentLedgerService {
         return recorded;
     }
 
-    private Payment recordInvoice(RecordPaymentRequest r, LocalDate payerDate) {
+    private Payment recordInvoice(RecordPaymentRequest r, LocalDate payerDate, boolean demo) {
         Invoice invoice = invoices.findLockedById(r.invoiceId()).orElseThrow(() -> new IllegalArgumentException("Không tìm thấy invoice"));
+        if (demo && !memberships.existsCurrentMembership(invoice.getHouseholdId(), r.payerResidentId(), payerDate)) {
+            throw new IllegalArgumentException("Người nộp phải thuộc hộ trên hóa đơn.");
+        }
         List<Bill> invoiceBills = bills.findLockedByBillingInvoiceIdOrderById(invoice.getId());
         Payment retry = lockedRetry(r);
         if (retry != null) return retry;
@@ -152,6 +179,34 @@ public class PaymentLedgerService {
                     && (bill.getStatus() == BillStatus.UNPAID || bill.getStatus() == BillStatus.PAID);
         }
         return bill.getStatus() == BillStatus.UNPAID;
+    }
+
+    @Transactional(readOnly = true)
+    public List<PayerOption> voluntaryPayers(long billId, LocalDate paidOn) {
+        LocalDate today = LocalDate.now(BUSINESS_ZONE);
+        validatePaidOn(paidOn, today);
+        Bill bill = bills.findById(billId).orElseThrow(() -> new IllegalArgumentException("Không tìm thấy khoản thu."));
+        if (!canRecordVoluntaryBill(bill)) {
+            throw new IllegalStateException("Khoản thu không đủ điều kiện ghi nhận thanh toán trực tiếp.");
+        }
+        long systemId = systemResident.idOrZero();
+        if (bill.getCalculationBasis() == CalculationBasis.OPEN_CONTRIBUTION) {
+            if (bill.getHouseholdId() == null) return List.of();
+            return memberships.findCurrentResidentsByHouseholdId(bill.getHouseholdId(), paidOn == null ? today : paidOn)
+                    .stream().filter(resident -> resident.getId() != systemId)
+                    .map(resident -> new PayerOption(resident.getId(), resident.getFullName(), resident.getEmail(), false))
+                    .toList();
+        }
+        // Legacy direct payments accept any existing resident.
+        return residents.findAllByOrderByFullNameAscIdAsc().stream().filter(resident -> resident.getId() != systemId)
+                .map(resident -> new PayerOption(resident.getId(), resident.getFullName(), resident.getEmail(), false))
+                .toList();
+    }
+
+    private static void validatePaidOn(LocalDate paidOn, LocalDate today) {
+        if (paidOn != null && (paidOn.getYear() < 1000 || paidOn.isAfter(today))) {
+            throw new IllegalArgumentException("Ngày nộp phải hợp lệ và không được sau ngày hiện tại tại Việt Nam.");
+        }
     }
 
     @Transactional(readOnly = true)

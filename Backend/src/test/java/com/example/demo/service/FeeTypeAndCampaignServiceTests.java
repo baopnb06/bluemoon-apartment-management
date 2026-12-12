@@ -70,6 +70,11 @@ class FeeTypeAndCampaignServiceTests {
         assertThat(created.active()).isTrue();
 
         assertThatThrownBy(() -> feeTypeService.create(
+                new FeeTypeDtos.CreateRequest("EXTRA_VEHICLE", "Phí xe khác", FeeObligation.MANDATORY,
+                        CalculationBasis.VEHICLE_COUNT, null, true), 1L))
+                .isInstanceOfSatisfying(ResponseStatusException.class, ex -> assertThat(ex.getStatusCode()).isEqualTo(BAD_REQUEST));
+
+        assertThatThrownBy(() -> feeTypeService.create(
                 new FeeTypeDtos.CreateRequest(
                         "BAD", "Invalid", FeeObligation.VOLUNTARY, CalculationBasis.AREA, null, true
                 ),

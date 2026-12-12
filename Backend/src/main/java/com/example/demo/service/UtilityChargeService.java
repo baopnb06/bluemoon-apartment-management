@@ -256,7 +256,8 @@ public class UtilityChargeService {
 
     private static String requiredText(String value, String label) {
         String normalized = value == null ? "" : value.strip();
-        if (normalized.isEmpty() || normalized.codePointCount(0, normalized.length()) > 120) {
+        if (normalized.isEmpty() || normalized.codePointCount(0, normalized.length()) > 120
+                || !normalized.matches("[\\p{L}\\p{N}][\\p{L}\\p{N} .,_/#()\\-]{0,119}")) {
             throw bad(label + " phải có từ 1 đến 120 ký tự.");
         }
         return normalized;

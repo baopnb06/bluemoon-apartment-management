@@ -23,13 +23,11 @@
 // Chakra imports
 import { Box, SimpleGrid } from "@chakra-ui/react";
 import ColumnsTable from "views/admin/dataTables/components/ColumnsTable";
-import AppartmentTable from "views/admin/dataTables/components/AppartmentTable";
 import BillTable from "views/admin/dataTables/components/BillTable";
 import { useEffect, useState, useCallback } from "react";
 import axios from "axios";
 import {
   columnsDataColumns,
-  columnsAppartmentDataColumns,
   columnsBillDataColumns,
 } from "views/admin/dataTables/variables/columnsData";
 import React from "react";
@@ -37,7 +35,6 @@ const API_BASE_URL = process.env.REACT_APP_API_BASE_URL;
 export default function Settings() {
   // Chakra Color Mode
   const [tableDataColumns, setTableDataColumns] = useState([]);
-  const [tableApartmentDataColumns, setApartmentTableDataColumns] = useState([]);
   const [tableBillDataColumns, setBillTableDataColumns] = useState([]);
 
     // Hàm fetch data
@@ -65,29 +62,6 @@ export default function Settings() {
       fetchData();
     }, [fetchData]);
 
-    const fetchApartmentData = useCallback(async () => {
-      try {
-        const token = localStorage.getItem("token");
-        if (!token) {
-          console.error("Không tìm thấy token");
-          return;
-        }
-  
-        const response = await axios.get(`${API_BASE_URL}/api/admin/apartment-list`, {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        });
-  
-        setApartmentTableDataColumns(response.data.data || response.data);
-      } catch (error) {
-        console.error("Lỗi khi gọi API.");
-      }
-    }, []);
-  
-    useEffect(() => {
-      fetchApartmentData();
-    }, [fetchApartmentData]);
 
     const fetchBillData = useCallback(async () => {
       try {
@@ -123,11 +97,6 @@ export default function Settings() {
           columnsConfig={columnsDataColumns}
           tableData={tableDataColumns}
           refreshData={fetchData}
-        />
-        <AppartmentTable
-          columnsConfig={columnsAppartmentDataColumns}
-          tableData={tableApartmentDataColumns}
-          refreshData={fetchApartmentData}
         />
         <BillTable
           columnsConfig={columnsBillDataColumns}

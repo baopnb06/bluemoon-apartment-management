@@ -140,7 +140,11 @@ public class BillIssuanceServiceImpl implements BillIssuanceService {
             return toResult(existingBySource, IssueBillOutcome.EXISTING);
         }
 
-        Bill existingByCampaignHousehold = bills
+        boolean adHoc = campaign.getObligation() == FeeObligation.MANDATORY
+                && campaign.getCalculationBasis() == CalculationBasis.PROVIDER_AMOUNT && cmd.utilityChargeId() == null
+                && !ApartmentChargeService.isUtility(campaign.getFeeTypeCode())
+                && cmd.sourceKey().matches("UC004:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}");
+        Bill existingByCampaignHousehold = adHoc ? null : bills
                 .findLockedByCampaignIdAndHouseholdId(cmd.campaignId(), cmd.householdId())
                 .orElse(null);
         if (existingByCampaignHousehold != null) {
@@ -187,6 +191,7 @@ public class BillIssuanceServiceImpl implements BillIssuanceService {
         bill.setUnitPriceSnapshot(amounts.unitPriceSnapshot());
         bill.setAmountDue(amounts.amountDue());
         bill.setSourceKey(cmd.sourceKey());
+        bill.setAdHoc(adHoc);
 
         Bill saved = bills.saveAndFlush(bill);
         if (utilityCharge != null) {

@@ -1,0 +1,50 @@
+.invoice-print-only {
+  display: none;
+}
+
+@media print {
+  body:has([data-invoice-print]) {
+    background: white;
+  }
+
+  body:has([data-invoice-print]) * {
+    visibility: hidden;
+  }
+
+  body:has([data-invoice-print]) > #root {
+    display: none;
+  }
+
+  body:has([data-invoice-print]) [data-invoice-print],
+  body:has([data-invoice-print]) [data-invoice-print] * {
+    visibility: visible;
+  }
+
+  .chakra-modal__content-container:has([data-invoice-print]) {
+    display: block !important;
+    position: absolute !important;
+    overflow: visible !important;
+    height: auto !important;
+  }
+
+  [data-invoice-print] {
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    box-shadow: none;
+    overflow-wrap: anywhere;
+  }
+
+  [data-invoice-print] .chakra-modal__body,
+  [data-invoice-print] .invoice-lines {
+    overflow: visible;
+  }
+
+  [data-invoice-print] .invoice-print-only {
+    display: inline;
+  }
+
+  [data-invoice-print] .invoice-screen-only {
+    display: none;
+  }
+}

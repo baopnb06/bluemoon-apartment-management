@@ -193,6 +193,21 @@ class InvoiceServiceIntegrationTests {
         return id;
     }
 
+    @Test
+    void rejectsRetryThatChangesInvoiceDescriptionOrDueDate() {
+        var original = request(householdId, apartmentId, List.of(billIds.get(0)), "metadata-retry");
+        var invoice = service.create(original);
+        assertThat(service.create(original).id()).isEqualTo(invoice.id());
+        var changedDescription = new CreateRequest(original.householdId(), original.apartmentId(), original.billIds(),
+                original.idempotencyKey(), "Mô tả khác", original.dueDate());
+        var changedDueDate = new CreateRequest(original.householdId(), original.apartmentId(), original.billIds(),
+                original.idempotencyKey(), original.description(), original.dueDate().plusDays(1));
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.create(changedDescription))
+                .isInstanceOf(org.springframework.web.server.ResponseStatusException.class).hasMessageContaining("409");
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.create(changedDueDate))
+                .isInstanceOf(org.springframework.web.server.ResponseStatusException.class).hasMessageContaining("409");
+    }
+
     private CreateRequest request(Long household, Long apartment, List<Long> ids, String key) {
         return new CreateRequest(household, apartment, ids, fixture + ":" + key, "Synthetic FEE03 test", LocalDate.of(2800, 1, 10));
     }

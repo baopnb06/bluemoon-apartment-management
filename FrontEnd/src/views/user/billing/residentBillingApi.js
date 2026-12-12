@@ -25,6 +25,13 @@ export const fetchInvoiceQr = async (invoiceId, signal) => {
   return response.data;
 };
 
+const demoPaymentPath = (token) => `/user/billing/demo-payments/${encodeURIComponent(token)}`;
+
+export const fetchDemoInvoice = async (token, signal) => (await api.get(demoPaymentPath(token), { signal })).data;
+
+export const fetchDemoStatus = async (token, signal) => (await api.get(`${demoPaymentPath(token)}/status`, { signal })).data;
+
+export const confirmDemoInvoice = async (token) => (await api.post(demoPaymentPath(token))).data;
 export const markResidentNotificationRead = async (notificationId) => {
   const response = await api.post(`/user/notifications/${encodeURIComponent(notificationId)}/read`);
   return response.data;

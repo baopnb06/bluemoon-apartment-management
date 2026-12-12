@@ -16,7 +16,6 @@ import Card from "components/card/Card.js";
 // Assets
 import React, { useState } from "react";
 import { IoHeart, IoHeartOutline } from "react-icons/io5";
-import ModifiedAppartmentModal from "views/admin/dataTables/components/ModifiedApartmentModal"
 import ModifiedUserModal from "views/admin/dataTables/components/ModifiedUserModal"
 import ModifiedBillModal from "views/admin/dataTables/components/ModifiedBillModal"
 
@@ -151,13 +150,6 @@ export default function NFT(props) {
           </Flex>
         </Flex>
       </Flex>
-      {mode === "apartment" && (
-  <ModifiedAppartmentModal
-    isOpen={isOpen}
-    onClose={() => setIsOpen(false)}
-  />
-)}
-
 {mode === "user" && (
   <ModifiedUserModal
     isOpen={isOpen}

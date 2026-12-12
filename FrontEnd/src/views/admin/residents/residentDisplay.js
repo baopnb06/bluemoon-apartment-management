@@ -9,7 +9,7 @@ export const apartmentStatuses = {
 export const apartmentTypes = {
   STANDARD: 'Tiêu chuẩn',
   KIOT: 'Ki-ốt',
-  PENHOUSE: 'Penthouse',
+  PENHOUSE: 'Căn hộ áp mái',
 };
 
 export const residentStatuses = {

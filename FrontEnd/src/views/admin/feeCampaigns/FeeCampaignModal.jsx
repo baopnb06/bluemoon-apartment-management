@@ -22,6 +22,8 @@ import {
 } from '@chakra-ui/react';
 import { createFeeCampaign, extractApiError, updateFeeCampaign } from './feeCampaignApi';
 
+const hasMeaningfulText = (value) => /[\p{L}\p{N}]/u.test(value) && !/[<>]/.test(value);
+
 export default function FeeCampaignModal({ isOpen, onClose, editingCampaign, feeTypes, onSaved }) {
   const toast = useToast();
   const isEditing = Boolean(editingCampaign);
@@ -50,6 +52,8 @@ export default function FeeCampaignModal({ isOpen, onClose, editingCampaign, fee
     () => feeTypes.find((item) => item.code === feeTypeCode) || null,
     [feeTypes, feeTypeCode]
   );
+
+  const generatedCampaignCode = feeTypeCode && billingMonth ? `${feeTypeCode}-${billingMonth}` : '';
 
   const needsUnitPrice =
     selectedFeeType?.calculationBasis === 'AREA' || selectedFeeType?.calculationBasis === 'VEHICLE_COUNT';
@@ -97,13 +101,22 @@ export default function FeeCampaignModal({ isOpen, onClose, editingCampaign, fee
 
   const handleSubmit = async (event) => {
     event.preventDefault();
-    if (!feeTypeCode || !campaignCode.trim() || !name.trim() || !billingMonth || !startsOn || !endsOn) {
+    if (!feeTypeCode || !name.trim() || !billingMonth || !startsOn || !endsOn) {
       toast({
         title: 'Thiếu thông tin bắt buộc.',
         description: 'Vui lòng nhập đầy đủ loại phí, mã đợt, tên đợt, tháng thu và khoảng ngày.',
         status: 'warning',
         duration: 3500,
         isClosable: true,
+      });
+      return;
+    }
+    if (!hasMeaningfulText((isEditing ? campaignCode : generatedCampaignCode).trim()) || !hasMeaningfulText(name.trim())
+      || (description.trim() && !hasMeaningfulText(description.trim()))) {
+      toast({
+        title: 'Nội dung nhập không hợp lệ.',
+        description: 'Mã, tên và mô tả phải có chữ hoặc số, không dùng dấu ngoặc nhọn.',
+        status: 'warning', duration: 3500, isClosable: true,
       });
       return;
     }
@@ -130,7 +143,7 @@ export default function FeeCampaignModal({ isOpen, onClose, editingCampaign, fee
 
     const payload = {
       feeTypeCode,
-      campaignCode: campaignCode.trim(),
+      campaignCode: isEditing ? campaignCode.trim() : generatedCampaignCode,
       name: name.trim(),
       billingMonth,
       startsOn,
@@ -194,15 +207,6 @@ export default function FeeCampaignModal({ isOpen, onClose, editingCampaign, fee
                 </Select>
               </FormControl>
 
-              <FormControl isRequired isDisabled={coreLocked}>
-                <FormLabel>Mã đợt thu</FormLabel>
-                <Input
-                  value={campaignCode}
-                  onChange={(e) => setCampaignCode(e.target.value)}
-                  placeholder="VD: SERVICE-2026-12"
-                  maxLength={48}
-                />
-              </FormControl>
             </SimpleGrid>
 
             <FormControl isRequired>
@@ -220,6 +224,8 @@ export default function FeeCampaignModal({ isOpen, onClose, editingCampaign, fee
                 <FormLabel>Kỳ thu (YYYY-MM)</FormLabel>
                 <Input
                   type="month"
+                  min="1000-01"
+                  max="9999-12"
                   value={billingMonth}
                   onChange={(e) => setBillingMonth(e.target.value)}
                 />
@@ -227,19 +233,19 @@ export default function FeeCampaignModal({ isOpen, onClose, editingCampaign, fee
 
               <FormControl isRequired isDisabled={coreLocked}>
                 <FormLabel>Ngày bắt đầu</FormLabel>
-                <Input type="date" value={startsOn} onChange={(e) => setStartsOn(e.target.value)} />
+                <Input type="date" min="1000-01-01" max="9999-12-31" value={startsOn} onChange={(e) => setStartsOn(e.target.value)} />
               </FormControl>
 
               <FormControl isRequired isDisabled={hasBills}>
                 <FormLabel>Ngày kết thúc</FormLabel>
-                <Input type="date" value={endsOn} onChange={(e) => setEndsOn(e.target.value)} />
+                <Input type="date" min={startsOn || '1000-01-01'} max="9999-12-31" value={endsOn} onChange={(e) => setEndsOn(e.target.value)} />
               </FormControl>
             </SimpleGrid>
 
             <SimpleGrid columns={{ base: 1, md: 2 }} spacing={4}>
               <FormControl isRequired={!isVoluntary} isDisabled={hasBills}>
                 <FormLabel>Hạn thu</FormLabel>
-                <Input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
+                <Input type="date" min={startsOn || '1000-01-01'} max="9999-12-31" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
                 <FormHelperText>
                   {isVoluntary ? 'Tùy chọn cho quỹ đóng góp.' : 'Bắt buộc với khoản thu MANDATORY.'}
                 </FormHelperText>
@@ -251,6 +257,7 @@ export default function FeeCampaignModal({ isOpen, onClose, editingCampaign, fee
                   <Input
                     type="number"
                     min={0}
+                    max={999999999999999}
                     step={1}
                     value={unitPrice}
                     onChange={(e) => setUnitPrice(e.target.value)}
@@ -266,6 +273,7 @@ export default function FeeCampaignModal({ isOpen, onClose, editingCampaign, fee
                   <Input
                     type="number"
                     min={1}
+                    max={999999999999999}
                     step={1}
                     value={targetAmount}
                     onChange={(e) => setTargetAmount(e.target.value)}

@@ -38,6 +38,7 @@ public class AdminResidenceEventService {
     private final VehicleRepository vehicles;
     private final UserRepository users;
     private final JdbcTemplate jdbc;
+    private final SystemResident systemResident;
 
     public AdminResidenceEventService(ResidenceEventRepository events,
                                       MembershipRepository memberships,
@@ -45,7 +46,7 @@ public class AdminResidenceEventService {
                                       ResidentRepository residents,
                                       VehicleRepository vehicles,
                                       UserRepository users,
-                                      JdbcTemplate jdbc) {
+                                      JdbcTemplate jdbc, SystemResident systemResident) {
         this.events = events;
         this.memberships = memberships;
         this.households = households;
@@ -53,6 +54,7 @@ public class AdminResidenceEventService {
         this.vehicles = vehicles;
         this.users = users;
         this.jdbc = jdbc;
+        this.systemResident = systemResident;
     }
 
     @Transactional(readOnly = true)
@@ -135,6 +137,7 @@ public class AdminResidenceEventService {
         households.findLockedById(initial.getHouseholdId())
                 .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Không tìm thấy hộ gia đình."));
         residents.findLockedByIdInOrdered(List.of(initial.getResidentId()));
+        systemResident.requireResident(initial.getResidentId());
         Membership membership = memberships.findById(request.membershipId())
                 .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Không tìm thấy tư cách thành viên."));
 

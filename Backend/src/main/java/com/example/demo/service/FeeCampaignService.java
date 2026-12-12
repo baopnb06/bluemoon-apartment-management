@@ -9,6 +9,7 @@ import com.example.demo.dto.FeeCampaignDtos.UpdateRequest;
 import com.example.demo.entity.Bill;
 import com.example.demo.entity.FeeCampaign;
 import com.example.demo.entity.FeeType;
+import com.example.demo.enums.BillStatus;
 import com.example.demo.enums.CalculationBasis;
 import com.example.demo.enums.ApartmentChargeType;
 import com.example.demo.enums.FeeCampaignStatus;
@@ -114,6 +115,7 @@ public class FeeCampaignService {
         FeeType feeType = feeTypes.findById(campaign.getFeeTypeCode()).orElse(null);
         List<Bill> issuedBills = bills.findByCampaignIdOrderByIdDesc(id);
         BigDecimal totalAmountDue = issuedBills.stream()
+                .filter(bill -> bill.getStatus() != BillStatus.CANCELLED)
                 .map(Bill::getAmountDue)
                 .filter(Objects::nonNull)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
@@ -143,6 +145,7 @@ public class FeeCampaignService {
         String campaignCode = normalizeRequiredText(request.campaignCode(), "Mã đợt thu", 48);
         String name = normalizeRequiredText(request.name(), "Tên đợt thu", 160);
         String description = normalizeOptionalText(request.description(), 500);
+        validateBillingMonth(request.billingMonth());
         LocalDate billingMonth = request.billingMonth().atDay(1);
 
         validateDates(request.startsOn(), request.endsOn(), request.dueDate(), feeType.getObligation());
@@ -197,6 +200,7 @@ public class FeeCampaignService {
         String requestedCampaignCode = normalizeRequiredText(request.campaignCode(), "Mã đợt thu", 48);
         String requestedName = normalizeRequiredText(request.name(), "Tên đợt thu", 160);
         String requestedDescription = normalizeOptionalText(request.description(), 500);
+        validateBillingMonth(request.billingMonth());
         LocalDate requestedMonth = request.billingMonth().atDay(1);
 
         if (campaign.getStatus() == FeeCampaignStatus.DRAFT && billCount == 0) {
@@ -355,11 +359,21 @@ public class FeeCampaignService {
         if (endsOn.isBefore(startsOn)) {
             throw new ResponseStatusException(BAD_REQUEST, "Ngày kết thúc phải lớn hơn hoặc bằng ngày bắt đầu.");
         }
+        if (startsOn.getYear() < 1000 || startsOn.getYear() > 9999 || endsOn.getYear() > 9999
+                || (dueDate != null && (dueDate.getYear() < 1000 || dueDate.getYear() > 9999))) {
+            throw new ResponseStatusException(BAD_REQUEST, "Dates must be between years 1000 and 9999.");
+        }
         if (obligation == FeeObligation.MANDATORY && dueDate == null) {
             throw new ResponseStatusException(BAD_REQUEST, "Đợt thu bắt buộc phải có hạn thu (dueDate).");
         }
         if (dueDate != null && dueDate.isBefore(startsOn)) {
             throw new ResponseStatusException(BAD_REQUEST, "Hạn thu phải lớn hơn hoặc bằng ngày bắt đầu.");
+        }
+    }
+
+    private static void validateBillingMonth(YearMonth month) {
+        if (month == null || month.getYear() < 1000 || month.getYear() > 9999) {
+            throw new ResponseStatusException(BAD_REQUEST, "Billing month must be between 1000-01 and 9999-12.");
         }
     }
 
@@ -385,6 +399,14 @@ public class FeeCampaignService {
             if (basis == CalculationBasis.AREA && "MANAGEMENT".equalsIgnoreCase(feeTypeCode)
                     && price.compareTo(new BigDecimal("7000")) < 0) {
                 throw new ResponseStatusException(BAD_REQUEST, "Phí quản lý tối thiểu 7.000 VND/m²/tháng.");
+            }
+            if (basis == CalculationBasis.VEHICLE_COUNT) {
+                if ("MOTORBIKE_PARKING".equals(feeTypeCode) && price.compareTo(new BigDecimal("70000")) != 0) {
+                    throw new ResponseStatusException(BAD_REQUEST, "Phí gửi xe máy phải là 70.000 đ/xe/tháng.");
+                }
+                if ("CAR_PARKING".equals(feeTypeCode) && price.compareTo(new BigDecimal("1200000")) != 0) {
+                    throw new ResponseStatusException(BAD_REQUEST, "Phí gửi ô tô phải là 1.200.000 đ/xe/tháng.");
+                }
             }
             return price;
         }
@@ -452,6 +474,9 @@ public class FeeCampaignService {
         if (trimmed.length() > maxLen) {
             throw new ResponseStatusException(BAD_REQUEST, label + " tối đa " + maxLen + " ký tự.");
         }
+        if (!hasMeaningfulSafeText(trimmed)) {
+            throw new ResponseStatusException(BAD_REQUEST, "Text must contain letters or numbers and cannot contain angle brackets.");
+        }
         return trimmed;
     }
 
@@ -463,7 +488,15 @@ public class FeeCampaignService {
         if (trimmed.length() > maxLen) {
             throw new ResponseStatusException(BAD_REQUEST, "Mô tả tối đa " + maxLen + " ký tự.");
         }
+        if (!hasMeaningfulSafeText(trimmed)) {
+            throw new ResponseStatusException(BAD_REQUEST, "Description must contain letters or numbers and cannot contain angle brackets.");
+        }
         return trimmed;
+    }
+
+    private static boolean hasMeaningfulSafeText(String value) {
+        return value.codePoints().anyMatch(Character::isLetterOrDigit)
+                && value.codePoints().noneMatch(cp -> Character.isISOControl(cp) || cp == '<' || cp == '>');
     }
 
     private static Summary toSummary(FeeCampaign campaign, String feeTypeName, CampaignBillStats stats) {

@@ -61,7 +61,8 @@ public final class HouseholdDtos {
             boolean primaryResidence,
             LocalDate startDate,
             LocalDate endDate,
-            LifecycleStatus status
+            LifecycleStatus status,
+            boolean systemProfile
     ) {}
 
     public record HouseholdDetail(

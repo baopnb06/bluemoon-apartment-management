@@ -1,12 +1,16 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Alert, AlertIcon, AlertDialog, AlertDialogBody, AlertDialogContent, AlertDialogFooter, AlertDialogHeader,
-  AlertDialogOverlay, Box, Button, FormControl, FormLabel, HStack, Input, Select, Table, Tbody, Td, Text,
+  AlertDialogOverlay, Box, Button, FormControl, FormErrorMessage, FormLabel, HStack, Input, Select, Table, Tbody, Td, Text,
   Th, Thead, Tr, useToast,
 } from '@chakra-ui/react';
-import { CompactId, EnumBadge, formatVnd } from 'utils/formatters';
+import { CompactId, EnumBadge, feeTypeLabel, formatDay, formatDateTime, formatVnd } from 'utils/formatters';
+import SearchableSelect, { residentOptions } from 'components/fields/SearchableSelect';
+import api from 'services/apiConfig';
 
 const API_BASE_URL = process.env.REACT_APP_API_BASE_URL;
+const validPaymentAmount = (amount) => /^[1-9]\d{0,14}$/.test(String(amount));
+const paymentAmountError = 'Số tiền phải là VND nguyên dương, tối đa 15 chữ số.';
 const authHeaders = () => ({ Authorization: `Bearer ${localStorage.getItem('token')}` });
 const vietnamToday = () => new Intl.DateTimeFormat('sv-SE', {
   timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit',
@@ -18,6 +22,7 @@ export default function AdminFeePayments({ active = true, initialBill, onInitial
   const [targetId, setTargetId] = useState('');
   const [payerId, setPayerId] = useState('');
   const [amount, setAmount] = useState('');
+  const [amountError, setAmountError] = useState('');
   const [paidOn, setPaidOn] = useState(vietnamToday);
   const [method, setMethod] = useState('CASH');
   const [reference, setReference] = useState('');
@@ -30,7 +35,13 @@ export default function AdminFeePayments({ active = true, initialBill, onInitial
   const [confirmation, setConfirmation] = useState(null);
   const cancelConfirmation = useRef(null);
   const [invoices, setInvoices] = useState([]);
-  const [invoiceSearch, setInvoiceSearch] = useState('');
+  const [invoiceLoading, setInvoiceLoading] = useState(false);
+  const [invoiceError, setInvoiceError] = useState('');
+  const [voluntaryBills, setVoluntaryBills] = useState([]);
+  const [voluntaryLoading, setVoluntaryLoading] = useState(false);
+  const [voluntaryError, setVoluntaryError] = useState('');
+  const [payerLoading, setPayerLoading] = useState(false);
+  const [payerError, setPayerError] = useState('');
   const [statement, setStatement] = useState('');
   const [lookup, setLookup] = useState(null);
   const [lookupError, setLookupError] = useState('');
@@ -62,24 +73,64 @@ export default function AdminFeePayments({ active = true, initialBill, onInitial
   }, []);
 
   const loadInvoices = useCallback(async () => {
-    const response = await fetch(`${API_BASE_URL}/api/admin/invoices?status=ISSUED`, { headers: authHeaders() });
-    if (!response.ok) throw new Error('Không tải được danh sách hóa đơn còn phải thu.');
-    setInvoices(await response.json());
+    setInvoiceLoading(true);
+    setInvoiceError('');
+    try {
+      const { data } = await api.get('/admin/invoices', { params: { status: 'ISSUED' } });
+      setInvoices(data);
+    } catch {
+      setInvoiceError('Không tải được danh sách hóa đơn chờ thanh toán.');
+    } finally {
+      setInvoiceLoading(false);
+    }
   }, []);
 
   useEffect(() => {
     if (!active) return;
     loadHistory();
-    loadInvoices().catch((error) => toast({ title: 'Không tải được hóa đơn', description: error.message, status: 'error' }));
-  }, [active, loadHistory, loadInvoices, toast]);
+    loadInvoices();
+  }, [active, loadHistory, loadInvoices]);
 
-  const filteredInvoices = useMemo(() => {
-    const query = invoiceSearch.trim().toLowerCase();
-    if (!query) return invoices;
-    return invoices.filter((invoice) =>
-      `${invoice.invoiceNumber} ${invoice.householdCode} ${invoice.apartmentNumber} ${invoice.totalAmount} ${invoice.transferReference}`
-        .toLowerCase().includes(query));
-  }, [invoiceSearch, invoices]);
+  const refreshVoluntary = useCallback(async (signal) => {
+    setVoluntaryLoading(true);
+    setVoluntaryError('');
+    try {
+      const { data } = await api.get('/admin/bills', { signal });
+      if (!signal?.aborted) setVoluntaryBills(data.filter((bill) => bill.directPaymentEligible));
+    } catch {
+      if (!signal?.aborted) setVoluntaryError('Không tải được danh sách khoản đóng góp.');
+    } finally {
+      if (!signal?.aborted) setVoluntaryLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!active || target !== 'bill') return;
+    const request = new AbortController();
+    refreshVoluntary(request.signal);
+    return () => request.abort();
+  }, [active, target, refreshVoluntary]);
+
+  const bill = voluntaryBills.find((item) => String(item.id) === targetId);
+  const selectedBillId = bill ? String(bill.id) : '';
+  useEffect(() => {
+    if (target !== 'bill') return;
+    setPayers([]);
+    setPayerId('');
+    setPayerError('');
+    setPayerLoading(Boolean(selectedBillId && paidOn));
+    if (!selectedBillId || !paidOn) return;
+    const controller = new AbortController();
+    api.get(`/admin/payments/voluntary-bills/${selectedBillId}/payers`, {
+      params: { paidOn }, signal: controller.signal,
+    }).then(({ data }) => {
+      if (controller.signal.aborted) return;
+      setPayers(data);
+    }).catch(() => {
+      if (!controller.signal.aborted) setPayerError('Không tải được người nộp theo ngày đã chọn.');
+    }).finally(() => { if (!controller.signal.aborted) setPayerLoading(false); });
+    return () => controller.abort();
+  }, [target, selectedBillId, paidOn]);
 
   const selectedInvoice = invoices.find((item) => String(item.id) === targetId);
   const displayedInvoice = lookup || selectedInvoice;
@@ -89,30 +140,31 @@ export default function AdminFeePayments({ active = true, initialBill, onInitial
     setTargetId(id);
     setPayers([]);
     setPayerId('');
+    setPayerError('');
     setAmount(invoice?.totalAmount || '');
+    setPayerLoading(Boolean(invoice && date));
     if (!invoice || !date) return;
     try {
       const response = await fetch(`${API_BASE_URL}/api/admin/invoices/${id}/payers?paidOn=${encodeURIComponent(date)}`, { headers: authHeaders() });
       if (!response.ok) throw new Error(await response.text());
-      let options = await response.json();
+      const options = await response.json();
       if (requestId !== payerRequest.current) return;
-      if (!options.length && invoice.payerResidentId) {
-        options = [{ id: invoice.payerResidentId, fullName: invoice.payerResidentName || 'Người thanh toán mặc định', defaultPayer: true }];
-      }
       setPayers(options);
       const preferred = options.find((item) => item.defaultPayer) || options[0];
       if (preferred) setPayerId(String(preferred.id));
       else toast({ title: 'Chưa có người nộp hợp lệ cho ngày đã chọn', status: 'warning', duration: 6000 });
     } catch (error) {
       if (requestId !== payerRequest.current) return;
-      toast({ title: 'Không tải được cư dân trong hộ', description: error.message, status: 'error' });
-    }
+      setPayerError('Không tải được người nộp trong hộ.');
+    } finally { if (requestId === payerRequest.current) setPayerLoading(false); }
   }
 
   function changeTarget(nextTarget) {
     payerRequest.current++;
     setTarget(nextTarget);
     setTargetId(''); setPayerId(''); setAmount(''); setPayers([]);
+    setPayerLoading(false); setPayerError('');
+    setAmountError('');
     setLookup(null); setLookupError('');
   }
 
@@ -137,7 +189,6 @@ export default function AdminFeePayments({ active = true, initialBill, onInitial
         setInvoices((items) => items.some((item) => item.id === invoice.id)
           ? items.map((item) => item.id === invoice.id ? invoice : item)
           : [invoice, ...items]);
-        setInvoiceSearch('');
         setMethod('BANK_TRANSFER');
         setReference('');
         await selectInvoice(String(invoice.id), paidOn, invoice);
@@ -151,11 +202,15 @@ export default function AdminFeePayments({ active = true, initialBill, onInitial
 
   const submit = (event) => {
     event.preventDefault();
-    if (submitting.current || confirmation || !targetId || !payerId || !amount || !paidOn || lookingUp) return;
+    if (submitting.current || confirmation || !targetId || !payerId || !paidOn || lookingUp || payerLoading) return;
+    if (!validPaymentAmount(amount)) {
+      setAmountError(paymentAmountError);
+      return;
+    }
     const payment = {
-      billId: target === 'bill' ? Number(targetId) : null,
-      invoiceId: target === 'invoice' ? Number(targetId) : null,
-      payerResidentId: Number(payerId), amount: Number(amount), method,
+      billId: target === 'bill' ? targetId : null,
+      invoiceId: target === 'invoice' ? targetId : null,
+      payerResidentId: payerId, amount: String(amount), method,
       channel: method === 'CASH' ? 'CASH' : 'TRANSFER',
       externalReference: method === 'BANK_TRANSFER' ? reference.trim() || null : null, paidOn,
     };
@@ -193,10 +248,13 @@ export default function AdminFeePayments({ active = true, initialBill, onInitial
       setReceipt(body); toast({ title: 'Đã ghi nhận thanh toán', status: 'success', duration: 3000 });
       setReference('');
       if (payment.invoiceId) {
-        setInvoices((items) => items.filter((item) => item.id !== payment.invoiceId));
+        setInvoices((items) => items.filter((item) => String(item.id) !== payment.invoiceId));
         setLookup((invoice) => invoice ? { ...invoice, status: 'PAID' } : null);
         selectInvoice('');
-      } else setAmount('');
+      } else {
+        setAmount('');
+        await refreshVoluntary();
+      }
       await Promise.all([loadHistory(), loadInvoices()]).catch(() =>
         toast({ title: 'Chưa làm mới được danh sách thanh toán', status: 'warning' }));
     } catch (error) {
@@ -211,58 +269,60 @@ export default function AdminFeePayments({ active = true, initialBill, onInitial
     <Text fontSize="xl" fontWeight="bold" mb="4">Ghi nhận thanh toán và lịch sử</Text>
     <Box as="form" onSubmit={submit}>
       <Box as="fieldset" border="0" p="0" m="0" minW="0" disabled={busy || lookingUp}
-        display="grid" gridTemplateColumns={{ base: '1fr', md: 'repeat(3, 1fr)' }} gap="12px">
-      <FormControl><FormLabel>Loại đích</FormLabel><Select value={target} onChange={(event) => changeTarget(event.target.value)}>
-        <option value="invoice">Invoice bắt buộc (toàn bộ)</option><option value="bill">Bill tự nguyện</option>
+        display="grid" gridTemplateColumns={{ base: 'minmax(0, 1fr)', md: 'repeat(3, minmax(0, 1fr))' }} gap="12px">
+      <FormControl><FormLabel>Loại thanh toán</FormLabel><Select value={target} onChange={(event) => changeTarget(event.target.value)}>
+        <option value="invoice">Toàn bộ hóa đơn bắt buộc</option><option value="bill">Khoản đóng góp tự nguyện</option>
       </Select></FormControl>
       {target === 'invoice' ? <>
         <FormControl gridColumn={{ md: 'span 2' }}>
           <FormLabel htmlFor="transfer-statement">Nội dung chuyển khoản trên sao kê</FormLabel>
-          <HStack>
+          <HStack flexWrap="wrap">
             <Input id="transfer-statement" value={statement} maxLength={500} placeholder="Dán nội dung có mã BMHD"
               onChange={(event) => { setStatement(event.target.value); setLookupError(''); }} />
             <Button type="button" isLoading={lookingUp} isDisabled={!statement.trim()} onClick={findTransfer}>Tra cứu</Button>
           </HStack>
           {lookupError && <Alert status="error" mt="2"><AlertIcon />{lookupError}</Alert>}
         </FormControl>
-        <FormControl gridColumn={{ md: 'span 2' }}>
-          <FormLabel>Tìm hóa đơn còn phải thu</FormLabel>
-          <Input value={invoiceSearch} onChange={(event) => setInvoiceSearch(event.target.value)}
-            placeholder="Tìm mã hóa đơn, hộ, căn hộ hoặc số tiền" mb="2" />
-          <Select value={targetId} onChange={(event) => {
+        <Box gridColumn={{ md: 'span 2' }}>
+          <SearchableSelect label="Hóa đơn chờ thanh toán" value={targetId}
+            loading={invoiceLoading} error={invoiceError}
+            options={invoices.map((invoice) => ({
+              id: invoice.id, label: invoice.invoiceNumber,
+              detail: [invoice.apartmentNumber, invoice.householdCode, formatVnd(invoice.totalAmount)].filter(Boolean).join(' — '),
+              search: invoice.transferReference,
+            }))}
+            placeholder="Tìm mã hóa đơn, hộ, căn hộ hoặc số tiền" onChange={(id) => {
             setLookup(null);
             setReference('');
-            selectInvoice(event.target.value);
-          }} placeholder="Chọn hóa đơn">
-            {filteredInvoices.map((invoice) => <option key={invoice.id} value={invoice.id}>
-              {invoice.invoiceNumber} · {invoice.householdCode || 'Hộ'} · căn {invoice.apartmentNumber || '—'} · {formatVnd(invoice.totalAmount)}
-            </option>)}
-          </Select>
-          {!filteredInvoices.length && <Text fontSize="sm" color="gray.500" mt="1">Không có hóa đơn ISSUED phù hợp.</Text>}
-        </FormControl>
+            selectInvoice(id);
+          }} />
+        </Box>
         {displayedInvoice && <Box gridColumn={{ md: 'span 3' }} borderWidth="1px" borderRadius="md" p="3">
-          <Text fontWeight="bold">{displayedInvoice.invoiceNumber} · {displayedInvoice.status}</Text>
+          <HStack><CompactId value={displayedInvoice.invoiceNumber} fontWeight="bold" /><EnumBadge value={displayedInvoice.status} /></HStack>
           <Text>Hộ {displayedInvoice.householdCode} · Căn {displayedInvoice.apartmentNumber}</Text>
           <Text>Tổng tiền {formatVnd(displayedInvoice.totalAmount)} · Nội dung {displayedInvoice.transferReference}</Text>
-          {displayedInvoice.dueDate && <Text>Hạn nộp {displayedInvoice.dueDate}</Text>}
+          {displayedInvoice.dueDate && <Text>Hạn nộp {formatDay(displayedInvoice.dueDate)}</Text>}
           {displayedInvoice.description && <Text>{displayedInvoice.description}</Text>}
           {displayedInvoice.bills?.map((bill) => <Text key={bill.id} fontSize="sm">
-            {bill.description || bill.feeTypeCode || bill.billType} · {formatVnd(bill.amountDue)}
+            {bill.description || feeTypeLabel(bill.feeTypeCode)} · {formatVnd(bill.amountDue)}
           </Text>)}
           {displayedInvoice.status !== 'ISSUED' && <Text color="gray.600">Hóa đơn này không thể ghi nhận thanh toán.</Text>}
         </Box>}
-        <FormControl isRequired><FormLabel>Người thanh toán</FormLabel><Select value={payerId} onChange={(event) => setPayerId(event.target.value)} placeholder="Chọn cư dân trong hộ" isDisabled={!targetId}>
-          {payers.map((payer) => <option key={payer.id} value={payer.id}>
-            {payer.fullName}{payer.email ? ` · ${payer.email}` : ''}{payer.defaultPayer ? ' · mặc định' : ''}
-          </option>)}
-        </Select></FormControl>
-        {targetId && !payers.length && <Text gridColumn={{ md: 'span 3' }} color="gray.600" fontSize="sm">Chưa có người nộp hợp lệ cho ngày đã chọn.</Text>}
-      </> : <>
-        <FormControl isRequired><FormLabel>Bill ID</FormLabel><Input type="number" min="1" value={targetId} onChange={(event) => setTargetId(event.target.value)} /></FormControl>
-        <FormControl isRequired><FormLabel>Payer resident ID</FormLabel><Input type="number" min="1" value={payerId} onChange={(event) => setPayerId(event.target.value)} /></FormControl>
-      </>}
-      <FormControl isRequired><FormLabel>{target === 'bill' ? 'Số tiền đóng góp' : 'Số tiền toàn phần'}</FormLabel><Input type="number" min="1" step="1" value={amount}
-        onChange={(event) => target === 'bill' && setAmount(event.target.value)} isReadOnly={target === 'invoice'} /></FormControl>
+      </> : <SearchableSelect label="Khoản đóng góp" value={targetId} loading={voluntaryLoading} error={voluntaryError} isRequired
+        options={voluntaryBills.map((item) => ({
+          id: item.id, label: item.description || feeTypeLabel(item.feeTypeCode),
+          detail: [item.apartmentNumber, item.householdCode].filter(Boolean).join(' — '),
+        }))} onChange={(id) => {
+          setTargetId(id);
+          setPayerId('');
+          setAmount(String(voluntaryBills.find((item) => String(item.id) === id)?.amountDue ?? ''));
+        }} />}
+      <SearchableSelect label="Người thanh toán" value={payerId} options={residentOptions(payers)} onChange={setPayerId}
+        isRequired isDisabled={!targetId} loading={payerLoading} error={payerError} />
+      <FormControl id="payment-amount" isRequired isInvalid={Boolean(amountError)}><FormLabel>{target === 'bill' ? 'Số tiền đóng góp' : 'Số tiền toàn phần'}</FormLabel><Input inputMode="numeric" value={amount}
+        onChange={(event) => { if (target === 'bill') setAmount(event.target.value); setAmountError(''); }}
+        onBlur={() => setAmountError(amount && !validPaymentAmount(amount) ? paymentAmountError : '')} isReadOnly={target === 'invoice'} />
+        <FormErrorMessage>{amountError}</FormErrorMessage></FormControl>
       <FormControl isRequired>
         <FormLabel htmlFor="payment-paid-on">Ngày nộp</FormLabel>
         <Input id="payment-paid-on" type="date" min="1000-01-01" max={vietnamToday()} value={paidOn}
@@ -291,7 +351,7 @@ export default function AdminFeePayments({ active = true, initialBill, onInitial
           <AlertDialogHeader>Xác nhận chuyển khoản đã đối chiếu</AlertDialogHeader>
           <AlertDialogBody>
             <Text>Chỉ ghi nhận khi sao kê xác nhận đúng giao dịch cho hóa đơn {selectedInvoice?.invoiceNumber} của hộ {selectedInvoice?.householdCode}.</Text>
-            <Text>Số tiền {formatVnd(confirmation?.amount)} · Ngày nộp {confirmation?.paidOn}</Text>
+            <Text>Số tiền {formatVnd(confirmation?.amount)} · Ngày nộp {formatDay(confirmation?.paidOn)}</Text>
             <Text>Nội dung {selectedInvoice?.transferReference}{confirmation?.externalReference && ` · Mã ngân hàng ${confirmation.externalReference}`}</Text>
           </AlertDialogBody>
           <AlertDialogFooter>
@@ -303,14 +363,18 @@ export default function AdminFeePayments({ active = true, initialBill, onInitial
     </AlertDialog>
     <Text fontSize="sm" color="gray.600" mt="3">Hóa đơn bắt buộc thanh toán toàn phần. Khoản tự nguyện có thể đóng nhiều lần.</Text>
     {receipt && <Box mt="4" p="3" borderWidth="1px" borderRadius="md"><Text fontWeight="bold">Biên nhận: <CompactId value={receipt.receiptNumber} /></Text>
-      <Text>Số tiền: {formatVnd(receipt.amount)} · Ngày nộp: {receipt.paidAt?.slice(0, 10)}</Text>
+      <Text>Số tiền {formatVnd(receipt.amount)} · Ngày nộp {formatDay(receipt.paidAt)}</Text>
       {receipt.externalReference && <Text>Mã giao dịch ngân hàng {receipt.externalReference}</Text>}
-      <Text>Ghi nhận lúc {receipt.recordedAt?.replace('T', ' ').slice(0, 19)} (giờ Việt Nam)</Text>
+      <Text>Ghi nhận lúc {formatDateTime(receipt.recordedAt)} (giờ Việt Nam)</Text>
     </Box>}
     <Text fontSize="lg" fontWeight="semibold" mt="6" mb="2">Giao dịch gần đây (tối đa 250)</Text>
-    <Input mb="2" placeholder="Lọc biên nhận, loại đích hoặc mã đích" value={historyFilter} onChange={(event) => setHistoryFilter(event.target.value)} />
-    <Box overflowX="auto"><Table size="sm"><Thead><Tr><Th>Biên nhận</Th><Th>Đích</Th><Th isNumeric>Số tiền</Th><Th>Phương thức</Th><Th>Ngày nộp</Th><Th>Ghi nhận lúc</Th></Tr></Thead>
-      <Tbody>{history.filter((item) => `${item.receiptNumber} ${item.targetType} ${item.targetId}`.toLowerCase().includes(historyFilter.toLowerCase())).map((item, index) => <Tr key={`${item.receiptNumber}-${index}`}><Td whiteSpace="nowrap"><CompactId value={item.receiptNumber} /></Td><Td whiteSpace="nowrap">{item.targetType} #{item.targetId}</Td><Td isNumeric whiteSpace="nowrap">{formatVnd(item.amount)}</Td><Td><EnumBadge value={item.method} /></Td><Td whiteSpace="nowrap">{item.paidAt?.slice(0, 10)}</Td><Td whiteSpace="nowrap">{item.recordedAt?.replace('T', ' ').slice(0, 19) || '—'}</Td></Tr>)}</Tbody>
+    <HStack mb={2} flexWrap="wrap">
+      <Input aria-label="Tìm giao dịch" flex="1" minW="180px" placeholder="Tìm biên nhận, loại hoặc mã khoản thanh toán"
+        value={historyFilter} onChange={(event) => setHistoryFilter(event.target.value)} />
+      <Button variant="ghost" onClick={() => { setHistoryFilter(''); loadHistory(); }}>Đặt lại</Button>
+    </HStack>
+    <Box overflowX="auto"><Table size="sm"><Thead><Tr><Th>Biên nhận</Th><Th>Khoản thanh toán</Th><Th isNumeric>Số tiền</Th><Th>Phương thức</Th><Th>Ngày nộp</Th><Th>Ghi nhận lúc</Th></Tr></Thead>
+      <Tbody>{history.filter((item) => `${item.receiptNumber} ${item.targetType === 'INVOICE' ? 'Hóa đơn' : 'Khoản đóng góp'} ${item.targetId}`.toLocaleLowerCase('vi-VN').includes(historyFilter.trim().toLocaleLowerCase('vi-VN'))).map((item) => <Tr key={item.receiptNumber}><Td whiteSpace="nowrap"><CompactId value={item.receiptNumber} /></Td><Td whiteSpace="nowrap"><EnumBadge value={item.targetType} /> #{item.targetId}</Td><Td isNumeric whiteSpace="nowrap">{formatVnd(item.amount)}</Td><Td>{item.providerCode === 'BLUEMOON_DEMO' ? 'QR mô phỏng' : <EnumBadge value={item.method} />}</Td><Td whiteSpace="nowrap">{formatDay(item.paidAt)}</Td><Td whiteSpace="nowrap">{formatDateTime(item.recordedAt)}</Td></Tr>)}</Tbody>
     </Table></Box>
   </Box>;
 }

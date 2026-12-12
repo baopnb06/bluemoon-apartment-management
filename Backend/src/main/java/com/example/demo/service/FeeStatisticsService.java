@@ -59,6 +59,7 @@ public class FeeStatisticsService {
         List<Bill> selected = billById.values().stream().filter(b -> {
             FeeCampaign c = campaignById.get(b.getCampaignId());
             return c != null && c.getObligation() == FeeObligation.MANDATORY && b.getAmountDue() != null
+                    && b.getStatus() != BillStatus.CANCELLED
                     && c.getStatus() != com.example.demo.enums.FeeCampaignStatus.CANCELLED
                     && (billingDate == null || c.getBillingMonth().equals(billingDate))
                     && (campaignId == null || Objects.equals(campaignId, c.getId()))

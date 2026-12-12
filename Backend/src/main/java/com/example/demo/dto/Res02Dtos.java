@@ -9,7 +9,6 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 import java.math.BigDecimal;
@@ -55,6 +54,24 @@ public final class Res02Dtos {
             long activeResidentCount
     ) {}
 
+    public record ApartmentStatusTotals(long vacant, long occupied, long rent) {}
+
+    public record ApartmentPage(List<ApartmentSummary> items, int page, int totalPages, long totalElements,
+                                ApartmentStatusTotals statusTotals) {}
+
+    public record ActiveApartmentHousehold(Long id, String code) {}
+
+    public record BatchApartmentStatusRequest(@NotNull(message = "Chọn trạng thái căn hộ.")
+                                              ApartmentStatus status,
+                                              @jakarta.validation.constraints.NotEmpty(message = "Chọn ít nhất một căn hộ.")
+                                              @Size(max = 100, message = "Chỉ chọn tối đa 100 căn hộ.")
+                                              List<@NotNull @Min(1) Long> ids) {}
+
+    public record BatchApartmentDeleteRequest(
+            @jakarta.validation.constraints.NotEmpty(message = "Chọn ít nhất một căn hộ.")
+            @Size(max = 100, message = "Chỉ chọn tối đa 100 căn hộ.")
+            List<@NotNull @Min(1) Long> ids) {}
+
     public record ApartmentDetail(
             Long id,
             String apartmentNumber,
@@ -64,7 +81,12 @@ public final class Res02Dtos {
             ApartmentStatus status,
             ApartmentType type,
             List<RoomDetail> rooms,
-            List<ActiveResidentSummary> activeResidents
+            List<ActiveApartmentHousehold> activeHouseholds,
+            List<ActiveResidentSummary> activeResidents,
+            boolean hasLegacyResidenceLinks,
+            BigDecimal knownRoomArea,
+            BigDecimal remainingKnownArea,
+            long roomsWithoutArea
     ) {}
 
     public record ApartmentRequest(
@@ -73,14 +95,13 @@ public final class Res02Dtos {
             String apartmentNumber,
             @NotBlank(message = "Số phòng hiển thị không được để trống")
             @Size(max = 50, message = "Số phòng hiển thị tối đa 50 ký tự")
-            @Pattern(regexp = "^(?!-[0-9]+(\\.[0-9]+)?$).+$", message = "Số phòng không được là số âm")
             String roomNumber,
             @NotNull(message = "Tầng không được để trống")
             @Min(value = 1, message = "Tầng phải >= 1")
             Integer floor,
             @NotNull(message = "Diện tích không được để trống")
             @DecimalMin(value = "1.0", message = "Diện tích phải >= 1.0 m2")
-            Double area,
+            BigDecimal area,
             @NotNull(message = "Trạng thái căn hộ không được để trống")
             ApartmentStatus status,
             ApartmentType type
@@ -140,5 +161,9 @@ public final class Res02Dtos {
             @Size(max = 20, message = "Giới tính tối đa 20 ký tự")
             String gender,
             ResidentStatus status
-    ) {}
+    ) {
+        public ResidentRequest {
+            email = com.example.demo.validation.BusinessInput.email(email);
+        }
+    }
 }
