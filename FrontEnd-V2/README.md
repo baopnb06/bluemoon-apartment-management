@@ -1,131 +1,34 @@
-# Shadcn Admin Dashboard
+﻿# BlueMoon Apartment
 
-Admin Dashboard UI crafted with Shadcn and Vite. Built with responsiveness and accessibility in mind.
+Vietnamese administration and resident portals built on [Shadcn Admin](https://github.com/satnaing/shadcn-admin).
 
-![alt text](public/images/shadcn-admin.png)
+## Local development
 
-I've been creating dashboard UIs at work and for my personal projects. I always wanted to make a reusable collection of dashboard UI for future projects; and here it is now. While I've created a few custom components, some of the code is directly adapted from ShadcnUI examples.
+Use Node.js 22.12+ and the pnpm version in [package.json](package.json). Start the existing Spring Boot backend and its configured MySQL before opening the app.
 
-> This is not a starter project (template) though. I'll probably make one in the future.
-
-## Features
-
-- Light/dark mode
-- Responsive
-- Accessible
-- With built-in Sidebar component
-- Global search command
-- 10+ pages
-- Extra custom components
-- RTL support
-
-<details>
-<summary>Customized Components (click to expand)</summary>
-
-This project uses Shadcn UI components, but some have been slightly modified for better RTL (Right-to-Left) support and other improvements. These customized components differ from the original Shadcn UI versions.
-
-If you want to update components using the Shadcn CLI (e.g., `npx shadcn@latest add <component>`), it's generally safe for non-customized components. For the listed customized ones, you may need to manually merge changes to preserve the project's modifications and avoid overwriting RTL support or other updates.
-
-> If you don't require RTL support, you can safely update the 'RTL Updated Components' via the Shadcn CLI, as these changes are primarily for RTL compatibility. The 'Modified Components' may have other customizations to consider.
-
-### Modified Components
-
-- scroll-area
-- sonner
-- separator
-
-### RTL Updated Components
-
-- alert-dialog
-- calendar
-- command
-- dialog
-- dropdown-menu
-- select
-- table
-- sheet
-- sidebar
-- switch
-
-**Notes:**
-
-- **Modified Components**: These have general updates, potentially including RTL adjustments.
-- **RTL Updated Components**: These have specific changes for RTL language support (e.g., layout, positioning).
-- For implementation details, check the source files in `src/components/ui/`.
-- All other Shadcn UI components in the project are standard and can be safely updated via the CLI.
-
-</details>
-
-## Tech Stack
-
-**UI:** [ShadcnUI](https://ui.shadcn.com) (TailwindCSS + RadixUI)
-
-**Build Tool:** [Vite](https://vitejs.dev/)
-
-**Routing:** [TanStack Router](https://tanstack.com/router/latest)
-
-**Type Checking:** [TypeScript](https://www.typescriptlang.org/)
-
-**Linting/Formatting:** [ESLint](https://eslint.org/) & [Prettier](https://prettier.io/)
-
-**Icons:** [Lucide Icons](https://lucide.dev/icons/), [Tabler Icons](https://tabler.io/icons) (Brand icons only)
-
-## Run Locally
-
-Clone the project
-
-```bash
-  git clone https://github.com/satnaing/shadcn-admin.git
+```sh
+cd FrontEnd-V2
+pnpm install --frozen-lockfile
+pnpm dev
 ```
 
-Go to the project directory
+Open <http://localhost:3001>. The Vite server proxies `/api` to the backend on port 9090. To target a different backend, copy [.env.example](.env.example) to `.env.local` and set `BLUEMOON_API_TARGET`. Keep `VITE_API_ORIGIN` empty for same-origin requests. Sign in with an account from the configured backend.
 
-```bash
-  cd shadcn-admin
+## Build and test
+
+```sh
+pnpm exec tsc -b
+pnpm lint
+pnpm build
+pnpm exec playwright install chromium
+pnpm test
+pnpm preview
 ```
 
-Install dependencies (pnpm 10 or newer)
+Set `BLUEMOON_CHROME_PATH` to an installed Chromium or Chrome executable to run browser tests with that browser. The production build is in `dist/`. Configure the deployment to serve `index.html` for frontend routes and forward same-origin `/api/*` requests to the backend. Vite's proxy configuration is used by development and preview.
 
-```bash
-  pnpm install
-```
+## QR demo
 
-Start the server
+Follow the repository's [QR demo environment guide](../docs/testing/qr-demo-payment.md) for the dedicated local database and backend profile. Set `PAYMENT_DEMO_FRONTEND_ORIGIN=http://localhost:3001` when both steps run on the same computer. For phone testing, start `pnpm dev --host 0.0.0.0`, use the computer's LAN address with port 3001 in the backend origin, and open that origin on both devices. The phone uses its own authenticated resident session. Keep VietQR and real bank configuration disabled in the QR demo profile.
 
-```bash
-  pnpm run dev
-```
-
-## Sponsoring this project ❤️
-
-If you find this project helpful or use this in your own work, consider [sponsoring me](https://github.com/sponsors/satnaing) to support development and maintenance. You can [buy me a coffee](https://buymeacoffee.com/satnaing) as well. Don’t worry, every penny helps. Thank you! 🙏
-
-For questions or sponsorship inquiries, feel free to reach out at [satnaingdev@gmail.com](mailto:satnaingdev@gmail.com).
-
-### Current Sponsors
-
-<table>
-  <tr>
-    <td align="center" width="140">
-      <a href="https://www.shadcnblocks.com/admin-dashboard">
-        <picture>
-          <source media="(prefers-color-scheme: dark)" srcset=".github/assets/sponsors/shadcnblocks-white.svg">
-          <img src=".github/assets/sponsors/shadcnblocks.svg" alt="" height="64">
-        </picture>
-        <br>
-        <b>Shadcnblocks</b>
-      </a>
-    </td>
-    <td align="center" width="140">
-      <a href="mailto:satnaingdev@gmail.com?subject=shadcn-admin%20sponsorship">Your logo here</a>
-    </td>
-  </tr>
-</table>
-
-## Author
-
-Crafted with 🤍 by [@satnaing](https://github.com/satnaing)
-
-## License
-
-Licensed under the [MIT License](https://choosealicense.com/licenses/mit/)
+The [redesign report](docs/redesign-report.md) lists feature coverage, verification and screenshots. The original [Shadcn Admin MIT license](LICENSE), [Horizon UI license](docs/Horizon-UI-LICENSE), and [font license](public/fonts/OFL.txt) are included.

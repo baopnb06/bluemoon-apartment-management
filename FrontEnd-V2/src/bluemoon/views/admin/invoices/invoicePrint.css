@@ -1,0 +1,52 @@
+.invoice-print-only {
+  display: none;
+}
+
+@media print {
+  body:has([data-invoice-print]) {
+    background: white;
+  }
+
+  body:has([data-invoice-print]) * {
+    visibility: hidden;
+  }
+
+  body:has([data-invoice-print]) > #root {
+    display: none;
+  }
+
+  body:has([data-invoice-print]) [data-invoice-print],
+  body:has([data-invoice-print]) [data-invoice-print] * {
+    visibility: visible;
+  }
+
+  .bm-dialog[data-invoice-print] {
+    display: block !important;
+    position: static !important;
+    inset: auto !important;
+    translate: none !important;
+    width: 100% !important;
+    max-width: none !important;
+    max-height: none !important;
+    overflow: visible !important;
+    height: auto !important;
+    margin: 0 !important;
+    border: 0;
+    box-shadow: none !important;
+    overflow-wrap: anywhere;
+  }
+
+  [data-invoice-print] .bm-dialog-body,
+  [data-invoice-print] .invoice-lines {
+    overflow: visible !important;
+  }
+
+  [data-invoice-print] .invoice-print-only {
+    display: inline;
+  }
+
+  [data-invoice-print] .invoice-screen-only,
+  [data-invoice-print] .bm-dialog-close {
+    display: none !important;
+  }
+}

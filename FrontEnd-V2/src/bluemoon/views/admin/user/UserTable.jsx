@@ -1,0 +1,1087 @@
+import { readBusinessJson } from '@/bluemoon/json';
+import { businessFetch } from '@/bluemoon/api-core';
+import {
+  Flex,
+  Box,
+  Table,
+  Tbody,
+  Td,
+  Text,
+  Th,
+  Thead,
+  Icon,
+  Tr,
+  Input,
+  useColorModeValue,
+  Button,
+  useDisclosure,
+  Checkbox,
+  Modal,
+  ModalOverlay,
+  ModalContent,
+  ModalHeader,
+  ModalFooter,
+  ModalBody,
+  ModalCloseButton,
+  Spinner,
+} from '@/bluemoon/ui';
+import * as React from 'react';
+import { 
+  FiPlus, 
+  FiFilter, 
+  FiCheckSquare, 
+  FiXSquare, 
+  FiUserCheck, 
+  FiTrash2, 
+  FiBell,
+} from '@/bluemoon/icons';
+import { useToast } from '@/bluemoon/ui';
+import {
+  createColumnHelper,
+  flexRender,
+  getCoreRowModel,
+  getSortedRowModel,
+  useReactTable,
+} from '@tanstack/react-table';
+import axios from '@/bluemoon/api';
+// Custom components
+import Card from '@/bluemoon/components/card/Card';
+import Menu from '@/bluemoon/components/menu/TableMenu';
+import { IconButton } from '@/bluemoon/ui';
+import { MdCancel, MdCheckCircle } from '@/bluemoon/icons';
+import UserModal from '@/bluemoon/views/admin/user/UserModal';
+import UserFilterModal from '@/bluemoon/views/admin/user/FilterModal';
+import NotificationModal from '@/bluemoon/views/admin/user/NotifModal';
+import columnsIcon from '@/bluemoon/views/admin/user/IconButton';
+import { EnumBadge } from '@/bluemoon/utils/formatters';
+
+const columnHelper = createColumnHelper();
+const API_BASE_URL = import.meta.env.VITE_API_ORIGIN || '';
+
+const activateAccount = async (globalId, toast) => {
+  try {
+      const token = localStorage.getItem('token');
+      if (!token) {
+          console.log('Authentication failed: No token found!');
+          return false;
+      }
+
+      const response = await axios.post(
+          `${API_BASE_URL}/api/admin/users/activate/${globalId}`,
+          {},
+          {
+              headers: {
+                  Authorization: `Bearer ${token}`,
+                  'Content-Type': 'application/json',
+              },
+          },
+      );
+
+      if (response.status === 200) {
+          toast({
+              title: 'Đã kích hoạt tài khoản',
+              description: `Đã kích hoạt tài khoản #${globalId}.`,
+              status: 'success',
+              duration: 2000,
+              isClosable: true,
+          });
+          return true;
+      }
+      return false;
+  } catch (error) {
+      console.error('Error activating account.');
+      toast({
+          title: 'Không thể kích hoạt tài khoản',
+          description: 'Vui lòng thử kích hoạt lại.',
+          status: 'error',
+          duration: 2000,
+          isClosable: true,
+      });
+      return false;
+  }
+};
+
+const deactivateAccount = async (globalId, toast) => {
+  try {
+      const token = localStorage.getItem('token');
+      if (!token) {
+          console.log('Authentication failed: No token found!');
+          return false;
+      }
+
+      const response = await axios.post(
+          `${API_BASE_URL}/api/admin/users/deactivate/${globalId}`,
+          {},
+          {
+              headers: {
+                  Authorization: `Bearer ${token}`,
+                  'Content-Type': 'application/json',
+              },
+          },
+      );
+
+      if (response.status === 200) {
+          toast({
+              title: 'Đã ngừng tài khoản',
+              description: `Đã ngừng tài khoản #${globalId}.`,
+              status: 'success',
+              duration: 2000,
+              isClosable: true,
+          });
+          return true;
+      }
+      return false;
+  } catch (error) {
+      console.error('Error deactivating account.');
+      toast({
+          title: 'Không thể ngừng tài khoản',
+          description: 'Vui lòng thử lại.',
+          status: 'error',
+          duration: 2000,
+          isClosable: true,
+      });
+      return false;
+  }
+};
+
+const batchActivateAccounts = async (ids, toast, refreshData, tableData) => {
+  try {
+      const token = localStorage.getItem('token');
+      if (!token) {
+          console.log('Authentication failed: No token found!');
+          return false;
+      }
+
+      const filteredIds = ids.filter(id => {
+          const user = tableData.find(user => user.id === id);
+          return user?.canEdit;
+      });
+
+      if (filteredIds.length === 0) {
+          toast({
+              title: 'Chưa chọn tài khoản có thể thao tác',
+              description: 'Các tài khoản được chọn không thể kích hoạt.',
+              status: 'warning',
+              duration: 2000,
+              isClosable: true,
+          });
+          return false;
+      }
+
+      const response = await axios.post(
+          `${API_BASE_URL}/api/admin/users/batch/activate`,
+          { ids: filteredIds },
+          {
+              headers: {
+                  Authorization: `Bearer ${token}`,
+                  'Content-Type': 'application/json',
+              },
+          },
+      );
+
+      if (response.status === 200) {
+          toast({
+              title: 'Đã kích hoạt tài khoản',
+              description: `Đã kích hoạt ${filteredIds.length} tài khoản.`,
+              status: 'success',
+              duration: 2000,
+              isClosable: true,
+          });
+          refreshData();
+          return true;
+      }
+  } catch (error) {
+      console.error('Error batch activating accounts.');
+      toast({
+          title: 'Không thể kích hoạt các tài khoản đã chọn',
+          description: 'Vui lòng thử lại.',
+          status: 'error',
+          duration: 2000,
+          isClosable: true,
+      });
+      return false;
+  }
+};
+
+const batchDeactivateAccounts = async (ids, toast, refreshData, tableData) => {
+  try {
+      const token = localStorage.getItem('token');
+      if (!token) {
+          console.log('Authentication failed: No token found!');
+          return false;
+      }
+
+      const filteredIds = ids.filter(id => {
+          const user = tableData.find(user => user.id === id);
+          return user?.canEdit;
+      });
+
+      if (filteredIds.length === 0) {
+          toast({
+              title: 'Chưa chọn tài khoản có thể thao tác',
+              description: 'Các tài khoản được chọn không thể ngừng hoạt động.',
+              status: 'warning',
+              duration: 2000,
+              isClosable: true,
+          });
+          return false;
+      }
+
+      const response = await axios.post(
+          `${API_BASE_URL}/api/admin/users/batch/deactivate`,
+          { ids: filteredIds },
+          {
+              headers: {
+                  Authorization: `Bearer ${token}`,
+                  'Content-Type': 'application/json',
+              },
+          },
+      );
+
+      if (response.status === 200) {
+          toast({
+              title: 'Đã ngừng các tài khoản',
+              description: `Đã ngừng ${filteredIds.length} tài khoản.`,
+              status: 'success',
+              duration: 2000,
+              isClosable: true,
+          });
+          refreshData();
+          return true;
+      }
+  } catch (error) {
+      console.error('Error batch deactivating accounts.');
+      toast({
+          title: 'Không thể ngừng các tài khoản đã chọn',
+          description: 'Vui lòng thử lại.',
+          status: 'error',
+          duration: 2000,
+          isClosable: true,
+      });
+      return false;
+  }
+};
+
+const toggleStatus = (id, accessor, setOriginalData, setData, tableData, toast) => {
+  const user = tableData.find(user => user.id === id);
+  if (user && !user.canEdit) {
+      toast({
+          title: 'Không có quyền thực hiện thao tác',
+          description: 'Bạn không có quyền thay đổi tài khoản này.',
+          status: 'warning',
+          duration: 2000,
+          isClosable: true,
+      });
+      return;
+  }
+
+  setOriginalData((prevData) =>
+      prevData.map((item) =>
+          item.id === id ? { ...item, [accessor]: !item[accessor] } : item,
+      ),
+  );
+
+  setData((prevData) =>
+      prevData.map((item) =>
+          item.id === id ? { ...item, [accessor]: !item[accessor] } : item,
+      ),
+  );
+};
+
+const generateColumns = (
+  columnsConfig,
+  textColor,
+  setData,
+  setOriginalData,
+  toggleStatus,
+  toast,
+  handleEdit,
+  handleView,
+  formData,
+  selectedRows,
+  setSelectedRows,
+  tableData,
+) => {
+  return [
+      columnHelper.display({
+          id: 'select',
+          header: () => (
+              <Text fontSize={{ sm: '10px', lg: '12px' }} color="gray.400">
+                  Select
+              </Text>
+          ),
+          cell: ({ row }) => {
+              const isAdmin = !row.original.canEdit;
+              // Defensive check to ensure selectedRows is an array
+              const safeSelectedRows = Array.isArray(selectedRows) ? selectedRows : [];
+              return (
+                  <Checkbox
+                      isChecked={safeSelectedRows.includes(row.original.id)}
+                      onChange={() => {
+                          if (isAdmin) {
+                              toast({
+                                  title: 'Không thể chọn tài khoản',
+                                  description: 'Bạn không có quyền thay đổi tài khoản này.',
+                                  status: 'warning',
+                                  duration: 2000,
+                                  isClosable: true,
+                              });
+                              return;
+                          }
+                          setSelectedRows((prev) => {
+                              // Ensure prev is an array
+                              const safePrev = Array.isArray(prev) ? prev : [];
+                              return safePrev.includes(row.original.id)
+                                  ? safePrev.filter((id) => id !== row.original.id)
+                                  : [...safePrev, row.original.id];
+                          });
+                      }}
+                      isDisabled={isAdmin}
+                  />
+              );
+          },
+      }),
+      ...columnsConfig.map(({ Header, accessor }) =>
+          columnHelper.accessor(accessor, {
+              id: accessor,
+              header: () => (
+                  <Text fontSize={{ sm: '10px', lg: '12px' }} color="gray.400">
+                      {Header}
+                  </Text>
+              ),
+              cell: (info) => {
+                  const row = info.row.original;
+                  const cellValue = info.getValue();
+                  const isAdmin = !row.canEdit;
+
+                  if (typeof cellValue === 'boolean') {
+                      return (
+                          <Flex
+                              align="center"
+                              cursor={isAdmin ? 'not-allowed' : 'pointer'}
+                              onClick={async () => {
+                                  if (isAdmin) {
+                                      toast({
+                                          title: 'Không có quyền thực hiện thao tác',
+                                          description: 'Bạn không có quyền thay đổi tài khoản này.',
+                                          status: 'warning',
+                                          duration: 2000,
+                                          isClosable: true,
+                                      });
+                                      return;
+                                  }
+                                  const succeeded = cellValue
+                                      ? await deactivateAccount(row.id, toast)
+                                      : await activateAccount(row.id, toast);
+                                  if (succeeded) {
+                                      toggleStatus(row.id, accessor, setOriginalData, setData, tableData, toast);
+                                  }
+                              }}
+                          >
+                              <IconButton
+                                  aria-label={cellValue ? 'Activated' : 'Unactivated'}
+                                  icon={
+                                      <Icon
+                                          w="24px"
+                                          h="24px"
+                                          me="5px"
+                                          color={cellValue ? 'green.500' : 'red.500'}
+                                          as={cellValue ? MdCheckCircle : MdCancel}
+                                      />
+                                  }
+                                  size="sm"
+                                  variant="ghost"
+                                  mr="8px"
+                                  isDisabled={isAdmin}
+                              />
+                              <Text color={textColor} fontSize="sm" fontWeight="700">
+                                  {cellValue ? 'Đang hoạt động' : 'Ngừng hoạt động'}
+                              </Text>
+                          </Flex>
+                      );
+                  }
+
+                  if (accessor === 'role' || accessor === 'status') return <EnumBadge value={cellValue} />;
+
+                  return (
+                      <Text color={textColor} fontSize="sm" fontWeight="700">
+                          {cellValue}
+                      </Text>
+                  );
+              },
+          }),
+      ),
+      ...columnsIcon({ handleEdit, handleView }),
+  ];
+};
+
+export default function ColumnTable({ tableData, columnsConfig, refreshData }) {
+  const [sorting, setSorting] = React.useState([]);
+  const textColor = useColorModeValue('secondaryGray.900', 'white');
+  const borderColor = useColorModeValue('gray.200', 'whiteAlpha.100');
+  const toast = useToast();
+  const [data, setData] = React.useState([]);
+  const [originalData, setOriginalData] = React.useState([]);
+  const [error, setError] = React.useState([]);
+  const [currentPage, setCurrentPage] = React.useState(1);
+  const [isVisible, setIsVisible] = React.useState(true);
+  const [isLoading, setIsLoading] = React.useState(true);
+  const rowsPerPage = 5;
+  const [idEdit, setIdEdit] = React.useState(0);
+  const [mode, setMode] = React.useState('');
+  const { isOpen, onOpen, onClose } = useDisclosure();
+  const { isOpen: isFilterOpen, onOpen: onFilterOpen, onClose: onFilterClose } = useDisclosure();
+  const [newUser, setNewUser] = React.useState(null);
+  const [selectedRows, setSelectedRows] = React.useState([]);
+  const [isAllSelected, setIsAllSelected] = React.useState(false);
+  const {
+      isOpen: isActivateModalOpen,
+      onOpen: onActivateModalOpen,
+      onClose: onActivateModalClose,
+  } = useDisclosure();
+  const {
+      isOpen: isDeactivateModalOpen,
+      onOpen: onDeactivateModalOpen,
+      onClose: onDeactivateModalClose,
+  } = useDisclosure();
+  const {
+      isOpen: isNotifyModalOpen,
+      onOpen: onNotifyModalOpen,
+      onClose: onNotifyModalClose,
+  } = useDisclosure();
+  const {
+      isOpen: isNotificationModalOpen,
+      onOpen: onNotificationModalOpen,
+      onClose: onNotificationModalClose,
+  } = useDisclosure();
+  const [searchTerm, setSearchTerm] = React.useState('');
+
+  React.useEffect(() => {
+      setIsLoading(true);
+      setOriginalData(tableData);
+      setData(tableData);
+      setIsLoading(false);
+  }, [tableData]);
+
+  const handleFilterSuccess = (newData) => {
+      const ids = new Set(newData.map(row => row.userId));
+      const accounts = tableData.filter(account => ids.has(account.id));
+      setOriginalData(accounts);
+      setData(accounts);
+      setCurrentPage(1);
+      setIsLoading(false);
+  };
+
+  const submitUserData = async (
+      url,
+      method,
+      formData,
+      expectedResponse,
+      successTitle,
+  ) => {
+      setError([]);
+
+      const token = localStorage.getItem('token');
+
+      try {
+          const response = await businessFetch(url, {
+              method,
+              headers: {
+                  'Content-Type': 'application/json',
+                  Authorization: `Bearer ${token}`,
+              },
+              body: JSON.stringify(formData),
+          });
+
+          const rawData = await response.text();
+
+          if (response.status === 200) {
+              toast({
+                  title: successTitle,
+                  status: 'success',
+                  duration: 2000,
+                  isClosable: true,
+              });
+              refreshData();
+              onClose();
+              return true;
+          }
+
+          let data;
+          try {
+              data = JSON.parse(rawData);
+          } catch (jsonError) {
+              data = { message: rawData };
+          }
+
+          if (!response.ok) {
+              const errorMessages =
+                  data && typeof data === 'object'
+                      ? Object.values(data)
+                      : ['Thao tác chưa thành công'];
+              setError(errorMessages);
+              return false;
+          }
+          return false;
+      } catch (err) {
+          console.error('Fetch Error:', err);
+          let errorMessage = 'Error in server, please try later.';
+          if (
+              err.message.includes('Failed to fetch') ||
+              err.message.includes('NetworkError')
+          ) {
+              errorMessage = 'Error in server, please try later.';
+          } else {
+              errorMessage = err.message;
+          }
+
+          if (errorMessage.includes(' | ')) {
+              setError(errorMessage.split(' | '));
+          } else {
+              setError([errorMessage]);
+          }
+          return false;
+      }
+  };
+
+  const handleSubmit = async (formData) => {
+      const formattedData = mode === 'edit' && !newUser?.canManageAdmins ? {} : formData;
+      if (mode === 'create') {
+          return await submitUserData(
+              `${API_BASE_URL}/api/admin/users/add`,
+              'POST',
+              formattedData,
+              'Đã tạo tài khoản.',
+              'Tạo tài khoản thành công',
+          );
+      } else if (mode === 'edit') {
+          return await submitUserData(
+              `${API_BASE_URL}/api/admin/users/edit/${idEdit}`,
+              'POST',
+              formattedData,
+              'Đã cập nhật tài khoản.',
+              'Cập nhật thành công',
+          );
+      }
+      return false;
+  };
+
+  const handleView = async (id) => {
+      try {
+          const token = localStorage.getItem('token');
+          const response = await businessFetch(
+              `${API_BASE_URL}/api/admin/users/resident-info/${id}`,
+              {
+                  method: 'GET',
+                  headers: {
+                      Authorization: `Bearer ${token}`,
+                      'Content-Type': 'application/json',
+                  },
+              },
+          );
+          if (!response.ok) throw new Error('Could not load account');
+          const data = await readBusinessJson(response);
+          setNewUser({ ...data, status: data.status });
+          setMode('view');
+          onOpen();
+      } catch (error) {
+          console.error('Error viewing user:', error);
+          toast({
+              title: 'Thao tác chưa thành công',
+              description: 'Không tải được thông tin tài khoản.',
+              status: 'error',
+              duration: 2000,
+              isClosable: true,
+          });
+      }
+  };
+
+  const handleEdit = async (id) => {
+      try {
+          const token = localStorage.getItem('token');
+          const response = await businessFetch(
+              `${API_BASE_URL}/api/admin/users/edit/${id}`,
+              {
+                  method: 'GET',
+                  headers: {
+                      Authorization: `Bearer ${token}`,
+                      'Content-Type': 'application/json',
+                  },
+              },
+          );
+          if (!response.ok) throw new Error('Could not load account');
+          const rawData = await readBusinessJson(response);
+          const data = rawData.resident;
+          if (!data.canEdit) {
+              toast({
+                  title: 'Không có quyền thực hiện thao tác',
+                  description: 'Bạn không có quyền sửa tài khoản quản trị này.',
+                  status: 'warning',
+                  duration: 2000,
+                  isClosable: true,
+              });
+              return;
+          }
+          setNewUser({ ...data, status: data.status });
+          setMode('edit');
+          setIdEdit(id);
+          onOpen();
+      } catch (error) {
+          console.error('Error editing user:', error);
+          toast({
+              title: 'Thao tác chưa thành công',
+              description: 'Không tải được biểu mẫu tài khoản.',
+              status: 'error',
+              duration: 2000,
+              isClosable: true,
+          });
+      }
+  };
+
+  React.useEffect(() => {
+      setIsLoading(true);
+      if (Array.isArray(tableData)) {
+          setOriginalData(tableData);
+          setData(tableData);
+          setIsLoading(false);
+      } else {
+          console.warn('tableData is not an array, skipping update');
+          setIsLoading(false);
+      }
+  }, [tableData]);
+
+  const toggleStatusHandler = (id, accessor) =>
+      toggleStatus(id, accessor, setOriginalData, setData, tableData, toast);
+
+  const handleToggleSelectAll = () => {
+      if (isAllSelected) {
+          setSelectedRows([]);
+          setIsAllSelected(false);
+      } else {
+          const validRows = data.filter(row => row.canEdit).map(row => row.id);
+          setSelectedRows(validRows);
+          setIsAllSelected(true);
+          if (data.some(row => !row.canEdit)) {
+              toast({
+                  title: 'Giới hạn lựa chọn tài khoản',
+                  description: 'Không thể chọn tài khoản quản trị này.',
+                  status: 'warning',
+                  duration: 2000,
+                  isClosable: true,
+              });
+          }
+      }
+  };
+
+  const handleBatchActivate = async () => {
+      if (selectedRows.length === 0) {
+          toast({
+              title: 'Chưa chọn tài khoản',
+              description: 'Chọn ít nhất một tài khoản để kích hoạt.',
+              status: 'warning',
+              duration: 2000,
+              isClosable: true,
+          });
+          return;
+      }
+      onActivateModalOpen();
+  };
+
+  const confirmBatchActivate = async () => {
+      const success = await batchActivateAccounts(selectedRows, toast, refreshData, tableData);
+      if (success) {
+          setSelectedRows([]);
+          onActivateModalClose();
+      }
+  };
+
+  const handleBatchDeactivate = async () => {
+      if (selectedRows.length === 0) {
+          toast({
+              title: 'Chưa chọn tài khoản',
+              description: 'Chọn ít nhất một tài khoản để ngừng hoạt động.',
+              status: 'warning',
+              duration: 2000,
+              isClosable: true,
+          });
+          return;
+      }
+      onDeactivateModalOpen();
+  };
+
+  const confirmBatchDeactivate = async () => {
+      const success = await batchDeactivateAccounts(selectedRows, toast, refreshData, tableData);
+      if (success) {
+          setSelectedRows([]);
+          onDeactivateModalClose();
+      }
+  };
+
+  const handleBatchNotify = async () => {
+      if (selectedRows.length === 0) {
+          toast({
+              title: 'Chưa chọn tài khoản',
+              description: 'Chọn ít nhất một tài khoản để gửi thông báo.',
+              status: 'warning',
+              duration: 2000,
+              isClosable: true,
+          });
+          return;
+      }
+      onNotifyModalOpen();
+  };
+
+  const handleConfirmNotify = () => {
+      onNotifyModalClose();
+      onNotificationModalOpen();
+  };
+
+  const columns = generateColumns(
+      columnsConfig,
+      textColor,
+      setData,
+      setOriginalData,
+      toggleStatusHandler,
+      toast,
+      handleEdit,
+      handleView,
+      newUser,
+      selectedRows,
+      setSelectedRows,
+      tableData,
+  );
+
+  const filteredData = React.useMemo(() => {
+      if (searchTerm.trim() === '') {
+          return originalData;
+      }
+      return originalData.filter((item) =>
+          Object.values(item).some((value) =>
+              String(value).toLowerCase().includes(searchTerm.toLowerCase()),
+          ),
+      );
+  }, [searchTerm, originalData]);
+
+  const table = useReactTable({
+      data: filteredData,
+      columns,
+      state: { sorting },
+      onSortingChange: setSorting,
+      getCoreRowModel: getCoreRowModel(),
+      getSortedRowModel: getSortedRowModel(),
+  });
+
+  const totalPages = Math.ceil(table.getRowModel().rows.length / rowsPerPage);
+  const paginatedRows = table
+      .getRowModel()
+      .rows.slice((currentPage - 1) * rowsPerPage, currentPage * rowsPerPage);
+
+  return (
+      <Card
+          flexDirection="column"
+          w="100%"
+          px="0px"
+          overflowX={{ sm: 'scroll', lg: 'hidden' }}
+      >
+          <Flex px="25px" mb="8px" justifyContent="space-between" align="center">
+              <Text
+                  color={textColor}
+                  fontSize="22px"
+                  fontWeight="700"
+                  lineHeight="100%"
+              >
+                  Danh sách tài khoản
+              </Text>
+          </Flex>
+
+          <Flex px={{ base: 3, md: '25px' }} mb="12px" justifyContent="space-between" align="center" wrap="wrap" gap={3}>
+              <Flex align="center" gap="8px" flexWrap="wrap">
+                  <Button
+                      leftIcon={<FiPlus />}
+                      variant="darkBrand"
+                      color="white"
+                      _hover={{ bg: 'brand.800', color: 'white' }}
+                      _disabled={{ bg: 'brand.900', color: 'white', opacity: 0.55, cursor: 'not-allowed' }}
+                      fontSize="sm"
+                      fontWeight="500"
+                      borderRadius="10px"
+                      px="15px"
+                      py="5px"
+                      onClick={() => {
+                          onOpen();
+                          setMode('create');
+                          setNewUser(null);
+                      }}
+                  >
+                      Tạo tài khoản
+                  </Button>
+                  <Button
+                      leftIcon={isAllSelected ? <FiXSquare /> : <FiCheckSquare />}
+                      variant="darkBrand"
+                      color="white"
+                      _hover={{ bg: 'brand.800', color: 'white' }}
+                      _disabled={{ bg: 'brand.900', color: 'white', opacity: 0.55, cursor: 'not-allowed' }}
+                      fontSize="sm"
+                      fontWeight="500"
+                      borderRadius="10px"
+                      px="15px"
+                      py="5px"
+                      onClick={handleToggleSelectAll}
+                  >
+                      {isAllSelected ? 'Bỏ chọn tất cả' : 'Chọn tất cả'}
+                  </Button>
+                  <Button
+                      leftIcon={<FiUserCheck />}
+                      variant="darkBrand"
+                      color="white"
+                      _hover={{ bg: 'brand.800', color: 'white' }}
+                      _disabled={{ bg: 'brand.900', color: 'white', opacity: 0.55, cursor: 'not-allowed' }}
+                      fontSize="sm"
+                      fontWeight="500"
+                      borderRadius="10px"
+                      px="15px"
+                      py="5px"
+                        isDisabled={selectedRows.length === 0}
+                      onClick={handleBatchActivate}
+                  >
+                      Kích hoạt
+                  </Button>
+                  <Button
+                      leftIcon={<FiTrash2 />}
+                      variant="darkBrand"
+                      color="white"
+                      _hover={{ bg: 'brand.800', color: 'white' }}
+                      _disabled={{ bg: 'brand.900', color: 'white', opacity: 0.55, cursor: 'not-allowed' }}
+                      fontSize="sm"
+                      fontWeight="500"
+                      borderRadius="10px"
+                      px="15px"
+                      py="5px"
+                        isDisabled={selectedRows.length === 0}
+                      onClick={handleBatchDeactivate}
+                  >
+                      Ngừng hoạt động
+                  </Button>
+              </Flex>
+              <Flex w={{ base: '100%', md: 'auto' }} gap={2}>
+                  <Input
+                      aria-label="Tìm tài khoản"
+                      placeholder="Tên đăng nhập, họ tên hoặc email"
+                      value={searchTerm}
+                      onChange={(e) => {
+                          setSearchTerm(e.target.value);
+                          setCurrentPage(1);
+                          setSelectedRows([]);
+                          setIsAllSelected(false);
+                      }}
+                      size="sm"
+                      bg="whiteAlpha.800"
+                      borderRadius="8px"
+                      _placeholder={{ color: 'gray.500' }}
+                  />
+                  <Button size="sm" type="button" onClick={() => {
+                      setSearchTerm('');
+                      setCurrentPage(1);
+                      setSelectedRows([]);
+                      setIsAllSelected(false);
+                      refreshData();
+                  }}>Đặt lại</Button>
+              </Flex>
+          </Flex>
+
+          {isVisible && (
+              <>
+                  {isLoading ? (
+                      <Flex justify="center" align="center" py="20px">
+                          <Spinner
+                              thickness="4px"
+                              speed="0.65s"
+                              emptyColor="gray.200"
+                              color="blue.500"
+                              size="xl"
+                          />
+                      </Flex>
+                  ) : (
+                      <>
+                          <Box overflowX="auto" w="100%"><Table variant="simple" color="gray.500" mb="24px" mt="12px" minW="900px">
+                              <Thead>
+                                  {table.getHeaderGroups().map((headerGroup) => (
+                                      <Tr key={headerGroup.id}>
+                                          {headerGroup.headers.map((header) => (
+                                              <Th
+                                                  key={header.id}
+                                                  pe="10px"
+                                                  borderColor={borderColor}
+                                                  cursor="pointer"
+                                                  onClick={header.column.getToggleSortingHandler()}
+                                              >
+                                                  <Flex
+                                                      justifyContent="space-between"
+                                                      align="center"
+                                                      fontSize={{ sm: '10px', lg: '12px' }}
+                                                      color="gray.400"
+                                                  >
+                                                      {flexRender(
+                                                          header.column.columnDef.header,
+                                                          header.getContext(),
+                                                      )}
+                                                  </Flex>
+                                              </Th>
+                                          ))}
+                                      </Tr>
+                                  ))}
+                              </Thead>
+                              <Tbody>
+                                  {paginatedRows.map((row) => (
+                                      <Tr key={row.id}>
+                                          {row.getVisibleCells().map((cell) => (
+                                              <Td
+                                                  key={cell.id}
+                                                  fontSize={{ sm: '14px' }}
+                                                  minW={{ sm: '150px', md: '200px', lg: 'auto' }}
+                                                  borderColor={borderColor}
+                                              >
+                                                  {flexRender(
+                                                      cell.column.columnDef.cell,
+                                                      cell.getContext(),
+                                                  )}
+                                              </Td>
+                                          ))}
+                                      </Tr>
+                                  ))}
+                              </Tbody>
+                          </Table></Box>
+                          <Flex justifyContent="center" mt={4} mb={4}>
+                              <Button
+                                  onClick={() => setCurrentPage((prev) => Math.max(prev - 1, 1))}
+                                  isDisabled={currentPage === 1}
+                                  mr={2}
+                                  size="sm"
+                                  variant="outline"
+                              >
+                                  Trước
+                              </Button>
+                              {[...Array(totalPages)].map((_, index) => (
+                                  <Button
+                                      key={index + 1}
+                                      onClick={() => setCurrentPage(index + 1)}
+                                      variant={currentPage === index + 1 ? 'solid' : 'outline'}
+                                      mx={1}
+                                      size="sm"
+                                  >
+                                      {index + 1}
+                                  </Button>
+                              ))}
+                              <Button
+                                  onClick={() =>
+                                      setCurrentPage((prev) => Math.min(prev + 1, totalPages))
+                                  }
+                                  isDisabled={currentPage === totalPages}
+                                  ml={2}
+                                  size="sm"
+                                  variant="outline"
+                              >
+                                  Sau
+                              </Button>
+                          </Flex>
+                      </>
+                  )}
+              </>
+          )}
+
+          <UserModal
+              isOpen={isOpen}
+              onClose={onClose}
+              userData={newUser}
+              canManageAdmins={mode === 'create' ? tableData.some(account => account.canManageAdmins) : !!newUser?.canManageAdmins}
+              mode={mode}
+              onSubmit={handleSubmit}
+              error={error}
+          />
+
+          <UserFilterModal
+              isOpen={isFilterOpen}
+              onClose={onFilterClose}
+              onFilterSuccess={handleFilterSuccess}
+          />
+
+          <Modal isOpen={isActivateModalOpen} onClose={onActivateModalClose}>
+              <ModalOverlay />
+              <ModalContent>
+                      <ModalHeader>Xác nhận kích hoạt</ModalHeader>
+                  <ModalCloseButton />
+                  <ModalBody>
+                      Kích hoạt {selectedRows.length} tài khoản đã chọn?
+                  </ModalBody>
+                  <ModalFooter>
+                      <Button variant="ghost" mr={3} onClick={onActivateModalClose}>
+                          Hủy
+                      </Button>
+                      <Button
+                          bg="gray.700"
+                          color="white"
+                          onClick={confirmBatchActivate}
+                      >
+                          Kích hoạt
+                      </Button>
+                  </ModalFooter>
+              </ModalContent>
+          </Modal>
+
+          <Modal isOpen={isDeactivateModalOpen} onClose={onDeactivateModalClose}>
+              <ModalOverlay />
+              <ModalContent>
+                      <ModalHeader>Xác nhận ngừng hoạt động</ModalHeader>
+                  <ModalCloseButton />
+                  <ModalBody>
+                      Ngừng hoạt động {selectedRows.length} tài khoản đã chọn?
+                  </ModalBody>
+                  <ModalFooter>
+                      <Button variant="ghost" mr={3} onClick={onDeactivateModalClose}>
+                          Hủy
+                      </Button>
+                      <Button
+                          bg="gray.700"
+                          color="white"
+                          onClick={confirmBatchDeactivate}
+                      >
+                          Ngừng hoạt động
+                      </Button>
+                  </ModalFooter>
+              </ModalContent>
+          </Modal>
+
+          <Modal isOpen={isNotifyModalOpen} onClose={onNotifyModalClose}>
+              <ModalOverlay />
+              <ModalContent>
+                      <ModalHeader>Xác nhận gửi thông báo</ModalHeader>
+                  <ModalCloseButton />
+                  <ModalBody>
+                      Gửi thông báo cho {selectedRows.length} tài khoản đã chọn?
+                  </ModalBody>
+                  <ModalFooter>
+                      <Button variant="ghost" mr={3} onClick={onNotifyModalClose}>
+                          H?y
+                      </Button>
+                      <Button
+                          bg="gray.700"
+                          color="white"
+                          onClick={handleConfirmNotify}
+                      >
+                          Ti?p t?c
+                      </Button>
+                  </ModalFooter>
+              </ModalContent>
+          </Modal>
+
+          <NotificationModal
+              isOpen={isNotificationModalOpen}
+              onClose={() => {
+                  onNotificationModalClose();
+                  setSelectedRows([]);
+              }}
+              initialAccountIds={selectedRows}
+          />
+      </Card>
+  );
+}
