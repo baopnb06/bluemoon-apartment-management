@@ -1,11 +1,13 @@
 package com.example.demo.controller;
 
 import com.example.demo.dto.Res02Dtos.ApartmentDetail;
+import com.example.demo.dto.Res02Dtos.ApartmentPage;
 import com.example.demo.dto.Res02Dtos.ApartmentRequest;
-import com.example.demo.dto.Res02Dtos.ApartmentSummary;
-import com.example.demo.dto.Res02Dtos.PageResult;
+import com.example.demo.dto.Res02Dtos.BatchApartmentStatusRequest;
+import com.example.demo.dto.Res02Dtos.BatchApartmentDeleteRequest;
 import com.example.demo.dto.Res02Dtos.RoomRequest;
 import com.example.demo.enums.ApartmentStatus;
+import com.example.demo.enums.ApartmentType;
 import com.example.demo.service.AdminApartmentRoomService;
 import jakarta.validation.Valid;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -24,6 +26,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.Map;
+
 import static org.springframework.http.HttpStatus.BAD_REQUEST;
 import static org.springframework.http.HttpStatus.CONFLICT;
 
@@ -37,12 +41,15 @@ public class AdminApartmentController {
     }
 
     @GetMapping
-    public PageResult<ApartmentSummary> list(@RequestParam(required = false) String query,
-                                             @RequestParam(required = false) ApartmentStatus status,
-                                             @RequestParam(required = false) Integer floor,
-                                             @RequestParam(defaultValue = "0") int page,
-                                             @RequestParam(defaultValue = "20") int size) {
-        return service.list(query, status, floor, page, size);
+    public ApartmentPage list(@RequestParam(required = false) String query,
+                              @RequestParam(required = false) ApartmentStatus status,
+                              @RequestParam(required = false) Integer floor,
+                              @RequestParam(required = false) ApartmentType type,
+                              @RequestParam(required = false) Double minArea,
+                              @RequestParam(required = false) Double maxArea,
+                              @RequestParam(defaultValue = "0") int page,
+                              @RequestParam(defaultValue = "20") int size) {
+        return service.list(query, status, floor, type, minArea, maxArea, page, size);
     }
 
     @GetMapping("/{id}")
@@ -60,10 +67,20 @@ public class AdminApartmentController {
         return service.update(id, request);
     }
 
+    @PostMapping("/batch-update-status")
+    public Map<String, Integer> updateStatuses(@Valid @RequestBody BatchApartmentStatusRequest request) {
+        return Map.of("updatedCount", service.updateStatuses(request));
+    }
+
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> delete(@PathVariable long id) {
         service.delete(id);
         return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/batch-delete")
+    public Map<String, Integer> deleteBatch(@Valid @RequestBody BatchApartmentDeleteRequest request) {
+        return Map.of("deletedCount", service.deleteBatch(request.ids()));
     }
 
     @PostMapping("/{id}/rooms")
@@ -85,7 +102,7 @@ public class AdminApartmentController {
 
     @ExceptionHandler(ResponseStatusException.class)
     ProblemDetail handleBusinessError(ResponseStatusException error) {
-        ProblemDetail detail = ProblemDetail.forStatusAndDetail(error.getStatusCode(), error.getReason());
+        ProblemDetail detail = error.getBody();
         detail.setTitle("Yêu cầu không hợp lệ");
         return detail;
     }

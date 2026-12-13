@@ -1,5 +1,5 @@
 import {
-  Alert, AlertIcon, Badge, Box, Button, Flex, Select, Spinner, Table, TableContainer, Tbody, Td, Text, Th, Thead, Tr,
+  Alert, AlertIcon, Badge, Box, Button, Flex, Spinner, Table, TableContainer, Tbody, Td, Text, Th, Thead, Tr,
 } from '@chakra-ui/react';
 import Card from 'components/card/Card';
 
@@ -29,7 +29,7 @@ export function Pagination({ listing, onPage, count = false }) {
   </Flex>;
 }
 
-export function ParkingList({ filters, onApply, onReset, onCreate, createLabel, result, onPage, headers, children }) {
+export function ParkingList({ filters, onApply, onReset, onCreate, createLabel, bulkAction, result, onPage, headers, children }) {
   return <Card p={{ base: 4, md: 6 }}>
     <Box as="form" onSubmit={onApply} mb={4}>
       {filters}
@@ -37,6 +37,7 @@ export function ParkingList({ filters, onApply, onReset, onCreate, createLabel, 
         <Button colorScheme="blue" type="submit">Áp dụng bộ lọc</Button>
         <Button variant="ghost" onClick={onReset}>Đặt lại</Button>
         <Button variant="brand" ml="auto" onClick={onCreate}>{createLabel}</Button>
+        {bulkAction}
       </Flex>
     </Box>
     <LoadError error={result.error} retry={result.reload} />
@@ -54,16 +55,6 @@ export function ParkingList({ filters, onApply, onReset, onCreate, createLabel, 
       <Pagination listing={result.data} onPage={onPage} count />
     </>}
   </Card>;
-}
-
-export function PageSelect({ name, listing, selected, onSelect, renderOption, disabled }) {
-  const options = listing?.items || [];
-  const candidates = selected && !options.some((item) => item.id === selected.id) ? [selected, ...options] : options;
-  return <Select name={name} placeholder="Chọn một mục" value={selected?.id || ''}
-    onChange={(event) => onSelect(candidates.find(({ id }) => id === event.target.value))}
-    isDisabled={disabled}>
-    {candidates.map((option) => <option key={option.id} value={option.id}>{renderOption(option)}</option>)}
-  </Select>;
 }
 
 export function DetailField({ label, children }) {

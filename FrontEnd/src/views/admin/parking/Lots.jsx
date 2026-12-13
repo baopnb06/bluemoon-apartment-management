@@ -7,14 +7,22 @@ import api from 'services/apiConfig';
 import { errorMessage, types } from '../vehicles/vehicleDisplay';
 import { DetailField, LoadError, Options, ParkingList, StatusBadge } from './ParkingComponents';
 import { lotsEndpoint, lotStatuses, useParkingQuery, withQuery } from './parkingDisplay';
+import { BulkEntryDialog } from 'components/bulk/BulkDialog';
 
 const emptyFilters = { q: '', vehicleType: '', status: '', from: '', until: '', freeOnly: false };
 const emptyLot = { lotCode: '', vehicleType: 'CAR', status: 'AVAILABLE', location: '' };
+const bulkFields = [
+  { key: 'lotCode', label: 'Mã vị trí' },
+  { key: 'location', label: 'Khu vực', common: true },
+  { key: 'vehicleType', label: 'Loại xe', options: types, common: true },
+  { key: 'status', label: 'Trạng thái', options: Object.fromEntries(Object.entries(lotStatuses).map(([key, value]) => [key, value.label])), common: true },
+];
 
 export default function Lots() {
   const [filters, setFilters] = useState(emptyFilters);
   const [query, setQuery] = useState({ page: 0 });
   const [dialog, setDialog] = useState(null);
+  const [bulk, setBulk] = useState(false);
   const result = useParkingQuery(withQuery(lotsEndpoint, query));
   const change = (event) => {
     const { name, value, type, checked } = event.target;
@@ -43,6 +51,7 @@ export default function Lots() {
     onApply={(event) => { event.preventDefault(); setQuery({ ...filters, page: 0 }); }}
     onReset={() => { setFilters(emptyFilters); setQuery({ page: 0 }); }}
     createLabel="Thêm vị trí" onCreate={() => setDialog({})} result={result}
+    bulkAction={<Button variant="outline" onClick={() => setBulk(true)}>Tạo nhiều vị trí</Button>}
     onPage={(page) => setQuery({ ...query, page })}
     headers={['Mã vị trí', 'Khu vực', 'Loại xe', 'Vận hành', 'Trống trong kỳ', 'Thao tác']}>
       {result.data?.items.map((lot) => <Tr key={lot.id}>
@@ -55,6 +64,9 @@ export default function Lots() {
     </ParkingList>
     {dialog && <LotDialog id={dialog.id} close={() => setDialog(null)}
       onSaved={() => { setDialog(null); setQuery((current) => ({ ...current, page: 0 })); result.reload(); }} />}
+    {bulk && <BulkEntryDialog title="Tạo nhiều vị trí" endpoint="/admin/bulk/parking-lots" fields={bulkFields}
+      initial={emptyLot} generator="lotCode" onClose={() => setBulk(false)}
+      onSaved={() => { setBulk(false); setQuery((current) => ({ ...current, page: 0 })); result.reload(); }} />}
   </>;
 }
 
@@ -102,7 +114,9 @@ function LotDialog({ id, close, onSaved }) {
           </SimpleGrid>}
           {form && <SimpleGrid columns={{ base: 1, sm: 2 }} spacing={3}>
             <FormControl isRequired><FormLabel>Mã vị trí</FormLabel>
-              <Input name="lotCode" value={form.lotCode} onChange={change} />
+              <Input name="lotCode" value={form.lotCode} onChange={change}
+                pattern={String.raw`[A-Za-z0-9][A-Za-z0-9._\/\-]{0,49}`}
+                title="Chỉ gồm chữ, số, dấu chấm, gạch dưới, gạch chéo hoặc gạch ngang" />
             </FormControl>
             <FormControl><FormLabel>Khu vực</FormLabel>
               <Input name="location" value={form.location} onChange={change} />

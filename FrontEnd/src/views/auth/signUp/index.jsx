@@ -27,6 +27,7 @@ import {
 import { Link as RouterLink, useNavigate } from 'react-router-dom';
 import illustration from 'assets/img/auth/auth.png';
 import DefaultAuth from 'layouts/auth/Default';
+import { codes, emailValue, validEmail, validPassword } from 'utils/businessInput';
 
 const API_BASE_URL = process.env.REACT_APP_API_BASE_URL;
 
@@ -40,7 +41,15 @@ export default function SignUp() {
 
   const signUp = async (event) => {
     event.preventDefault();
-    setErrors([]);
+    if (submitting) return;
+    const validation = [];
+    const username = name.trim();
+    const normalizedEmail = emailValue(email);
+    if (!codes.username.test(username)) validation.push('Tên đăng nhập chỉ gồm chữ, số, dấu chấm, gạch ngang hoặc gạch dưới.');
+    if (!normalizedEmail || !validEmail(normalizedEmail)) validation.push('Nhập email đã đăng ký với ban quản lý.');
+    if (!validPassword(password)) validation.push('Kiểm tra các yêu cầu của mật khẩu.');
+    setErrors(validation);
+    if (validation.length) return;
     setSubmitting(true);
 
     try {
@@ -49,11 +58,11 @@ export default function SignUp() {
         method: 'POST',
         headers,
         credentials: 'include',
-        body: JSON.stringify({ name: name.trim(), email: email.trim(), password }),
+        body: JSON.stringify({ name: username, email: normalizedEmail, password }),
       });
       if (!response.ok) {
         const result = await response.json().catch(() => ({}));
-        setErrors(result.errors ? Object.values(result.errors) : ['Could not start registration. Try again.']);
+        setErrors(result.errors ? Object.values(result.errors) : ['Không thể đăng ký. Vui lòng thử lại.']);
         return;
       }
 
@@ -62,13 +71,14 @@ export default function SignUp() {
         credentials: 'include',
       });
       if (!delivery.ok) {
-        setErrors(['Could not request a verification code. Try again.']);
+        setErrors([delivery.status === 503 ? 'Dịch vụ gửi mã qua email tạm thời không khả dụng.'
+          : 'Không gửi được yêu cầu cấp mã xác minh. Vui lòng thử lại.']);
         return;
       }
 
       navigate('/auth/verify', { state: { requestedAt: Date.now() } });
     } catch {
-      setErrors(['Could not start registration. Try again.']);
+      setErrors(['Không thể đăng ký. Vui lòng thử lại.']);
     } finally {
       setSubmitting(false);
     }
@@ -77,35 +87,35 @@ export default function SignUp() {
   return (
     <DefaultAuth illustrationBackground={illustration} image={illustration}>
       <Flex width="100%" maxW="420px" mx="auto" px="4" py="12" direction="column">
-        <Heading size="lg" mb="3">Create a resident account</Heading>
+        <Heading size="lg" mb="3">Đăng ký tài khoản cư dân</Heading>
         <Text mb="6">
-          Use the email address registered with building management. Contact management to add or update it.
+          Dùng email đã đăng ký với ban quản lý. Liên hệ ban quản lý nếu cần bổ sung hoặc cập nhật email.
         </Text>
         <Stack as="form" spacing="4" onSubmit={signUp}>
           <FormControl isRequired>
-            <FormLabel>Username</FormLabel>
+            <FormLabel>Tên đăng nhập</FormLabel>
             <Input value={name} onChange={(event) => setName(event.target.value)}
               autoComplete="username" maxLength={255} />
           </FormControl>
           <FormControl isRequired>
-            <FormLabel>Registered email</FormLabel>
-            <Input type="email" value={email} onChange={(event) => setEmail(event.target.value)}
+            <FormLabel>Email đã đăng ký</FormLabel>
+            <Input inputMode="email" value={email} onChange={(event) => setEmail(event.target.value)}
               autoComplete="email" maxLength={255} />
           </FormControl>
           <FormControl isRequired>
-            <FormLabel>Password</FormLabel>
+            <FormLabel>Mật khẩu</FormLabel>
             <Input type="password" value={password} onChange={(event) => setPassword(event.target.value)}
               autoComplete="new-password" minLength={8} maxLength={16} />
-            <Text fontSize="sm" mt="2">Use 8–16 characters, including uppercase, lowercase, a number and a symbol.</Text>
+            <Text fontSize="sm" mt="2">Dùng 8–16 ký tự, có chữ hoa, chữ thường, số và ký tự đặc biệt.</Text>
           </FormControl>
           {errors.length > 0 && (
             <Stack role="alert" spacing="1" color="red.500">
               {errors.map((error) => <Text key={error}>{error}</Text>)}
             </Stack>
           )}
-          <Button type="submit" colorScheme="brand" isLoading={submitting}>Request verification code</Button>
+          <Button type="submit" colorScheme="brand" isLoading={submitting}>Yêu cầu mã xác minh</Button>
         </Stack>
-        <Link as={RouterLink} to="/auth/sign-in" mt="5" color="brand.500">Back to sign in</Link>
+        <Link as={RouterLink} to="/auth/sign-in" mt="5" color="brand.500">Quay lại đăng nhập</Link>
       </Flex>
     </DefaultAuth>
   );

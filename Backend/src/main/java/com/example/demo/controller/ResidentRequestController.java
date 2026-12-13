@@ -5,9 +5,11 @@ import com.example.demo.dto.Res04Dtos.PageResult;
 import com.example.demo.dto.Res04Dtos.ResidentRequestDetail;
 import com.example.demo.enums.ResidentRequestStatus;
 import com.example.demo.service.ResidentRequestService;
+import com.fasterxml.jackson.databind.JsonMappingException;
 import jakarta.validation.Valid;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -16,9 +18,16 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+
+import java.util.UUID;
+
+import static org.springframework.http.HttpStatus.CREATED;
+import static org.springframework.http.HttpStatus.OK;
 
 import static org.springframework.http.HttpStatus.BAD_REQUEST;
 
@@ -47,8 +56,10 @@ public class ResidentRequestController {
 
     @PostMapping
     public ResponseEntity<ResidentRequestDetail> create(Authentication authentication,
-                                                        @Valid @RequestBody CreateResidentRequestDto dto) {
-        return ResponseEntity.status(201).body(service.create(authentication.getName(), dto));
+                                                        @Valid @RequestBody CreateResidentRequestDto dto,
+                                                        @RequestHeader(name = "Idempotency-Key", required = false) UUID idempotencyKey) {
+        var result = service.create(authentication.getName(), dto, idempotencyKey);
+        return ResponseEntity.status(result.created() ? CREATED : OK).body(result.request());
     }
 
     @ExceptionHandler(ResponseStatusException.class)
@@ -56,6 +67,22 @@ public class ResidentRequestController {
         ProblemDetail detail = ProblemDetail.forStatusAndDetail(error.getStatusCode(), error.getReason());
         detail.setTitle("Yêu cầu không hợp lệ");
         return detail;
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    ProblemDetail handleInvalidBody(HttpMessageNotReadableException error) {
+        if (error.getCause() instanceof JsonMappingException mapping
+                && mapping.getPath().stream().anyMatch(field -> "requestType".equals(field.getFieldName()))) {
+            return ProblemDetail.forStatusAndDetail(BAD_REQUEST,
+                    "Loại yêu cầu không hợp lệ. Hãy chọn Cập nhật thông tin, Khiếu nại hoặc Góp ý.");
+        }
+        return ProblemDetail.forStatusAndDetail(BAD_REQUEST, "Nội dung gửi lên không đúng định dạng JSON.");
+    }
+
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    ProblemDetail handleInvalidParameter(MethodArgumentTypeMismatchException error) {
+        return ProblemDetail.forStatusAndDetail(BAD_REQUEST, "Idempotency-Key".equalsIgnoreCase(error.getName())
+                ? "Khóa gửi yêu cầu phải có định dạng UUID." : "Tham số yêu cầu không hợp lệ.");
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)

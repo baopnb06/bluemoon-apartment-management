@@ -101,6 +101,28 @@ class UtilityChargeHttpTests {
     }
 
     @Test
+    void batchIssuesEligibleRowsAndExplainsFailuresAndRetriesPerRow() throws Exception {
+        long home = household(apartment("A"), "A", MONTH, null);
+        campaign("ELECTRICITY", FeeCampaignStatus.OPEN);
+        campaign("WATER", FeeCampaignStatus.OPEN);
+        var first = expect(POST, API, request(home, "ELECTRICITY", "100000"), CREATED);
+        var second = expect(POST, API, request(home, "WATER", "120000"), CREATED);
+        var missing = expect(POST, API, request(home, "INTERNET", "130000"), CREATED);
+        var items = List.of(
+                Map.of("id", first.path("id").asText(), "campaignId", first.path("issuanceCampaignId").asText(), "expectedAmount", "100000"),
+                Map.of("id", second.path("id").asText(), "campaignId", second.path("issuanceCampaignId").asText(), "expectedAmount", "120000"),
+                Map.of("id", missing.path("id").asText(), "campaignId", "1", "expectedAmount", "130000"));
+        expect(POST, API + "/issue-batch", Map.of("items", List.of(items.get(0), items.get(0))), BAD_REQUEST);
+        var issued = expect(POST, API + "/issue-batch", Map.of("items", items), OK);
+        assertThat(issued.findValuesAsText("outcome")).containsExactly("CREATED", "CREATED", "REJECTED");
+        assertThat(issued.get(2).path("message").asText()).contains("Đợt thu phí");
+        assertThat(expect(POST, API + "/issue-batch", Map.of("items", items), OK).findValuesAsText("outcome"))
+                .containsExactly("EXISTING", "EXISTING", "REJECTED");
+        assertThat(expect(GET, API + "?issued=true", null, OK).path("items").findValuesAsText("id"))
+                .contains(first.path("id").asText(), second.path("id").asText()).doesNotContain(missing.path("id").asText());
+    }
+
+    @Test
     void managesDraftAndKeepsExactAmountMonthAndLocalTime() throws Exception {
         long home = household(apartment("A"), "A", MONTH, null);
         long billsBefore = countBills();
@@ -168,7 +190,7 @@ class UtilityChargeHttpTests {
         assertThat(summary.path("byType").get(0).path("amount").textValue()).isEqualTo("999999999999999");
         assertThat(summary.path("byHousehold").get(0).path("amount").textValue()).isEqualTo("1000000000334999");
         assertThat(summary.path("issuance").path("enabled").asBoolean(true)).isFalse();
-        assertThat(summary.path("issuance").path("reason").asText()).contains("FEE-01");
+        assertThat(summary.path("issuance").path("reason").asText()).contains("đợt thu đang mở", "kỳ thu");
         var filtered = expect(GET, API + "/summary" + month + "&householdId=" + b, null, OK);
         assertThat(filtered.path("totalAmount").textValue()).isEqualTo("48000");
         assertThat(filtered.path("byType").get(1).path("amount").textValue()).isEqualTo("48000");

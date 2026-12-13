@@ -45,12 +45,26 @@ public class NotificationService {
     @Autowired
     private MembershipRepository membershipRepository;
 
+    @Autowired
+    private SystemResident systemResident;
+
     public void createNotification(Long residentId, String message, String linkHeader, String linkAPI) {
+        createNotification(residentId, null, message, linkHeader, linkAPI);
+    }
+
+    void notifyDemoPayment(Long residentId, String receiptNumber) {
+        createNotification(residentId, "Thanh toán mô phỏng",
+                "Đã ghi nhận thanh toán mô phỏng. Biên nhận " + receiptNumber + ".",
+                "Xem thông báo", "/user/billing");
+    }
+
+    private void createNotification(Long residentId, String title, String message, String linkHeader, String linkAPI) {
         Resident resident = residentRepository.findById(residentId)
                 .orElseThrow(() -> new RuntimeException("Resident not found with id: " + residentId));
 
         Notification notification = new Notification();
         notification.setResident(resident);
+        notification.setTitle(title);
         notification.setMessage(message);
         notification.setRead(false);
         notification.setLinkHeader(linkHeader);
@@ -73,8 +87,9 @@ public class NotificationService {
         }
         Set<Long> existingResidentIds = notificationRepository.findResidentIdsByBillId(bill.getId());
         Set<Long> targetResidentIds = new LinkedHashSet<>();
+        long systemId = systemResident.idOrZero();
         for (var member : members) {
-            if (member.getId() != null && !existingResidentIds.contains(member.getId())) {
+            if (member.getId() != null && member.getId() != systemId && !existingResidentIds.contains(member.getId())) {
                 targetResidentIds.add(member.getId());
             }
         }
@@ -89,7 +104,7 @@ public class NotificationService {
             campaignLabel = bill.getDescription();
         }
         String amountText = bill.getAmountDue() != null
-                ? String.format("%,.0f VNĐ", bill.getAmountDue())
+                ? String.format(java.util.Locale.forLanguageTag("vi-VN"), "%,.0f đ", bill.getAmountDue())
                 : "Đóng góp tự nguyện";
         String dueText = bill.getDueDate() != null ? " Hạn thu: " + bill.getDueDate().format(DATE_FORMAT) + "." : "";
         String title = ("Khoản thu mới: " + campaignLabel);
@@ -132,16 +147,46 @@ public class NotificationService {
             return 0;
         }
         String dedupKey = "Invoice: " + invoice.getInvoiceNumber();
+        BigDecimal total = invoice.getTotalAmount() != null ? invoice.getTotalAmount() : BigDecimal.ZERO;
+        String dueText = invoice.getDueDate() != null ? " Hạn thanh toán: " + invoice.getDueDate().format(DATE_FORMAT) + "." : "";
+        String aptLabel = apartmentNumber != null && !apartmentNumber.isBlank() ? apartmentNumber : ("Hộ #" + invoice.getHouseholdId());
+        String title = "Hóa đơn mới " + compactInvoiceNumber(invoice.getInvoiceNumber());
+        String message = String.format(java.util.Locale.forLanguageTag("vi-VN"),
+                "Căn hộ %s có hóa đơn %s đã phát hành. Tổng tiền %,.0f đ.%s",
+                aptLabel, compactInvoiceNumber(invoice.getInvoiceNumber()), total, dueText);
+        return notifyHousehold(invoice.getHouseholdId(), dedupKey, title, message);
+    }
+
+    @Transactional
+    public int notifyInvoiceCancelled(Invoice invoice) {
+        String number = compactInvoiceNumber(invoice.getInvoiceNumber());
+        return notifyHousehold(invoice.getHouseholdId(), "Hủy hóa đơn #" + invoice.getId(), "Đã hủy hóa đơn " + number,
+                "Hóa đơn " + number + " đã được hủy. Các khoản thu còn hiệu lực vẫn cần được thanh toán khi có hóa đơn mới.");
+    }
+
+    @Transactional
+    public int notifyBillCancelled(Bill bill) {
+        return notifyHousehold(bill.getHouseholdId(), "Hủy khoản thu #" + bill.getId(), "Đã hủy khoản thu",
+                "Khoản thu [#" + bill.getId() + "] của căn hộ " + bill.getApartmentNumber()
+                        + " đã được hủy. Lý do: " + bill.getCancellationReason());
+    }
+
+    private static String compactInvoiceNumber(String number) {
+        return number.length() > 20 ? number.substring(0, 12) + "…" + number.substring(number.length() - 6) : number;
+    }
+
+    private int notifyHousehold(Long householdId, String dedupKey, String title, String message) {
         LocalDate today = LocalDate.now(BUSINESS_ZONE);
         List<MembershipRepository.HouseholdResidentOption> members =
-                membershipRepository.findCurrentResidentsByHouseholdId(invoice.getHouseholdId(), today);
+                membershipRepository.findCurrentResidentsByHouseholdId(householdId, today);
         if (members.isEmpty()) {
             return 0;
         }
         Set<Long> existingResidentIds = notificationRepository.findResidentIdsByLinkHeader(dedupKey);
         Set<Long> targetResidentIds = new LinkedHashSet<>();
+        long systemId = systemResident.idOrZero();
         for (var member : members) {
-            if (member.getId() != null && !existingResidentIds.contains(member.getId())) {
+            if (member.getId() != null && member.getId() != systemId && !existingResidentIds.contains(member.getId())) {
                 targetResidentIds.add(member.getId());
             }
         }
@@ -149,20 +194,6 @@ public class NotificationService {
             return 0;
         }
 
-        BigDecimal total = invoice.getTotalAmount() != null ? invoice.getTotalAmount() : BigDecimal.ZERO;
-        String dueText = invoice.getDueDate() != null ? " Hạn thanh toán: " + invoice.getDueDate().format(DATE_FORMAT) + "." : "";
-        String aptLabel = apartmentNumber != null && !apartmentNumber.isBlank() ? apartmentNumber : ("Hộ #" + invoice.getHouseholdId());
-        String title = "Hóa đơn mới: " + invoice.getInvoiceNumber();
-        if (title.length() > 255) {
-            title = title.substring(0, 255);
-        }
-        String message = String.format(
-                "Căn hộ %s có hóa đơn %s đã phát hành. Tổng tiền: %,.0f VNĐ.%s",
-                aptLabel,
-                invoice.getInvoiceNumber(),
-                total,
-                dueText
-        );
         LocalDateTime now = LocalDateTime.now(BUSINESS_ZONE);
 
         List<Notification> created = new ArrayList<>();

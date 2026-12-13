@@ -70,6 +70,11 @@ export default function AdminHouseholds() {
     toast({ title: message, status: 'success', isClosable: true });
   }
 
+  function handleResidentCreated(resident) {
+    setResidents((current) => [resident, ...current.filter((item) => item.id !== resident.id)]);
+    setRevision((current) => current + 1);
+  }
+
   return (
     <Box pt={{ base: '130px', md: '80px' }}>
       <Card p={{ base: 4, md: 6 }}>
@@ -126,8 +131,8 @@ export default function AdminHouseholds() {
 
         {!loading && !error && listing && (
           <>
-            <TableContainer>
-              <Table size="sm">
+            <TableContainer overflowX="auto" w="100%">
+              <Table size="sm" minW="1000px">
                 <Thead>
                   <Tr>
                     <Th>Mã hộ</Th>
@@ -186,6 +191,7 @@ export default function AdminHouseholds() {
         <HouseholdCreateDialog
           apartments={apartments}
           residents={residents}
+          onResidentCreated={handleResidentCreated}
           onClose={() => setCreateOpen(false)}
           onSaved={(msg) => handleSaved(msg, true)}
         />
@@ -195,6 +201,7 @@ export default function AdminHouseholds() {
         <HouseholdDetailDialog
           id={selectedId}
           residents={residents}
+          onResidentCreated={handleResidentCreated}
           onClose={() => setSelectedId(null)}
           onSaved={(msg) => handleSaved(msg, false)}
         />

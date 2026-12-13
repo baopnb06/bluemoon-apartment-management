@@ -54,6 +54,16 @@ public final class UtilityDtos {
 
     public record IssueRequest(String campaignId, BigDecimal expectedAmount) {}
 
+    public record BatchIssueRequest(@jakarta.validation.constraints.NotNull @jakarta.validation.constraints.Size(min = 1, max = 100)
+                                    List<@jakarta.validation.constraints.NotNull @jakarta.validation.Valid IssueItem> items) {}
+
+    public record IssueItem(@jakarta.validation.constraints.NotNull @jakarta.validation.constraints.Positive Long id,
+                            @jakarta.validation.constraints.NotBlank String campaignId,
+                            @jakarta.validation.constraints.NotNull BigDecimal expectedAmount) {}
+
+    public record IssueItemResult(@JsonSerialize(using = ToStringSerializer.class) Long id, String outcome,
+                                  @JsonSerialize(using = ToStringSerializer.class) Long billId, String message) {}
+
     public record Summary(long householdCount, long chargeCount,
                           @JsonSerialize(using = ToStringSerializer.class) BigDecimal totalAmount,
                           List<TypeTotal> byType, List<HouseholdTotal> byHousehold, Issuance issuance) {}

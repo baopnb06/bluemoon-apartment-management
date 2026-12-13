@@ -46,6 +46,18 @@ public class Bill {
     @Enumerated(EnumType.STRING)
     private BillStatus status;
 
+    @Column(name = "ad_hoc", nullable = false)
+    private boolean adHoc;
+
+    @Column(name = "cancelled_at")
+    private LocalDateTime cancelledAt;
+
+    @Column(name = "cancelled_by_user_id")
+    private Long cancelledByUserId;
+
+    @Column(name = "cancellation_reason", length = 500)
+    private String cancellationReason;
+
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt = LocalDateTime.now();
     

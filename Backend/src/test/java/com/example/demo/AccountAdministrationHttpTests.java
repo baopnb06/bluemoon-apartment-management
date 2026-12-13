@@ -87,7 +87,7 @@ class AccountAdministrationHttpTests {
         mvc.perform(get(API).header("Authorization", "Bearer invalid-fixture-token")).andExpect(status().isUnauthorized());
         mvc.perform(bearer(get(API), residentToken)).andExpect(status().isForbidden());
         mvc.perform(bearer(get("/api/residents/admin/filter"), residentToken)).andExpect(status().isForbidden());
-        mvc.perform(bearer(get("/api/apartments/list"), residentToken)).andExpect(status().isForbidden());
+        mvc.perform(bearer(get("/api/admin/apartments"), residentToken)).andExpect(status().isForbidden());
         mvc.perform(bearer(get("/api/bills/list"), residentToken)).andExpect(status().isForbidden());
         mvc.perform(bearer(get("/admin/home"), residentToken)).andExpect(status().isForbidden());
         mvc.perform(bearer(get(API).param("q", residentName.toUpperCase()).param("active", "true"), admin))
@@ -127,6 +127,28 @@ class AccountAdministrationHttpTests {
         write(leader, API + "/edit/" + accountId, Map.of("role", "ADMIN")).andExpect(status().isOk());
         mvc.perform(bearer(get("/api/user/home"), residentToken)).andExpect(status().isUnauthorized());
         mvc.perform(bearer(get(API), tokenFor(jwt, jdbc, residentName, "ROLE_ADMIN"))).andExpect(status().isOk());
+    }
+
+    @Test
+    void createsOnlyCredentialsForAnExistingResidentAndRejectsDuplicateLinks() throws Exception {
+        long profile = resident("Nguyễn Văn An");
+        String username = fixture + "-linked";
+        try {
+            write(admin, API + "/add", Map.of("name", username)).andExpect(status().isBadRequest());
+            write(admin, API + "/add", Map.of("residentId", profile, "name", username,
+                    "password", "Fixture#2947", "role", "USER")).andExpect(status().isOk());
+            write(admin, API + "/add", Map.of("residentId", profile, "name", username + "-two",
+                    "password", "Fixture#2947", "role", "USER")).andExpect(status().isConflict());
+            long linked = jdbc.queryForObject("SELECT id FROM users WHERE resident_id=?", Long.class, profile);
+            write(leader, API + "/edit/" + linked, Map.of("fullName", "Tên từ giao diện cũ",
+                    "apartmentNumbers", List.of("FAKE"), "role", "USER")).andExpect(status().isOk());
+            assertThat(jdbc.queryForObject("SELECT full_name FROM residents WHERE id=?", String.class, profile))
+                    .isEqualTo("Nguyễn Văn An");
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM resident_apartment_numbers WHERE resident_id=?",
+                    Integer.class, profile)).isZero();
+        } finally {
+            jdbc.update("DELETE FROM users WHERE resident_id=?", profile);
+        }
     }
 
     @Test

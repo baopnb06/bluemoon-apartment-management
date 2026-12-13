@@ -9,8 +9,8 @@ import com.example.demo.dto.FeeCampaignDtos.UpdateRequest;
 import com.example.demo.entity.Bill;
 import com.example.demo.entity.FeeCampaign;
 import com.example.demo.entity.FeeType;
+import com.example.demo.enums.BillStatus;
 import com.example.demo.enums.CalculationBasis;
-import com.example.demo.enums.ApartmentChargeType;
 import com.example.demo.enums.FeeCampaignStatus;
 import com.example.demo.enums.FeeObligation;
 import com.example.demo.repository.BillRepository;
@@ -64,6 +64,7 @@ public class FeeCampaignService {
             FeeCampaignStatus status,
             FeeObligation obligation,
             String q,
+            Boolean internal,
             int page,
             int size
     ) {
@@ -80,6 +81,8 @@ public class FeeCampaignService {
                 status,
                 obligation,
                 keyword,
+                internal,
+                ApartmentChargeService.UTILITY_CODES,
                 PageRequest.of(page, size)
         );
 
@@ -114,6 +117,7 @@ public class FeeCampaignService {
         FeeType feeType = feeTypes.findById(campaign.getFeeTypeCode()).orElse(null);
         List<Bill> issuedBills = bills.findByCampaignIdOrderByIdDesc(id);
         BigDecimal totalAmountDue = issuedBills.stream()
+                .filter(bill -> bill.getStatus() != BillStatus.CANCELLED)
                 .map(Bill::getAmountDue)
                 .filter(Objects::nonNull)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
@@ -130,18 +134,31 @@ public class FeeCampaignService {
         return new Detail(summary, billItems);
     }
 
+    @Transactional(readOnly = true)
+    public List<FeeType> manualTypes() {
+        return feeTypes.search(true, null, null).stream()
+                .filter(type -> !isInternal(type.getCode(), type.getCalculationBasis())).toList();
+    }
+
+    @Transactional
+    public List<Summary> createMany(List<CreateRequest> requests, Long actorUserId) {
+        return BulkRows.persist(requests, request -> create(request, actorUserId));
+    }
+
     @Transactional
     public Summary create(CreateRequest request, Long actorUserId) {
         String feeTypeCode = normalizeRequiredCode(request.feeTypeCode(), "Mã loại phí");
-        checkApartmentChargeCode(feeTypeCode);
         FeeType feeType = feeTypes.findById(feeTypeCode)
                 .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Không tìm thấy loại phí."));
+        checkManualType(feeType.getCode(), feeType.getCalculationBasis());
         if (!feeType.isActive()) {
             throw new ResponseStatusException(CONFLICT, "Loại phí đang tạm ngưng, không thể tạo đợt thu mới.");
         }
 
-        String campaignCode = normalizeRequiredText(request.campaignCode(), "Mã đợt thu", 48);
-        String name = normalizeRequiredText(request.name(), "Tên đợt thu", 160);
+        validateBillingMonth(request.billingMonth());
+        String defaultCode = feeType.getCode() + "-" + request.billingMonth();
+        String campaignCode = normalizeRequiredText(request.campaignCode() == null ? defaultCode : request.campaignCode(), "Mã đợt thu", 48);
+        String name = request.name() == null ? feeType.getName() : normalizeRequiredText(request.name(), "Tên đợt thu", 160);
         String description = normalizeOptionalText(request.description(), 500);
         LocalDate billingMonth = request.billingMonth().atDay(1);
 
@@ -178,14 +195,14 @@ public class FeeCampaignService {
         campaign.setCreatedByUserId(actorUserId);
 
         FeeCampaign saved = campaigns.saveAndFlush(campaign);
-        return toSummary(saved, feeType.getName(), 0L, BigDecimal.ZERO);
+        return transitionStatus(saved, FeeCampaignStatus.OPEN);
     }
 
     @Transactional
     public Summary update(long id, UpdateRequest request) {
         FeeCampaign campaign = campaigns.findLockedById(id)
                 .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Không tìm thấy đợt thu."));
-        checkApartmentChargeCode(campaign.getFeeTypeCode());
+        checkManualType(campaign.getFeeTypeCode(), campaign.getCalculationBasis());
 
         if (campaign.getStatus() == FeeCampaignStatus.CLOSED || campaign.getStatus() == FeeCampaignStatus.CANCELLED) {
             throw new ResponseStatusException(CONFLICT, "Đợt thu đã đóng hoặc hủy, không thể chỉnh sửa.");
@@ -193,15 +210,16 @@ public class FeeCampaignService {
 
         long billCount = bills.countByCampaignId(id);
         String requestedFeeTypeCode = normalizeRequiredCode(request.feeTypeCode(), "Mã loại phí");
-        checkApartmentChargeCode(requestedFeeTypeCode);
         String requestedCampaignCode = normalizeRequiredText(request.campaignCode(), "Mã đợt thu", 48);
         String requestedName = normalizeRequiredText(request.name(), "Tên đợt thu", 160);
         String requestedDescription = normalizeOptionalText(request.description(), 500);
+        validateBillingMonth(request.billingMonth());
         LocalDate requestedMonth = request.billingMonth().atDay(1);
 
         if (campaign.getStatus() == FeeCampaignStatus.DRAFT && billCount == 0) {
             FeeType feeType = feeTypes.findById(requestedFeeTypeCode)
                     .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Không tìm thấy loại phí."));
+            checkManualType(feeType.getCode(), feeType.getCalculationBasis());
             if (!feeType.getCode().equals(campaign.getFeeTypeCode()) && !feeType.isActive()) {
                 throw new ResponseStatusException(CONFLICT, "Loại phí mới đang tạm ngưng, không thể chọn.");
             }
@@ -285,14 +303,18 @@ public class FeeCampaignService {
         }
         FeeCampaign campaign = campaigns.findLockedById(id)
                 .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Không tìm thấy đợt thu."));
-        checkApartmentChargeCode(campaign.getFeeTypeCode());
+        return transitionStatus(campaign, targetStatus);
+    }
+
+    private Summary transitionStatus(FeeCampaign campaign, FeeCampaignStatus targetStatus) {
+        checkManualType(campaign.getFeeTypeCode(), campaign.getCalculationBasis());
 
         FeeCampaignStatus current = campaign.getStatus();
         if (current == targetStatus) {
             return buildSummary(campaign);
         }
 
-        long billCount = bills.countByCampaignId(id);
+        long billCount = bills.countByCampaignId(campaign.getId());
 
         if (current == FeeCampaignStatus.DRAFT) {
             if (targetStatus == FeeCampaignStatus.OPEN) {
@@ -355,21 +377,43 @@ public class FeeCampaignService {
         if (endsOn.isBefore(startsOn)) {
             throw new ResponseStatusException(BAD_REQUEST, "Ngày kết thúc phải lớn hơn hoặc bằng ngày bắt đầu.");
         }
+        if (startsOn.getYear() < 1000 || startsOn.getYear() > 9999 || endsOn.getYear() > 9999
+                || (dueDate != null && (dueDate.getYear() < 1000 || dueDate.getYear() > 9999))) {
+            throw new ResponseStatusException(BAD_REQUEST, "Ngày phải nằm trong khoảng năm 1000 đến 9999.");
+        }
         if (obligation == FeeObligation.MANDATORY && dueDate == null) {
-            throw new ResponseStatusException(BAD_REQUEST, "Đợt thu bắt buộc phải có hạn thu (dueDate).");
+            throw new ResponseStatusException(BAD_REQUEST, "Đợt thu bắt buộc phải có hạn thu.");
         }
         if (dueDate != null && dueDate.isBefore(startsOn)) {
             throw new ResponseStatusException(BAD_REQUEST, "Hạn thu phải lớn hơn hoặc bằng ngày bắt đầu.");
         }
     }
 
-    private static void checkApartmentChargeCode(String code) {
-        if (ApartmentChargeType.owns(code)) {
+    private static void validateBillingMonth(YearMonth month) {
+        if (month == null || month.getYear() < 1000 || month.getYear() > 9999) {
+            throw new ResponseStatusException(BAD_REQUEST, "Kỳ thu phải nằm trong khoảng 1000-01 đến 9999-12.");
+        }
+    }
+
+    private static boolean isInternal(String code, CalculationBasis basis) {
+        return basis == CalculationBasis.PROVIDER_AMOUNT && !ApartmentChargeService.isUtility(code);
+    }
+
+    private static void checkManualType(String code, CalculationBasis basis) {
+        if (isInternal(code, basis)) {
             throw new ResponseStatusException(CONFLICT, "Đợt này do chức năng khoản thu riêng quản lý.");
         }
     }
 
     private static BigDecimal validateUnitPrice(BigDecimal raw, CalculationBasis basis, String feeTypeCode) {
+        BigDecimal fixedPrice = ParkingFeeRates.unitPrice(feeTypeCode);
+        if (basis == CalculationBasis.VEHICLE_COUNT && fixedPrice != null) {
+            if (raw != null && raw.compareTo(fixedPrice) != 0) {
+                throw new ResponseStatusException(BAD_REQUEST,
+                        "Đơn giá phí gửi xe do hệ thống quy định là " + fixedPrice.toPlainString() + " VND/xe/tháng.");
+            }
+            return fixedPrice;
+        }
         if (basis == CalculationBasis.AREA || basis == CalculationBasis.VEHICLE_COUNT) {
             if (raw == null) {
                 throw new ResponseStatusException(
@@ -452,6 +496,9 @@ public class FeeCampaignService {
         if (trimmed.length() > maxLen) {
             throw new ResponseStatusException(BAD_REQUEST, label + " tối đa " + maxLen + " ký tự.");
         }
+        if (!hasMeaningfulSafeText(trimmed)) {
+            throw new ResponseStatusException(BAD_REQUEST, "Text must contain letters or numbers and cannot contain angle brackets.");
+        }
         return trimmed;
     }
 
@@ -463,7 +510,15 @@ public class FeeCampaignService {
         if (trimmed.length() > maxLen) {
             throw new ResponseStatusException(BAD_REQUEST, "Mô tả tối đa " + maxLen + " ký tự.");
         }
+        if (!hasMeaningfulSafeText(trimmed)) {
+            throw new ResponseStatusException(BAD_REQUEST, "Description must contain letters or numbers and cannot contain angle brackets.");
+        }
         return trimmed;
+    }
+
+    private static boolean hasMeaningfulSafeText(String value) {
+        return value.codePoints().anyMatch(Character::isLetterOrDigit)
+                && value.codePoints().noneMatch(cp -> Character.isISOControl(cp) || cp == '<' || cp == '>');
     }
 
     private static Summary toSummary(FeeCampaign campaign, String feeTypeName, CampaignBillStats stats) {

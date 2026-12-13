@@ -10,6 +10,7 @@ import com.example.demo.security.AccountPrincipal;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.Optional;
 import java.util.List;
 import static org.junit.jupiter.api.Assertions.*;
@@ -22,7 +23,9 @@ class PaymentLedgerServiceTests {
     BillRepository bills = mock(BillRepository.class);
     ResidentRepository residents = mock(ResidentRepository.class);
     MembershipRepository memberships = mock(MembershipRepository.class);
-    PaymentLedgerService ledger = new PaymentLedgerService(payments, invoices, bills, residents, memberships);
+    NotificationService notifications = mock(NotificationService.class);
+    SystemResident systemResident = mock(SystemResident.class);
+    PaymentLedgerService ledger = new PaymentLedgerService(payments, invoices, bills, residents, memberships, notifications, systemResident);
     AccountPrincipal admin = new AccountPrincipal(7L, null, "admin", "ADMIN", true);
 
     @BeforeEach void setup() {
@@ -42,6 +45,35 @@ class PaymentLedgerServiceTests {
         assertEquals(BillStatus.PAID, bill.getStatus());
         assertNotNull(payment.getPaidAt()); assertNotNull(payment.getRecordedAt());
         assertEquals(7L, payment.getRecordedByUserId());
+    }
+
+    @Test void voluntaryPayersUseThePaymentDateAndExcludeSystemProfile() {
+        LocalDate paidOn = LocalDate.of(2026, 1, 10);
+        Bill bill = new Bill();
+        bill.setHouseholdId(42L);
+        bill.setStatus(BillStatus.PAID);
+        bill.setObligation(FeeObligation.VOLUNTARY);
+        bill.setCalculationBasis(CalculationBasis.OPEN_CONTRIBUTION);
+        var member = mock(MembershipRepository.HouseholdResidentOption.class);
+        var technical = mock(MembershipRepository.HouseholdResidentOption.class);
+        when(member.getId()).thenReturn(11L);
+        when(technical.getId()).thenReturn(92L);
+        when(systemResident.idOrZero()).thenReturn(92L);
+        when(bills.findById(3L)).thenReturn(Optional.of(bill));
+        when(memberships.findCurrentResidentsByHouseholdId(42L, paidOn)).thenReturn(List.of(member, technical));
+        assertEquals(List.of(11L), ledger.voluntaryPayers(3L, paidOn).stream().map(option -> option.id()).toList());
+        bill.setObligation(FeeObligation.MANDATORY);
+        assertThrows(IllegalStateException.class, () -> ledger.voluntaryPayers(3L, paidOn));
+    }
+
+    @Test void rejectsNewPaymentsFromSystemProfileBeforeChangingLedger() {
+        var request = new RecordPaymentRequest(3L, null, 11L, BigDecimal.ONE, PaymentMethod.CASH,
+                PaymentChannel.CASH, "system-guard", null, null);
+        doThrow(new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST))
+                .when(systemResident).requireResident(11L);
+        assertThrows(org.springframework.web.server.ResponseStatusException.class, () -> ledger.record(request, admin));
+        verify(bills, never()).findLockedById(any());
+        verify(payments, never()).save(any());
     }
 
     @Test void rejectsNonAdminAndMismatchedAmountWithoutChangingBill() {
@@ -81,6 +113,7 @@ class PaymentLedgerServiceTests {
         assertEquals(InvoiceStatus.PAID, invoice.getStatus());
         assertEquals(BillStatus.PAID, first.getStatus()); assertEquals(BillStatus.PAID, second.getStatus());
         assertEquals(9L, payment.getInvoiceId()); assertNull(payment.getBillId());
+        verify(notifications).createNotification(eq(11L), contains("BMHD9"), anyString(), eq("/user/billing"));
     }
 
     private Bill mandatoryBill(Long id, Long invoiceId, long amount) {

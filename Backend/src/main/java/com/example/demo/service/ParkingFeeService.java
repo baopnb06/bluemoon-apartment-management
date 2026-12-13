@@ -20,7 +20,6 @@ import com.example.demo.repository.BillRepository;
 import com.example.demo.repository.FeeCampaignRepository;
 import com.example.demo.repository.VehicleRepository;
 import com.example.demo.repository.VehicleRepository.FeeVehicleCount;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
@@ -41,33 +40,28 @@ import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+import static com.example.demo.service.ParkingFeeRates.CAR;
+import static com.example.demo.service.ParkingFeeRates.MOTORBIKE;
 import static org.springframework.http.HttpStatus.CONFLICT;
 
 @Service
 public class ParkingFeeService {
     private static final ZoneId BUSINESS_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
-    private static final BigDecimal MAX_UNIT_PRICE = new BigDecimal("999999999999999");
-    private static final String MOTORBIKE = "MOTORBIKE_PARKING";
-    private static final String CAR = "CAR_PARKING";
+    private static final String NO_ELIGIBLE_VEHICLES = "Không có phương tiện đăng ký hiệu lực tại ngày đầu kỳ. "
+            + "Phương tiện đăng ký giữa tháng sẽ được tính phí từ tháng tiếp theo nếu vẫn còn hiệu lực.";
     private static final List<String> FEE_CODES = List.of(MOTORBIKE, CAR);
 
     private final VehicleRepository vehicles;
     private final FeeCampaignRepository campaigns;
     private final BillRepository bills;
     private final BillIssuanceService issuance;
-    private final BigDecimal motorbikePrice;
-    private final BigDecimal carPrice;
 
     public ParkingFeeService(VehicleRepository vehicles, FeeCampaignRepository campaigns,
-                             BillRepository bills, BillIssuanceService issuance,
-                             @Value("${app.parking-fees.motorbike-unit-price}") BigDecimal motorbikePrice,
-                             @Value("${app.parking-fees.car-unit-price}") BigDecimal carPrice) {
+                             BillRepository bills, BillIssuanceService issuance) {
         this.vehicles = vehicles;
         this.campaigns = campaigns;
         this.bills = bills;
         this.issuance = issuance;
-        this.motorbikePrice = validatedPrice(MOTORBIKE, motorbikePrice);
-        this.carPrice = validatedPrice(CAR, carPrice);
     }
 
     @Transactional(readOnly = true)
@@ -100,9 +94,11 @@ public class ParkingFeeService {
                     if (quantity > Integer.MAX_VALUE) {
                         throw new ResponseStatusException(CONFLICT, "Số xe vượt giới hạn của khoản thu.");
                     }
+                    BillState previous = motorbike ? row.motorbikeBill() : row.carBill();
+                    BigDecimal unitPrice = previous == null ? rate.unitPrice() : previous.unitPriceSnapshot();
                     IssueBillOutcome outcome = issuance.issueBill(new IssueBillCommand(rate.campaignId(), month,
                             rate.feeTypeCode(), row.householdId(), row.apartmentId(), row.apartmentNumber(),
-                            (int) quantity, null, rate.unitPrice(), motorbike ? row.motorbikeAmount() : row.carAmount(),
+                            (int) quantity, null, unitPrice, unitPrice.multiply(BigDecimal.valueOf(quantity)),
                             null, motorbike ? "Phí gửi xe máy" : "Phí gửi ô tô",
                             "VEH:" + rate.campaignId() + ":HOUSEHOLD:" + row.householdId(), null)).outcome();
                     if (outcome == IssueBillOutcome.CREATED) created++;
@@ -119,8 +115,8 @@ public class ParkingFeeService {
         var vehicleCampaigns = monthlyCampaigns.stream()
                 .filter(campaign -> campaign.getCalculationBasis() == CalculationBasis.VEHICLE_COUNT)
                 .collect(Collectors.toMap(FeeCampaign::getFeeTypeCode, Function.identity()));
-        Rate motorbikeRate = rate(MOTORBIKE, motorbikePrice, vehicleCampaigns.get(MOTORBIKE));
-        Rate carRate = rate(CAR, carPrice, vehicleCampaigns.get(CAR));
+        Rate motorbikeRate = rate(MOTORBIKE, vehicleCampaigns.get(MOTORBIKE));
+        Rate carRate = rate(CAR, vehicleCampaigns.get(CAR));
         Map<Long, BillState> motorbikeBills = billStates(motorbikeRate);
         Map<Long, BillState> carBills = billStates(carRate);
         var cutoff = month.atDay(1);
@@ -140,7 +136,7 @@ public class ParkingFeeService {
                 (row.motorbikeCount() > 0 && (motorbikeRate.campaignStatus() == FeeCampaignStatus.OPEN || row.motorbikeBill() != null))
                 || (row.carCount() > 0 && (carRate.campaignStatus() == FeeCampaignStatus.OPEN || row.carBill() != null)));
         var availability = new Issuance(enabled, enabled ? null : households.isEmpty()
-                ? "Không có xe đủ điều kiện trong kỳ này." : "Cần đợt thu OPEN của FEE-01 cho loại xe đủ điều kiện.");
+                ? NO_ELIGIBLE_VEHICLES : "Hãy tạo hoặc mở đợt thu cho loại xe đủ điều kiện trong kỳ này.");
         return new Preview(month, cutoff, BUSINESS_ZONE.getId(), motorbikeRate, carRate, summary, households,
                 availability, confirmationToken(month, motorbikeRate, carRate, vehicleCampaigns, households));
     }
@@ -149,7 +145,7 @@ public class ParkingFeeService {
         if (rate.campaignId() == null) return Map.of();
         return bills.findByCampaignIdOrderByIdDesc(rate.campaignId()).stream()
                 .collect(Collectors.toMap(Bill::getHouseholdId,
-                        bill -> new BillState(bill.getId(), bill.getStatus(), bill.getAmountDue())));
+                        bill -> new BillState(bill.getId(), bill.getStatus(), bill.getAmountDue(), bill.getUnitPriceSnapshot())));
     }
 
     private HouseholdFee calculate(HouseholdCounts household, Rate motorbikeRate, Rate carRate,
@@ -164,17 +160,9 @@ public class ParkingFeeService {
                 motorbikeAmount.add(carAmount), motorbikeBill, carBill);
     }
 
-    private static Rate rate(String code, BigDecimal fallback, FeeCampaign campaign) {
-        return campaign == null ? new Rate(code, fallback, null, null)
-                : new Rate(code, campaign.getUnitPrice(), campaign.getId(), campaign.getStatus());
-    }
-
-    private static BigDecimal validatedPrice(String code, BigDecimal unitPrice) {
-        if (unitPrice.signum() < 0 || unitPrice.compareTo(MAX_UNIT_PRICE) > 0
-                || unitPrice.stripTrailingZeros().scale() > 0) {
-            throw new IllegalArgumentException("Đơn giá " + code + " phải là số nguyên VND trong phạm vi DECIMAL(15,0).");
-        }
-        return unitPrice.setScale(0);
+    private static Rate rate(String code, FeeCampaign campaign) {
+        return new Rate(code, ParkingFeeRates.unitPrice(code), campaign == null ? null : campaign.getId(),
+                campaign == null ? null : campaign.getStatus());
     }
 
     private static String confirmationToken(YearMonth month, Rate motorbike, Rate car,

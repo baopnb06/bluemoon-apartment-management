@@ -7,10 +7,12 @@ import com.example.demo.repository.UserRepository;
 import com.example.demo.security.JwtAuthenticationFilter;
 import com.example.demo.service.JwtService;
 import com.example.demo.service.MailService;
+import com.example.demo.service.OtpMailDispatcher;
 import com.example.demo.service.RegistrationOtpService;
 import com.example.demo.service.ResidentRegistrationService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.boot.autoconfigure.mail.MailProperties;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.core.task.SyncTaskExecutor;
@@ -67,7 +69,11 @@ class SensitiveAuthenticationLoggingTests {
         when(residents.findRegistrationProfiles(email)).thenReturn(List.of(profile));
         var registration = new ResidentRegistrationService(residents, mock(UserRepository.class), passwords, otpService);
         new RegisterController(registration).registerUser(request, new BeanPropertyBindingResult(request, "request"), session);
-        var controller = new RegisterAuthController(registration, new SyncTaskExecutor());
+        var mail = new MailProperties();
+        mail.setUsername("stub@example.invalid");
+        mail.setPassword("stub");
+        var controller = new RegisterAuthController(registration, new SyncTaskExecutor(),
+                new OtpMailDispatcher(mail));
 
         assertThat(controller.resendOTP(session).getStatusCode().is2xxSuccessful()).isTrue();
         verify(mailService).sendOTP(email, code);

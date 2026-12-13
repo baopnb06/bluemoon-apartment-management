@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Alert,
   AlertIcon,
@@ -45,7 +45,7 @@ import {
   getFeeCampaignParticipantOptions,
 } from './feeCampaignApi';
 
-const formatVnd = (value) => (value == null ? '—' : `${Number(value).toLocaleString('vi-VN')} đ`);
+import { EnumBadge, formatVnd } from 'utils/formatters';
 const PAYMENT_LABEL = {
   UNPAID: 'Đang chờ',
   PAID: 'Đã đóng',
@@ -71,6 +71,7 @@ export default function CampaignDetailModal({ isOpen, onClose, campaignId }) {
   const [selectedHouseholdIds, setSelectedHouseholdIds] = useState([]);
   const [participantSearch, setParticipantSearch] = useState('');
   const [addingParticipant, setAddingParticipant] = useState(false);
+  const addingRef = useRef(false);
 
   const loadDetail = useCallback(async (id, isActive = () => true) => {
     const nextDetail = await getFeeCampaignDetail(id);
@@ -122,7 +123,8 @@ export default function CampaignDetailModal({ isOpen, onClose, campaignId }) {
   }, [isOpen, campaignId, loadDetail, toast]);
 
   const handleAddParticipant = async () => {
-    if (selectedHouseholdIds.length === 0 || !campaignId) return;
+    if (selectedHouseholdIds.length === 0 || !campaignId || addingRef.current) return;
+    addingRef.current = true;
     setAddingParticipant(true);
     try {
       const result = await addFeeCampaignParticipants(campaignId, selectedHouseholdIds);
@@ -146,6 +148,7 @@ export default function CampaignDetailModal({ isOpen, onClose, campaignId }) {
         isClosable: true,
       });
     } finally {
+      addingRef.current = false;
       setAddingParticipant(false);
     }
   };
@@ -188,8 +191,8 @@ export default function CampaignDetailModal({ isOpen, onClose, campaignId }) {
             <Box>
               <SimpleGrid columns={{ base: 1, md: 3 }} spacing={3} mb={4}>
                 <Box><Text fontSize="xs" color="gray.500">Tên đợt thu</Text><Text fontWeight="600">{campaign.name}</Text></Box>
-                <Box><Text fontSize="xs" color="gray.500">Loại phí / Cách tính</Text><Text fontWeight="600">{campaign.feeTypeCode} ({campaign.calculationBasis})</Text></Box>
-                <Box><Text fontSize="xs" color="gray.500">Trạng thái</Text><Badge colorScheme="blue">{campaign.status}</Badge></Box>
+                <Box><Text fontSize="xs" color="gray.500">Loại phí / Cách tính</Text><Text fontWeight="600">{campaign.feeTypeName} · <EnumBadge value={campaign.calculationBasis} /></Text></Box>
+                <Box><Text fontSize="xs" color="gray.500">Trạng thái</Text><EnumBadge value={campaign.status} /></Box>
                 <Box><Text fontSize="xs" color="gray.500">Thời gian</Text><Text>{campaign.startsOn} – {campaign.endsOn}</Text></Box>
                 <Box><Text fontSize="xs" color="gray.500">Hạn đóng góp</Text><Text>{campaign.dueDate || 'Không đặt hạn'}</Text></Box>
                 {campaign.obligation === 'VOLUNTARY' ? (
@@ -203,14 +206,14 @@ export default function CampaignDetailModal({ isOpen, onClose, campaignId }) {
                 <>
                   <Alert status="info" borderRadius="md" mb={4}>
                     <AlertIcon />
-                    Tham gia không tạo công nợ. Tổng đã góp chỉ cộng các payment có trạng thái PAID; màn hình này không ghi nhận thanh toán.
+                    Tổng đóng góp tính theo các giao dịch thành công.
                   </Alert>
                   <SimpleGrid columns={{ base: 1, md: 3 }} spacing={3} mb={4}>
                     <Box><Text color="gray.500" fontSize="sm">Hộ tham gia</Text><Text fontWeight="700">{contributions?.participantCount ?? 0}</Text></Box>
                     <Box><Text color="gray.500" fontSize="sm">Đã góp hợp lệ</Text><Text fontWeight="700">{formatVnd(contributions?.totalContributed)}</Text></Box>
-                    <Box><Text color="gray.500" fontSize="sm">Giao dịch PAID / lỗi / hoàn tiền</Text><Text fontWeight="700">{contributions?.successfulPaymentCount ?? 0} / {contributions?.failedPaymentCount ?? 0} / {contributions?.refundedPaymentCount ?? 0}</Text></Box>
+                    <Box><Text color="gray.500" fontSize="sm">Thành công / thất bại / hoàn tiền</Text><Text fontWeight="700">{contributions?.successfulPaymentCount ?? 0} / {contributions?.failedPaymentCount ?? 0} / {contributions?.refundedPaymentCount ?? 0}</Text></Box>
                   </SimpleGrid>
-                  {progress != null && <Progress value={progress} colorScheme="green" borderRadius="md" mb={4} aria-label="Tiến độ đóng góp theo các payment PAID" />}
+                  {progress != null && <Progress value={progress} colorScheme="green" borderRadius="md" mb={4} aria-label="Tiến độ đóng góp" />}
 
                   {campaign.status === 'OPEN' && (
                     <HStack mb={4} align="center" spacing={3} wrap="wrap">
@@ -319,14 +322,14 @@ export default function CampaignDetailModal({ isOpen, onClose, campaignId }) {
                   ) : (
                     <Box overflowX="auto">
                       <Table size="sm" variant="simple">
-                        <Thead><Tr><Th>Bill ID</Th><Th>Căn hộ</Th><Th>Hộ ID</Th><Th isNumeric>Diện tích / SL</Th><Th isNumeric>Đơn giá snapshot</Th><Th isNumeric>Số tiền</Th><Th>Trạng thái bill</Th><Th>Source Key</Th></Tr></Thead>
+                        <Thead><Tr><Th>Mã khoản thu</Th><Th>Căn hộ</Th><Th>Mã hộ</Th><Th isNumeric>Diện tích / số lượng</Th><Th isNumeric>Đơn giá đã áp dụng</Th><Th isNumeric>Số tiền</Th><Th>Trạng thái</Th></Tr></Thead>
                         <Tbody>
                           {bills.map((bill) => (
                             <Tr key={bill.id}>
                               <Td>{bill.id}</Td><Td fontWeight="600">{bill.apartmentNumber}</Td><Td>{bill.householdId}</Td>
                               <Td isNumeric>{bill.areaM2 != null ? `${bill.areaM2} m²` : bill.quantity ?? '—'}</Td>
                               <Td isNumeric>{formatVnd(bill.unitPriceSnapshot)}</Td><Td isNumeric fontWeight="600">{formatVnd(bill.amountDue)}</Td>
-                              <Td><Badge colorScheme={bill.status === 'PAID' ? 'green' : 'orange'}>{bill.status}</Badge></Td><Td fontSize="xs">{bill.sourceKey}</Td>
+                              <Td><EnumBadge value={bill.status} /></Td>
                             </Tr>
                           ))}
                         </Tbody>

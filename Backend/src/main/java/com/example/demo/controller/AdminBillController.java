@@ -1,6 +1,8 @@
 package com.example.demo.controller;
 
 import com.example.demo.dto.InvoiceDtos.AdminBillView;
+import com.example.demo.dto.InvoiceDtos.CancelBillRequest;
+import com.example.demo.dto.InvoiceDtos.BillCancellation;
 import com.example.demo.dto.ApartmentChargeRequest;
 import com.example.demo.dto.ApartmentChargeRequest.HouseholdOption;
 import com.example.demo.dto.BillIssuanceDtos.IssueBillOutcome;
@@ -39,6 +41,11 @@ public class AdminBillController {
         return apartmentCharges.eligibleHouseholds();
     }
 
+    @GetMapping("/apartment-charges/types")
+    public List<ApartmentChargeRequest.ChargeTypeOption> apartmentChargeTypes() {
+        return apartmentCharges.eligibleTypes();
+    }
+
     @PostMapping("/apartment-charges")
     public ResponseEntity<IssueBillResult> issueApartmentCharge(@Valid @RequestBody ApartmentChargeRequest request,
                                                                @AuthenticationPrincipal AccountPrincipal principal) {
@@ -50,8 +57,13 @@ public class AdminBillController {
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ProblemDetail invalidApartmentCharge(MethodArgumentNotValidException error) {
         var field = error.getBindingResult().getFieldError();
-        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST,
+        var detail = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST,
                 field == null ? "Dữ liệu khoản thu không hợp lệ." : field.getDefaultMessage());
+        var fields = new java.util.LinkedHashMap<String, String>();
+        error.getBindingResult().getFieldErrors().forEach(entry ->
+                fields.putIfAbsent(entry.getField(), entry.getDefaultMessage()));
+        detail.setProperty("fields", fields);
+        return detail;
     }
 
     @GetMapping
@@ -66,6 +78,12 @@ public class AdminBillController {
     @PostMapping
     public ResponseEntity<Void> createLegacyBill() {
         return ResponseEntity.status(HttpStatus.METHOD_NOT_ALLOWED).build();
+    }
+
+    @PostMapping("/{id}/cancel")
+    public BillCancellation cancel(@PathVariable long id, @Valid @RequestBody CancelBillRequest request,
+                                   @AuthenticationPrincipal AccountPrincipal principal) {
+        return invoiceService.cancelBill(id, request.reason(), principal.userId());
     }
 
     @PutMapping("/edit/{id}")

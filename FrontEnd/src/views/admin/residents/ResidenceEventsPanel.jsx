@@ -5,6 +5,8 @@ import {
 } from '@chakra-ui/react';
 import { useEffect, useState } from 'react';
 import api from 'services/apiConfig';
+import SearchableSelect, { residentOptions } from 'components/fields/SearchableSelect';
+import { validInterval } from 'utils/businessInput';
 import Pager from './Pager';
 import usePagedList from './usePagedList';
 import { businessToday, errorMessage, eventTypes, formatDate, formatDateTime } from './residentDisplay';
@@ -15,6 +17,10 @@ const periodTypes = ['TEMPORARY_STAY', 'TEMPORARY_ABSENCE'];
 function RecordEventDialog({ onClose, onSaved }) {
   const [search, setSearch] = useState('');
   const [residents, setResidents] = useState([]);
+  const [selectedResident, setSelectedResident] = useState(null);
+  const [loadingResidents, setLoadingResidents] = useState(true);
+  const [searchError, setSearchError] = useState('');
+  const [loadingMemberships, setLoadingMemberships] = useState(false);
   const [residentId, setResidentId] = useState('');
   const [memberships, setMemberships] = useState([]);
   const [form, setForm] = useState({
@@ -26,32 +32,42 @@ function RecordEventDialog({ onClose, onSaved }) {
 
   useEffect(() => {
     const controller = new AbortController();
+    setLoadingResidents(true);
+    setSearchError('');
     const timer = setTimeout(() => {
       api.get('/admin/residents', { params: { query: search.trim() || undefined, size: 50 }, signal: controller.signal })
         .then(({ data }) => setResidents(data.items))
-        .catch((err) => { if (!controller.signal.aborted) setError(errorMessage(err)); });
+        .catch((err) => { if (!controller.signal.aborted) setSearchError(errorMessage(err)); })
+        .finally(() => { if (!controller.signal.aborted) setLoadingResidents(false); });
     }, 300);
     return () => { clearTimeout(timer); controller.abort(); };
   }, [search]);
 
   useEffect(() => {
-    setMemberships([]);
-    setForm((f) => ({ ...f, membershipId: '' }));
     if (!residentId) return;
-    api.get(`/admin/residents/${residentId}`)
+    const controller = new AbortController();
+    api.get(`/admin/residents/${residentId}`, { signal: controller.signal })
       .then(({ data }) => {
+        if (controller.signal.aborted) return;
         setMemberships(data.activeMemberships);
         if (data.activeMemberships.length === 1) {
           setForm((f) => ({ ...f, membershipId: String(data.activeMemberships[0].membershipId) }));
         }
       })
-      .catch((err) => setError(errorMessage(err)));
+      .catch((err) => { if (!controller.signal.aborted) setError(errorMessage(err)); })
+      .finally(() => { if (!controller.signal.aborted) setLoadingMemberships(false); });
+    return () => controller.abort();
   }, [residentId]);
 
   const change = (e) => setForm({ ...form, [e.target.name]: e.target.value });
 
   async function submit(event) {
     event.preventDefault();
+    if (saving || loadingMemberships || !form.membershipId) return;
+    if (!validInterval(form.effectiveFrom, form.effectiveTo)) {
+      setError('Ngày kết thúc phải sau ngày bắt đầu.');
+      return;
+    }
     setSaving(true);
     setError('');
     try {
@@ -85,23 +101,29 @@ function RecordEventDialog({ onClose, onSaved }) {
           <ModalBody>
             {error && <Alert status="error" mb={3}><AlertIcon />{error}</Alert>}
             <SimpleGrid columns={{ base: 1, sm: 2 }} spacing={4}>
-              <FormControl><FormLabel>Tìm cư dân</FormLabel>
-                <Input placeholder="Nhập tên, email, SĐT" value={search} onChange={(e) => setSearch(e.target.value)} /></FormControl>
-              <FormControl isRequired><FormLabel>Cư dân</FormLabel>
-                <Select placeholder="Chọn cư dân" value={residentId} onChange={(e) => setResidentId(e.target.value)}>
-                  {residents.map((r) => (
-                    <option key={r.id} value={r.id}>{r.fullName}{r.currentHouseholdCode ? ` · ${r.currentHouseholdCode}` : ''}</option>
-                  ))}
-                </Select></FormControl>
+              <SearchableSelect label="Cư dân" value={residentId} isRequired onSearch={setSearch}
+                loading={loadingResidents} error={searchError} placeholder="Nhập tên, email, SĐT"
+                options={residentOptions(selectedResident
+                  ? [selectedResident, ...residents.filter((item) => item.id !== selectedResident.id)] : residents)}
+                onChange={(id) => {
+                  setSelectedResident(residents.find((item) => String(item.id) === id) ?? null);
+                  setResidentId(id);
+                  setMemberships([]);
+                  setLoadingMemberships(Boolean(id));
+                  setForm((current) => ({ ...current, membershipId: '' }));
+                  setError('');
+                }} />
               <FormControl isRequired><FormLabel>Tư cách thành viên (hộ)</FormLabel>
-                <Select name="membershipId" placeholder="Chọn hộ" value={form.membershipId} onChange={change}>
+                <Select name="membershipId" placeholder={loadingMemberships ? 'Đang tải…' : 'Chọn hộ'}
+                  isDisabled={loadingMemberships} value={form.membershipId} onChange={change}>
                   {memberships.map((m) => (
                     <option key={m.membershipId} value={m.membershipId}>
-                      {m.householdCode} · {m.apartmentNumber} · {m.relationshipToHead}
+                      {m.apartmentNumber} — {m.householdCode} · {m.relationshipToHead}
                     </option>
                   ))}
                 </Select>
-                {residentId && !memberships.length && <FormHelperText color="orange.500">Cư dân chưa thuộc hộ nào đang hiệu lực.</FormHelperText>}
+                {residentId && !loadingMemberships && !memberships.length && !error &&
+                  <FormHelperText color="orange.500">Cư dân chưa thuộc hộ nào đang hiệu lực.</FormHelperText>}
               </FormControl>
               <FormControl isRequired><FormLabel>Loại biến động</FormLabel>
                 <Select name="eventType" value={form.eventType} onChange={change}>

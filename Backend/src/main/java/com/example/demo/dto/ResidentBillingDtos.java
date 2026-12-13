@@ -93,6 +93,7 @@ public final class ResidentBillingDtos {
             BigDecimal amount,
             PaymentMethod method,
             PaymentChannel paymentChannel,
+            String providerCode,
             PaymentStatus status,
             LocalDateTime paidAt,
             LocalDateTime recordedAt,

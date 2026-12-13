@@ -3,7 +3,7 @@ import {
   Modal, ModalBody, ModalCloseButton, ModalContent, ModalFooter, ModalHeader, ModalOverlay,
   Select, SimpleGrid, Spinner, Stack, Table, TableContainer, Tbody, Td, Text, Textarea, Th, Thead, Tr, useToast,
 } from '@chakra-ui/react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import api from 'services/apiConfig';
 import Pager from './Pager';
 import usePagedList from './usePagedList';
@@ -32,13 +32,17 @@ export function ProposedChange({ value }) {
 
 function ReviewDialog({ request, onClose, onSaved }) {
   const pending = request.status === 'PENDING';
-  const [status, setStatus] = useState(request.requestType === 'UPDATE_INFO' ? 'APPROVED' : 'RESOLVED');
+  const allowedStatuses = [request.requestType === 'UPDATE_INFO' ? 'APPROVED' : 'RESOLVED', 'REJECTED'];
+  const [status, setStatus] = useState(allowedStatuses[0]);
   const [response, setResponse] = useState(request.response || '');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const reviewing = useRef(false);
 
   async function submit(event) {
     event.preventDefault();
+    if (!pending || reviewing.current) return;
+    reviewing.current = true;
     setSaving(true);
     setError('');
     try {
@@ -47,12 +51,13 @@ function ReviewDialog({ request, onClose, onSaved }) {
     } catch (err) {
       setError(errorMessage(err));
     } finally {
+      reviewing.current = false;
       setSaving(false);
     }
   }
 
   return (
-    <Modal isOpen onClose={onClose} size="xl" scrollBehavior="inside" closeOnOverlayClick={!saving}>
+    <Modal isOpen onClose={onClose} size="xl" scrollBehavior="inside" closeOnOverlayClick={!saving} closeOnEsc={!saving}>
       <ModalOverlay />
       <ModalContent>
         <ModalHeader>{request.requestKey} · {request.subject}</ModalHeader>
@@ -72,11 +77,11 @@ function ReviewDialog({ request, onClose, onSaved }) {
               <ProposedChange value={request.proposedChange} />
               {pending ? (
                 <>
-                  <FormControl isRequired><FormLabel>Kết quả xử lý</FormLabel>
+                  <FormControl isRequired isDisabled={saving}><FormLabel>Kết quả xử lý</FormLabel>
                     <Select value={status} onChange={(e) => setStatus(e.target.value)}>
-                      {['APPROVED', 'REJECTED', 'RESOLVED'].map((k) => <option key={k} value={k}>{requestStatuses[k].label}</option>)}
+                      {allowedStatuses.map((k) => <option key={k} value={k}>{requestStatuses[k].label}</option>)}
                     </Select></FormControl>
-                  <FormControl><FormLabel>Phản hồi cho cư dân</FormLabel>
+                  <FormControl isDisabled={saving}><FormLabel>Phản hồi cho cư dân</FormLabel>
                     <Textarea value={response} onChange={(e) => setResponse(e.target.value)} /></FormControl>
                 </>
               ) : (
@@ -124,6 +129,7 @@ export default function ResidentRequestsPanel() {
         </SimpleGrid>
         <Flex mt={3} gap={2}>
           <Button type="submit" colorScheme="blue">Áp dụng bộ lọc</Button>
+          <Button type="button" variant="outline" isLoading={loading} onClick={refresh}>Tải lại</Button>
           <Button variant="ghost" onClick={() => { setFilters({ ...emptyFilters, status: '' }); setQuery({ page: 0 }); }}>Đặt lại</Button>
         </Flex>
       </Box>

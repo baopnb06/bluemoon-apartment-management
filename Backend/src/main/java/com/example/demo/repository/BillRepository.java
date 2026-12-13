@@ -26,7 +26,8 @@ public interface BillRepository extends JpaRepository<Bill, Long>, JpaSpecificat
         BigDecimal getTotalAmountDue();
     }
 
-    Optional<Bill> findByCampaignIdAndHouseholdId(Long campaignId, Long householdId);
+    @Query("SELECT b FROM Bill b WHERE b.campaignId = :campaignId AND b.householdId = :householdId AND b.adHoc = false")
+    Optional<Bill> findByCampaignIdAndHouseholdId(@Param("campaignId") Long campaignId, @Param("householdId") Long householdId);
 
     Optional<Bill> findBySourceKey(String sourceKey);
 
@@ -35,7 +36,7 @@ public interface BillRepository extends JpaRepository<Bill, Long>, JpaSpecificat
     Optional<Bill> findLockedBySourceKey(@Param("sourceKey") String sourceKey);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("SELECT b FROM Bill b WHERE b.campaignId = :campaignId AND b.householdId = :householdId")
+    @Query("SELECT b FROM Bill b WHERE b.campaignId = :campaignId AND b.householdId = :householdId AND b.adHoc = false")
     Optional<Bill> findLockedByCampaignIdAndHouseholdId(
             @Param("campaignId") Long campaignId,
             @Param("householdId") Long householdId
@@ -52,7 +53,8 @@ public interface BillRepository extends JpaRepository<Bill, Long>, JpaSpecificat
     @Query("""
             SELECT b.campaignId AS campaignId,
                    COUNT(b) AS billCount,
-                   COALESCE(SUM(b.amountDue), 0) AS totalAmountDue
+                   COALESCE(SUM(CASE WHEN b.status <> com.example.demo.enums.BillStatus.CANCELLED
+                                    THEN b.amountDue ELSE 0 END), 0) AS totalAmountDue
             FROM Bill b
             WHERE b.campaignId IN :campaignIds
             GROUP BY b.campaignId
@@ -99,7 +101,7 @@ public interface BillRepository extends JpaRepository<Bill, Long>, JpaSpecificat
     @Query("""
             SELECT b FROM Bill b LEFT JOIN FeeCampaign c ON c.id = b.campaignId
             WHERE b.householdId = :householdId AND b.obligation = com.example.demo.enums.FeeObligation.MANDATORY
-              AND b.billingInvoiceId IS NULL AND b.amountDue IS NOT NULL
+              AND b.billingInvoiceId IS NULL AND b.invoiceId IS NULL AND b.amountDue IS NOT NULL
               AND b.status = com.example.demo.enums.BillStatus.UNPAID
               AND (:billingMonth IS NULL OR c.billingMonth = :billingMonth)
             ORDER BY b.id ASC

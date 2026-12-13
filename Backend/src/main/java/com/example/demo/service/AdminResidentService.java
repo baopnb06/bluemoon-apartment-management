@@ -9,6 +9,7 @@ import com.example.demo.entity.Resident;
 import com.example.demo.enums.ResidentStatus;
 import com.example.demo.enums.Role;
 import com.example.demo.repository.ResidentRepository;
+import com.example.demo.validation.BusinessInput;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -30,10 +31,12 @@ public class AdminResidentService {
 
     private final ResidentRepository residents;
     private final JdbcTemplate jdbc;
+    private final SystemResident systemResident;
 
-    public AdminResidentService(ResidentRepository residents, JdbcTemplate jdbc) {
+    public AdminResidentService(ResidentRepository residents, JdbcTemplate jdbc, SystemResident systemResident) {
         this.residents = residents;
         this.jdbc = jdbc;
+        this.systemResident = systemResident;
     }
 
     @Transactional(readOnly = true)
@@ -45,18 +48,22 @@ public class AdminResidentService {
         LocalDate today = LocalDate.now(BUSINESS_ZONE);
 
         List<Resident> all = residents.findAll();
+        long systemId = systemResident.idOrZero();
         List<ResidentSummary> filtered = all.stream()
+                .filter(r -> r.getId() != systemId)
                 .filter(r -> status == null || r.getStatus() == status)
                 .filter(r -> normalizedQuery == null || normalizedQuery.isEmpty()
                         || (r.getFullName() != null && r.getFullName().toLowerCase(Locale.ROOT).contains(normalizedQuery))
                         || (r.getEmail() != null && r.getEmail().toLowerCase(Locale.ROOT).contains(normalizedQuery))
                         || (r.getPhone() != null && r.getPhone().toLowerCase(Locale.ROOT).contains(normalizedQuery)))
                 .map(r -> {
-                    List<ResidentMembershipSummary> active = findActiveMemberships(r.getId(), today);
+                    List<ResidentMembershipSummary> active = findActiveMemberships(r.getId(), today).stream()
+                            .filter(m -> apartmentId == null || apartmentId.equals(m.apartmentId()))
+                            .filter(m -> householdId == null || householdId.equals(m.householdId()))
+                            .toList();
                     return new ResidentWithMemberships(r, active);
                 })
-                .filter(rwm -> apartmentId == null || rwm.memberships().stream().anyMatch(m -> apartmentId.equals(m.apartmentId())))
-                .filter(rwm -> householdId == null || rwm.memberships().stream().anyMatch(m -> householdId.equals(m.householdId())))
+                .filter(rwm -> (apartmentId == null && householdId == null) || !rwm.memberships().isEmpty())
                 .sorted((a, b) -> String.valueOf(a.resident().getFullName()).compareToIgnoreCase(String.valueOf(b.resident().getFullName())))
                 .map(rwm -> {
                     Resident r = rwm.resident();
@@ -86,6 +93,7 @@ public class AdminResidentService {
 
     @Transactional(readOnly = true)
     public ResidentDetail get(long id) {
+        systemResident.requireResident(id);
         Resident resident = residents.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Không tìm thấy hồ sơ nhân khẩu."));
         return toDetail(resident);
@@ -93,9 +101,16 @@ public class AdminResidentService {
 
     @Transactional
     public ResidentDetail create(ResidentRequest request) {
-        String email = normalizeOptional(request.email());
-        ensureUniqueEmail(email, null);
-        validateBirthInfo(request.birthDate(), request.birthYear());
+        return toDetail(residents.save(newResident(request)));
+    }
+
+    private Resident newResident(ResidentRequest request) {
+        String email = BulkRows.field("email", () -> {
+            String normalized = BusinessInput.email(request.email());
+            ensureUniqueEmail(normalized, null);
+            return normalized;
+        });
+        BulkRows.field("birthDate", () -> { validateBirthInfo(request.birthDate(), request.birthYear()); return null; });
 
         Resident resident = new Resident();
         applyRequest(resident, request, email);
@@ -103,15 +118,27 @@ public class AdminResidentService {
         if (resident.getStatus() == null) {
             resident.setStatus(ResidentStatus.THUONGTRU);
         }
-        Resident saved = residents.save(resident);
-        return toDetail(saved);
+        return resident;
+    }
+
+    @Transactional
+    public int createMany(List<ResidentRequest> requests, boolean preview) {
+        var seen = new java.util.HashSet<String>();
+        var prepared = BulkRows.prepare(requests, request -> {
+            var resident = newResident(request);
+            BulkRows.unique(seen, resident.getEmail(), "email", "Email trùng trong lô.");
+            return resident;
+        });
+        if (!preview) BulkRows.persist(prepared, residents::saveAndFlush);
+        return prepared.size();
     }
 
     @Transactional
     public ResidentDetail update(long id, ResidentRequest request) {
+        systemResident.requireResident(id);
         Resident resident = residents.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Không tìm thấy hồ sơ nhân khẩu."));
-        String email = normalizeOptional(request.email());
+        String email = BusinessInput.email(request.email());
         ensureUniqueEmail(email, id);
         validateBirthInfo(request.birthDate(), request.birthYear());
 
@@ -148,9 +175,9 @@ public class AdminResidentService {
     }
 
     private void applyRequest(Resident resident, ResidentRequest request, String email) {
-        resident.setFullName(request.fullName().trim());
+        resident.setFullName(BulkRows.field("fullName", () -> BusinessInput.name(request.fullName())));
         resident.setEmail(email);
-        resident.setPhone(normalizeOptional(request.phone()));
+        resident.setPhone(BulkRows.field("phone", () -> BusinessInput.phone(request.phone(), true)));
         resident.setGender(normalizeOptional(request.gender()));
         if (request.status() != null) {
             resident.setStatus(request.status());
@@ -168,11 +195,16 @@ public class AdminResidentService {
             resident.setAge((long) Period.between(birthDate, today).getYears());
         } else if (birthYear != null) {
             resident.setAge((long) (today.getYear() - birthYear));
+        } else {
+            resident.setAge(null);
         }
     }
 
     private void validateBirthInfo(LocalDate birthDate, Short birthYear) {
         LocalDate today = LocalDate.now(BUSINESS_ZONE);
+        if (birthDate != null && birthDate.getYear() < 1900) {
+            throw new ResponseStatusException(BAD_REQUEST, "Ngày sinh phải từ năm 1900 trở đi.");
+        }
         if (birthDate != null && birthDate.isAfter(today)) {
             throw new ResponseStatusException(BAD_REQUEST, "Ngày sinh không được ở tương lai.");
         }
@@ -212,7 +244,7 @@ public class AdminResidentService {
                 WHERE m.resident_id = ?
                   AND h.start_date <= ? AND (h.end_date IS NULL OR h.end_date > ?)
                   AND m.start_date <= ? AND (m.end_date IS NULL OR m.end_date > ?)
-                ORDER BY m.is_head DESC, m.start_date DESC
+                ORDER BY m.is_primary DESC, m.is_head DESC, m.start_date DESC, m.id DESC
                 """,
                 (rs, rowNum) -> new ResidentMembershipSummary(
                         rs.getLong("membership_id"),

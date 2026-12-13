@@ -73,6 +73,8 @@ public interface FeeCampaignRepository extends JpaRepository<FeeCampaign, Long> 
               AND (:feeTypeCode IS NULL OR c.feeTypeCode = :feeTypeCode)
               AND (:status IS NULL OR c.status = :status)
               AND (:obligation IS NULL OR c.obligation = :obligation)
+              AND (:internal IS NULL OR :internal = TRUE AND c.calculationBasis = 'PROVIDER_AMOUNT' AND c.feeTypeCode NOT IN :utilityCodes
+                   OR :internal = FALSE AND (c.calculationBasis <> 'PROVIDER_AMOUNT' OR c.feeTypeCode IN :utilityCodes))
               AND (:keyword IS NULL OR LOWER(c.campaignCode) LIKE CONCAT('%', :keyword, '%')
                    OR LOWER(c.name) LIKE CONCAT('%', :keyword, '%'))
             ORDER BY c.billingMonth DESC, c.id DESC
@@ -83,6 +85,8 @@ public interface FeeCampaignRepository extends JpaRepository<FeeCampaign, Long> 
             @Param("status") FeeCampaignStatus status,
             @Param("obligation") FeeObligation obligation,
             @Param("keyword") String keyword,
+            @Param("internal") Boolean internal,
+            @Param("utilityCodes") Collection<String> utilityCodes,
             Pageable pageable
     );
 }

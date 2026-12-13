@@ -1,11 +1,13 @@
 import {
   Button, FormControl, FormErrorMessage, FormHelperText, FormLabel, Input, Modal, ModalBody, ModalCloseButton,
-  ModalContent, ModalFooter, ModalHeader, ModalOverlay, Select, SimpleGrid, Spinner, Stack, Text,
+  ModalContent, ModalFooter, ModalHeader, ModalOverlay, SimpleGrid, Spinner, Stack, Text,
 } from '@chakra-ui/react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import SearchableSelect from 'components/fields/SearchableSelect';
 import api from 'services/apiConfig';
-import { businessToday, errorMessage, formatDate, householdLabel, types } from '../vehicles/vehicleDisplay';
-import { LoadError, PageSelect, Pagination } from './ParkingComponents';
+import SearchableHouseholdInput from 'components/fields/SearchableHouseholdInput';
+import { businessToday, errorMessage, formatDate, types } from '../vehicles/vehicleDisplay';
+import { LoadError, Pagination } from './ParkingComponents';
 import { lotsEndpoint, rentalsEndpoint, useParkingQuery, withQuery } from './parkingDisplay';
 
 export default function RentalCreateDialog({ households, close, onSaved }) {
@@ -14,11 +16,12 @@ export default function RentalCreateDialog({ households, close, onSaved }) {
   const [vehicle, setVehicle] = useState(null);
   const [lot, setLot] = useState(null);
   const [saving, setSaving] = useState(false);
+  const inFlight = useRef(false);
   const [error, setError] = useState('');
   const { householdId, startsOn, endsOn } = form;
   const validRange = startsOn && startsOn >= today && (!endsOn || endsOn > startsOn);
   const vehicleParams = { householdId, startsOn, endsOn };
-  const lotParams = { vehicleType: vehicle?.vehicleType, from: startsOn, until: endsOn, freeOnly: true };
+  const lotParams = { vehicleType: vehicle?.vehicleType, from: startsOn, until: endsOn, freeOnly: true, status: 'AVAILABLE' };
 
   function change(event) {
     const { name, value } = event.target;
@@ -30,7 +33,8 @@ export default function RentalCreateDialog({ households, close, onSaved }) {
 
   async function save(event) {
     event.preventDefault();
-    if (!vehicle || !lot || !validRange || saving) return;
+    if (!vehicle || !lot || !validRange || inFlight.current) return;
+    inFlight.current = true;
     setSaving(true);
     setError('');
     try {
@@ -41,6 +45,7 @@ export default function RentalCreateDialog({ households, close, onSaved }) {
     } catch (error) {
       setError(errorMessage(error));
     } finally {
+      inFlight.current = false;
       setSaving(false);
     }
   }
@@ -53,11 +58,9 @@ export default function RentalCreateDialog({ households, close, onSaved }) {
           <Stack spacing={4}>
             <LoadError error={error} />
             <LoadError error={households.error} retry={households.reload} />
-            <FormControl isRequired><FormLabel>Hộ</FormLabel>
-              <Select name="householdId" placeholder="Chọn hộ" value={householdId} onChange={change} isDisabled={households.loading}>
-                {households.data?.map((household) => <option key={household.id} value={household.id}>{householdLabel(household)}</option>)}
-              </Select>
-            </FormControl>
+            <SearchableHouseholdInput id="rental-create-household" label="Hộ" value={householdId}
+              options={households.data || []} placeholder="Chọn hộ gia đình" isDisabled={households.loading} isRequired
+              onChange={(nextId) => { setForm((current) => ({ ...current, householdId: nextId })); setVehicle(null); setLot(null); setError(''); }} />
             <SimpleGrid columns={{ base: 1, sm: 2 }} spacing={3}>
               <FormControl isRequired><FormLabel>Từ ngày</FormLabel>
                 <Input type="date" name="startsOn" min={today} max="9999-12-31" value={startsOn} onChange={change} />
@@ -70,12 +73,12 @@ export default function RentalCreateDialog({ households, close, onSaved }) {
             </SimpleGrid>
             {householdId && validRange && <Picker key={withQuery('vehicles', vehicleParams)}
               endpoint={rentalsEndpoint + '/eligible-vehicles'} params={vehicleParams}
-              label="Phương tiện" searchLabel="Tìm biển số" searchParam="licensePlate"
+              label="Phương tiện" searchParam="licensePlate" disabled={saving}
               empty="Hộ không có xe đăng ký phù hợp khoảng ngày này."
-              selected={vehicle} onSelect={(selected) => { setVehicle(selected); setLot(null); }}
+              selected={vehicle} onSelect={(selected) => { setVehicle(selected); setLot(null); setError(''); }}
               option={(item) => item.licensePlate + ' · ' + types[item.vehicleType] + ' · ' + formatDate(item.registeredFrom)} />}
             {vehicle && <Picker key={withQuery('lots', lotParams)} endpoint={lotsEndpoint} params={lotParams}
-              label="Vị trí đỗ" searchLabel="Tìm mã hoặc khu vực" searchParam="q"
+              label="Vị trí đỗ" searchParam="q" disabled={saving}
               empty="Không có vị trí phù hợp còn trống trong khoảng ngày này."
               selected={lot} onSelect={setLot} option={(item) => item.lotCode + (item.location ? ' · ' + item.location : '')} />}
           </Stack>
@@ -89,20 +92,24 @@ export default function RentalCreateDialog({ households, close, onSaved }) {
   </Modal>;
 }
 
-function Picker({ endpoint, params, label, searchLabel, searchParam, empty, selected, onSelect, option }) {
+function Picker({ endpoint, params, label, searchParam, empty, selected, onSelect, option, disabled }) {
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(0);
   const result = useParkingQuery(withQuery(endpoint, { ...params, [searchParam]: search, page }));
+  const rows = result.data?.items || [];
+  const options = rows.map((item) => ({ id: item.id, label: option(item) }));
+  if (selected && !rows.some((item) => item.id === selected.id)) {
+    options.unshift({ id: selected.id, label: option(selected) });
+  }
   return <Stack spacing={2}>
-    <SimpleGrid columns={{ base: 1, sm: 2 }} spacing={3}>
-      <FormControl><FormLabel>{searchLabel}</FormLabel>
-        <Input value={search} onChange={(event) => { setSearch(event.target.value); setPage(0); }} />
-      </FormControl>
-      <FormControl><FormLabel>{label}</FormLabel>
-        <PageSelect listing={result.data} selected={selected} onSelect={onSelect} renderOption={option}
-          disabled={result.loading || Boolean(result.error)} />
-      </FormControl>
-    </SimpleGrid>
+    <SearchableSelect label={label} value={selected?.id ?? ''} isRequired options={options}
+      loading={result.loading} isDisabled={disabled} error={result.error}
+      onSearch={(value) => { setSearch(value); setPage(0); }}
+      onChange={(id) => {
+        const next = rows.find((item) => String(item.id) === id) || null;
+        onSelect(next);
+        if (next) { setSearch(''); setPage(0); }
+      }} />
     <LoadError error={result.error} retry={result.reload} />
     {result.loading && <Spinner size="sm" label={'Đang tải ' + label.toLowerCase()} />}
     {result.data && !result.data.items.length && <Text fontSize="sm">{empty}</Text>}

@@ -7,7 +7,9 @@ import { useEffect, useState } from 'react';
 import Card from 'components/card/Card';
 import api from 'services/apiConfig';
 import VehicleDialog from './VehicleDialog';
+import SearchableHouseholdInput from 'components/fields/SearchableHouseholdInput';
 import { endpoint, errorMessage, householdLabel, statuses, types, formatDate } from './vehicleDisplay';
+import BulkVehicleDialog from './BulkVehicleDialog';
 
 const emptyFilters = { licensePlate: '', vehicleType: '', householdId: '', status: '' };
 
@@ -21,6 +23,7 @@ export default function AdminVehicles() {
   const [loading, setLoading] = useState(true);
   const [revision, setRevision] = useState(0);
   const [dialog, setDialog] = useState(null);
+  const [bulk, setBulk] = useState(false);
   const toast = useToast();
 
   useEffect(() => {
@@ -73,7 +76,10 @@ export default function AdminVehicles() {
       <Card p={{ base: 4, md: 6 }}>
         <Flex justify="space-between" align="center" gap={4} wrap="wrap" mb={5}>
           <Heading as="h2" size="md">Danh sách đăng ký</Heading>
-          <Button variant="brand" onClick={() => setDialog({})}>Đăng ký phương tiện</Button>
+          <Flex gap={2} wrap="wrap">
+            <Button variant="brand" onClick={() => setDialog({})}>Đăng ký phương tiện</Button>
+            <Button variant="outline" onClick={() => setBulk(true)}>Đăng ký nhiều phương tiện</Button>
+          </Flex>
         </Flex>
         <Box as="form" onSubmit={applyFilters} mb={5}>
           <SimpleGrid columns={{ base: 1, sm: 2, xl: 4 }} spacing={3}>
@@ -87,12 +93,8 @@ export default function AdminVehicles() {
                 {Object.entries(types).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
               </Select>
             </FormControl>
-            <FormControl>
-              <FormLabel htmlFor="filter-household">Hộ</FormLabel>
-              <Select id="filter-household" name="householdId" placeholder="Tất cả" value={filters.householdId} onChange={filterChange}>
-                {households.map((household) => <option key={household.id} value={household.id}>{householdLabel(household)}</option>)}
-              </Select>
-            </FormControl>
+            <SearchableHouseholdInput id="filter-household" label="Hộ" value={filters.householdId} options={households}
+              placeholder="Tất cả hộ" onChange={(householdId) => setFilters((current) => ({ ...current, householdId }))} />
             <FormControl>
               <FormLabel htmlFor="filter-status">Trạng thái</FormLabel>
               <Select id="filter-status" name="status" placeholder="Tất cả" value={filters.status} onChange={filterChange}>
@@ -151,6 +153,8 @@ export default function AdminVehicles() {
         )}
       </Card>
       {dialog && <VehicleDialog id={dialog.id} households={households} onClose={() => setDialog(null)} onSaved={saved} />}
+      {bulk && <BulkVehicleDialog households={households} onClose={() => setBulk(false)}
+        onSaved={() => { setBulk(false); saved('Đã đăng ký lô phương tiện.'); }} />}
     </Box>
   );
 }

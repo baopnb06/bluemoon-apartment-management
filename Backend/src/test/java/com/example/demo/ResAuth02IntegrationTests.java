@@ -34,7 +34,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@SpringBootTest
+@SpringBootTest(properties = {"spring.mail.username=stub@example.invalid", "spring.mail.password=stub"})
 @AutoConfigureMockMvc
 class ResAuth02IntegrationTests {
     private static final String OTP_CODE = "619482";
@@ -80,7 +80,7 @@ class ResAuth02IntegrationTests {
         // 1. Admin creates resident via RES-02 with mixed-case email
         String recordedEmail = prefix + ".Owner@Example.Invalid";
         Map<String, Object> residentReq = new LinkedHashMap<>();
-        residentReq.put("fullName", prefix + " Resident One");
+        residentReq.put("fullName", "Nguyễn Thị An");
         residentReq.put("email", recordedEmail);
         residentReq.put("phone", "0901112233");
         residentReq.put("birthDate", "1992-03-15");
@@ -99,7 +99,7 @@ class ResAuth02IntegrationTests {
 
         // 2. RES-02 blocks duplicate email differing only by case so AUTH-02 never sees ambiguous profiles
         Map<String, Object> duplicateEmailReq = new LinkedHashMap<>(residentReq);
-        duplicateEmailReq.put("fullName", prefix + " Duplicate");
+        duplicateEmailReq.put("fullName", "Nguyễn Văn An");
         duplicateEmailReq.put("email", recordedEmail.toLowerCase(Locale.ROOT));
         mvc.perform(post("/api/admin/residents")
                         .header("Authorization", "Bearer " + adminToken)
@@ -139,7 +139,7 @@ class ResAuth02IntegrationTests {
         // 4. Second resident: if Admin updates residents.email via RES-02 after OTP issued, AUTH-02 rejects old OTP
         String initialEmail2 = prefix + ".Two@Example.Invalid";
         Map<String, Object> resident2Req = new LinkedHashMap<>(residentReq);
-        resident2Req.put("fullName", prefix + " Resident Two");
+        resident2Req.put("fullName", "Trần Văn Bình");
         resident2Req.put("email", initialEmail2);
         String createResp2 = mvc.perform(post("/api/admin/residents")
                         .header("Authorization", "Bearer " + adminToken)

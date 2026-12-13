@@ -1,6 +1,6 @@
 package com.example.demo.service;
 
-import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.autoconfigure.mail.MailProperties;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.stereotype.Service;
@@ -9,14 +9,19 @@ import java.security.SecureRandom;
 
 @Service
 public class MailService {
-    @Autowired
-    private JavaMailSender mailSender;
-
     private static final int OTP_LENGTH = 6;
     private final SecureRandom secureRandom = new SecureRandom();
+    private final JavaMailSender mailSender;
+    private final MailProperties mail;
+
+    public MailService(JavaMailSender mailSender, MailProperties mail) {
+        this.mailSender = mailSender;
+        this.mail = mail;
+    }
 
     public void sendOTP(String toEmail, String otp) {
         SimpleMailMessage message = new SimpleMailMessage();
+        message.setFrom(mail.getUsername());
         message.setTo(toEmail);
         message.setSubject("Mã xác nhận");
         message.setText("Mã OTP của bạn là: " + otp + "\nMã này chỉ có hiệu lực trong 5 phút.");

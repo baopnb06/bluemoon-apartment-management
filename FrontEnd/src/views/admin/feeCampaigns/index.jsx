@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Alert,
   AlertDescription,
@@ -17,6 +17,7 @@ import {
   TabPanel,
   TabPanels,
   Table,
+  TableContainer,
   Tabs,
   Tbody,
   Td,
@@ -29,6 +30,7 @@ import {
   useToast,
 } from '@chakra-ui/react';
 import Card from 'components/card/Card';
+import { Link } from 'react-router-dom';
 import {
   extractApiError,
   listFeeCampaigns,
@@ -37,8 +39,12 @@ import {
 } from './feeCampaignApi';
 import FeeTypeModal from './FeeTypeModal';
 import FeeCampaignModal from './FeeCampaignModal';
+import CreateCampaignDialog from './CreateCampaignDialog';
 import CampaignDetailModal from './CampaignDetailModal';
 import CampaignPreviewModal from './CampaignPreviewModal';
+import { EnumBadge, formatVnd } from 'utils/formatters';
+
+const statusLabels = { DRAFT: 'Bản nháp', OPEN: 'Đang mở', CLOSED: 'Đã đóng', CANCELLED: 'Đã hủy' };
 
 const STATUS_COLOR = {
   DRAFT: 'gray',
@@ -47,22 +53,24 @@ const STATUS_COLOR = {
   CANCELLED: 'red',
 };
 
-const formatVnd = (value) => {
-  if (value == null) return '—';
-  return `${Number(value).toLocaleString('vi-VN')} đ`;
-};
-
 export default function FeeCampaignManagement() {
   const toast = useToast();
   const cardBg = useColorModeValue('white', 'navy.800');
 
   const [feeTypes, setFeeTypes] = useState([]);
+  const feeTypeNames = new Map(feeTypes.map((feeType) => [feeType.code, feeType.name]));
   const [loadingTypes, setLoadingTypes] = useState(false);
 
   const [campaigns, setCampaigns] = useState([]);
   const [page, setPage] = useState(0);
   const [totalPages, setTotalPages] = useState(0);
   const [loadingCampaigns, setLoadingCampaigns] = useState(false);
+
+  const [internal, setInternal] = useState(false);
+  const [createMode, setCreateMode] = useState(null);
+  const [changingStatus, setChangingStatus] = useState(false);
+  const statusInFlight = useRef(false);
+  const listingRequest = useRef(0);
 
   const [filterMonth, setFilterMonth] = useState('');
   const [filterTypeCode, setFilterTypeCode] = useState('');
@@ -97,10 +105,11 @@ export default function FeeCampaignManagement() {
     }
   }, [toast]);
 
-  const loadCampaigns = useCallback(async (targetPage = page) => {
+  const loadCampaigns = useCallback(async (targetPage = 0) => {
+    const request = ++listingRequest.current;
     setLoadingCampaigns(true);
     try {
-      const params = { page: targetPage, size: 15 };
+      const params = { page: targetPage, size: 15, internal };
       if (filterMonth) params.billingMonth = filterMonth;
       if (filterTypeCode) params.feeTypeCode = filterTypeCode;
       if (filterObligation) params.obligation = filterObligation;
@@ -108,10 +117,14 @@ export default function FeeCampaignManagement() {
       if (filterKeyword.trim()) params.q = filterKeyword.trim();
 
       const data = await listFeeCampaigns(params);
+      if (request !== listingRequest.current) return;
       setCampaigns(data?.items || []);
       setPage(data?.page || 0);
       setTotalPages(data?.totalPages || 0);
     } catch (error) {
+      if (request !== listingRequest.current) return;
+      setCampaigns([]);
+      setTotalPages(0);
       toast({
         title: 'Không thể tải danh sách đợt thu',
         description: extractApiError(error),
@@ -120,9 +133,9 @@ export default function FeeCampaignManagement() {
         isClosable: true,
       });
     } finally {
-      setLoadingCampaigns(false);
+      if (request === listingRequest.current) setLoadingCampaigns(false);
     }
-  }, [filterKeyword, filterMonth, filterObligation, filterStatus, filterTypeCode, page, toast]);
+  }, [filterKeyword, filterMonth, filterObligation, filterStatus, filterTypeCode, internal, toast]);
 
   useEffect(() => {
     loadFeeTypes();
@@ -133,10 +146,13 @@ export default function FeeCampaignManagement() {
   }, [loadCampaigns]);
 
   const handleTransitionStatus = async (campaign, nextStatus) => {
+    if (statusInFlight.current) return;
+    statusInFlight.current = true;
+    setChangingStatus(true);
     try {
       await transitionFeeCampaignStatus(campaign.id, nextStatus);
       toast({
-        title: `Đã chuyển đợt ${campaign.campaignCode} sang ${nextStatus}.`,
+        title: `Đã chuyển đợt ${campaign.campaignCode} sang ${statusLabels[nextStatus].toLowerCase()}.`,
         status: 'success',
         duration: 2500,
         isClosable: true,
@@ -150,6 +166,24 @@ export default function FeeCampaignManagement() {
         duration: 4000,
         isClosable: true,
       });
+    } finally {
+      statusInFlight.current = false;
+      setChangingStatus(false);
+    }
+  };
+
+  const obligationFeeTypes = filterObligation
+    ? feeTypes.filter((feeType) => feeType.obligation === filterObligation)
+    : feeTypes;
+
+  const changeObligationFilter = (event) => {
+    const nextObligation = event.target.value;
+    setFilterObligation(nextObligation);
+    if (filterTypeCode) {
+      const selectedType = feeTypes.find((feeType) => feeType.code === filterTypeCode);
+      if (selectedType && nextObligation && selectedType.obligation !== nextObligation) {
+        setFilterTypeCode('');
+      }
     }
   };
 
@@ -160,7 +194,7 @@ export default function FeeCampaignManagement() {
         <Box>
           <AlertTitle>Quản lý đợt phí và đóng góp tự nguyện</AlertTitle>
           <AlertDescription fontSize="sm">
-            Campaign tự nguyện chỉ ghi nhận hộ tham gia. Tổng đã góp lấy từ payment PAID; hộ chưa giao dịch không bị tính thành công nợ.
+            Đợt tự nguyện ghi nhận số tiền đã đóng góp. Nghĩa vụ bắt buộc của hộ được theo dõi riêng.
           </AlertDescription>
         </Box>
       </Alert>
@@ -168,14 +202,19 @@ export default function FeeCampaignManagement() {
       <Card bg={cardBg} p={5}>
         <Tabs colorScheme="brand" variant="enclosed">
           <TabList>
-            <Tab fontWeight="600">Đợt thu phí (fee_campaigns)</Tab>
-            <Tab fontWeight="600">Loại phí (fee_types)</Tab>
+            <Tab fontWeight="600">Đợt thu phí</Tab>
+            <Tab fontWeight="600">Loại phí</Tab>
           </TabList>
 
           <TabPanels>
             <TabPanel px={0} pt={4}>
               <Flex justify="space-between" align="center" wrap="wrap" gap={3} mb={4}>
                 <HStack spacing={3} wrap="wrap">
+                  <Select w="215px" aria-label="Nhóm đợt thu" value={internal ? 'internal' : 'manual'}
+                    onChange={(event) => { setInternal(event.target.value === 'internal'); setFilterTypeCode(''); setFilterObligation(''); }}>
+                    <option value="manual">Đợt thu thông thường</option>
+                    <option value="internal">Lịch sử khoản thu riêng</option>
+                  </Select>
                   <Input
                     type="month"
                     w="170px"
@@ -188,9 +227,9 @@ export default function FeeCampaignManagement() {
                     value={filterTypeCode}
                     onChange={(e) => setFilterTypeCode(e.target.value)}
                   >
-                    {feeTypes.map((ft) => (
+                    {obligationFeeTypes.map((ft) => (
                       <option key={ft.code} value={ft.code}>
-                        {ft.code}
+                        {ft.name}
                       </option>
                     ))}
                   </Select>
@@ -198,7 +237,7 @@ export default function FeeCampaignManagement() {
                     w="170px"
                     placeholder="Tất cả nghĩa vụ"
                     value={filterObligation}
-                    onChange={(e) => setFilterObligation(e.target.value)}
+                    onChange={changeObligationFilter}
                   >
                     <option value="MANDATORY">Bắt buộc</option>
                     <option value="VOLUNTARY">Tự nguyện</option>
@@ -209,10 +248,10 @@ export default function FeeCampaignManagement() {
                     value={filterStatus}
                     onChange={(e) => setFilterStatus(e.target.value)}
                   >
-                    <option value="DRAFT">DRAFT</option>
-                    <option value="OPEN">OPEN</option>
-                    <option value="CLOSED">CLOSED</option>
-                    <option value="CANCELLED">CANCELLED</option>
+                    <option value="DRAFT">Bản nháp</option>
+                    <option value="OPEN">Đang mở</option>
+                    <option value="CLOSED">Đã đóng</option>
+                    <option value="CANCELLED">Đã hủy</option>
                   </Select>
                   <Input
                     w="220px"
@@ -222,15 +261,10 @@ export default function FeeCampaignManagement() {
                   />
                 </HStack>
 
-                <Button
-                  colorScheme="brand"
-                  onClick={() => {
-                    setEditingCampaign(null);
-                    campaignModal.onOpen();
-                  }}
-                >
-                  + Tạo đợt thu
-                </Button>
+                {!internal && <HStack wrap="wrap">
+                  <Button colorScheme="brand" onClick={() => setCreateMode('single')}>+ Tạo đợt thu</Button>
+                  <Button variant="outline" onClick={() => setCreateMode('batch')}>Tạo đợt thu hàng loạt</Button>
+                </HStack>}
               </Flex>
 
               {loadingCampaigns ? (
@@ -242,8 +276,8 @@ export default function FeeCampaignManagement() {
                   Chưa có đợt thu nào phù hợp bộ lọc.
                 </Text>
               ) : (
-                <Box overflowX="auto">
-                  <Table size="sm" variant="simple">
+                <TableContainer overflowX="auto" w="100%">
+                  <Table size="sm" variant="simple" minW="1100px">
                     <Thead>
                       <Tr>
                         <Th>Mã đợt</Th>
@@ -260,24 +294,24 @@ export default function FeeCampaignManagement() {
                     <Tbody>
                       {campaigns.map((campaign) => (
                         <Tr key={campaign.id}>
-                          <Td fontWeight="600">{campaign.campaignCode}</Td>
+                          <Td fontWeight="600" whiteSpace="nowrap">{campaign.campaignCode}</Td>
                           <Td>{campaign.name}</Td>
-                          <Td>{campaign.feeTypeCode}</Td>
-                          <Td>{campaign.billingMonth}</Td>
-                          <Td>{campaign.dueDate || '—'}</Td>
-                          <Td isNumeric>{formatVnd(campaign.unitPrice)}</Td>
-                          <Td isNumeric>
+                          <Td><EnumBadge value={campaign.feeTypeCode} label={feeTypeNames.get(campaign.feeTypeCode)} /></Td>
+                          <Td whiteSpace="nowrap">{campaign.billingMonth}</Td>
+                          <Td whiteSpace="nowrap">{campaign.dueDate || '—'}</Td>
+                          <Td isNumeric whiteSpace="nowrap">{formatVnd(campaign.unitPrice)}</Td>
+                          <Td isNumeric whiteSpace="nowrap">
                             {campaign.obligation === 'VOLUNTARY'
                               ? `${campaign.billCount} hộ tham gia`
-                              : `${campaign.billCount} bill (${formatVnd(campaign.totalAmountDue)})`}
+                              : `${campaign.billCount} khoản thu (${formatVnd(campaign.totalAmountDue)})`}
                           </Td>
                           <Td>
                             <Badge colorScheme={STATUS_COLOR[campaign.status] || 'gray'}>
-                              {campaign.status}
+                              {campaign.status === 'OPEN' ? 'Đang mở' : campaign.status === 'CLOSED' ? 'Đã đóng' : campaign.status === 'DRAFT' ? 'Bản nháp' : 'Đã hủy'}
                             </Badge>
                           </Td>
                           <Td>
-                            <HStack spacing={2}>
+                            <HStack spacing={2} minW="max-content" whiteSpace="nowrap">
                               <Button
                                 size="xs"
                                 variant="outline"
@@ -288,7 +322,7 @@ export default function FeeCampaignManagement() {
                               >
                                 Chi tiết
                               </Button>
-                              {(campaign.status === 'DRAFT' || campaign.status === 'OPEN') && (
+                              {!internal && (campaign.status === 'DRAFT' || campaign.status === 'OPEN') && (
                                 <Button
                                   size="xs"
                                   onClick={() => {
@@ -299,11 +333,12 @@ export default function FeeCampaignManagement() {
                                   Sửa
                                 </Button>
                               )}
-                              {campaign.status === 'DRAFT' && (
+                              {!internal && campaign.status === 'DRAFT' && (
                                 <>
                                   <Button
                                     size="xs"
                                     colorScheme="green"
+                                    isDisabled={changingStatus || !feeTypes.some((type) => type.code === campaign.feeTypeCode && type.active)}
                                     onClick={() => handleTransitionStatus(campaign, 'OPEN')}
                                   >
                                     Mở đợt
@@ -312,22 +347,29 @@ export default function FeeCampaignManagement() {
                                     size="xs"
                                     colorScheme="red"
                                     variant="outline"
+                                    isDisabled={changingStatus}
                                     onClick={() => handleTransitionStatus(campaign, 'CANCELLED')}
                                   >
                                     Hủy
                                   </Button>
                                 </>
                               )}
-                              {campaign.status === 'OPEN' && (
+                              {!internal && campaign.status === 'OPEN' && (
                                 <>
+                                  {['MOTORBIKE_PARKING', 'CAR_PARKING'].includes(campaign.feeTypeCode) && (
+                                    <Button as={Link} to={`/admin/parking?tab=fees&month=${campaign.billingMonth}`} size="xs" colorScheme="brand">
+                                      Tính và phát hành phí xe
+                                    </Button>
+                                  )}
                                   {campaign.calculationBasis === 'AREA' && (
                                     <Button size="xs" colorScheme="brand" onClick={() => setPreviewCampaign(campaign)}>
-                                      Preview / Phát hành
+                                      Xem trước / Phát hành
                                     </Button>
                                   )}
                                   <Button
                                     size="xs"
                                     colorScheme="blue"
+                                    isDisabled={changingStatus}
                                     onClick={() => handleTransitionStatus(campaign, 'CLOSED')}
                                   >
                                     Đóng đợt
@@ -337,6 +379,7 @@ export default function FeeCampaignManagement() {
                                       size="xs"
                                       colorScheme="red"
                                       variant="outline"
+                                      isDisabled={changingStatus}
                                       onClick={() => handleTransitionStatus(campaign, 'CANCELLED')}
                                     >
                                       Hủy
@@ -350,7 +393,7 @@ export default function FeeCampaignManagement() {
                       ))}
                     </Tbody>
                   </Table>
-                </Box>
+                </TableContainer>
               )}
 
               {totalPages > 1 && (
@@ -404,12 +447,10 @@ export default function FeeCampaignManagement() {
                         <Tr key={ft.code}>
                           <Td fontWeight="600">{ft.code}</Td>
                           <Td>{ft.name}</Td>
-                          <Td>{ft.obligation}</Td>
-                          <Td>{ft.calculationBasis}</Td>
+                          <Td><EnumBadge value={ft.obligation} /></Td>
+                          <Td>{ft.calculationBasis === 'AREA' ? 'Theo diện tích' : ft.calculationBasis === 'FIXED' ? 'Mức cố định' : ft.calculationBasis}</Td>
                           <Td>
-                            <Badge colorScheme={ft.active ? 'green' : 'gray'}>
-                              {ft.active ? 'ACTIVE' : 'INACTIVE'}
-                            </Badge>
+                            <EnumBadge value={ft.active ? 'ACTIVE' : 'INACTIVE'} />
                           </Td>
                           <Td>{ft.description || '—'}</Td>
                           <Td>
@@ -441,6 +482,12 @@ export default function FeeCampaignManagement() {
         onSaved={loadFeeTypes}
       />
 
+      {createMode && <CreateCampaignDialog batch={createMode === 'batch'} onClose={() => setCreateMode(null)}
+        onSaved={(count) => {
+          setCreateMode(null);
+          loadCampaigns(0);
+          toast({ title: `Đã tạo và mở ${count} đợt thu.`, status: 'success', isClosable: true });
+        }} />}
       <FeeCampaignModal
         isOpen={campaignModal.isOpen}
         onClose={campaignModal.onClose}

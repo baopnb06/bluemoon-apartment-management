@@ -132,15 +132,19 @@ public class BillIssuanceServiceImpl implements BillIssuanceService {
         }
 
         LocalDate resolvedDueDate = resolveDueDate(cmd, campaign);
-        ValidatedAmounts amounts = validateAmounts(cmd, campaign, utilityCharge);
-
         Bill existingBySource = bills.findLockedBySourceKey(cmd.sourceKey()).orElse(null);
+        ValidatedAmounts amounts = validateAmounts(cmd, campaign, utilityCharge, existingBySource);
+
         if (existingBySource != null) {
             assertPayloadMatches(existingBySource, cmd, campaign, apartment, resolvedDueDate, amounts, utilityCharge);
             return toResult(existingBySource, IssueBillOutcome.EXISTING);
         }
 
-        Bill existingByCampaignHousehold = bills
+        boolean adHoc = campaign.getObligation() == FeeObligation.MANDATORY
+                && campaign.getCalculationBasis() == CalculationBasis.PROVIDER_AMOUNT && cmd.utilityChargeId() == null
+                && !ApartmentChargeService.isUtility(campaign.getFeeTypeCode())
+                && cmd.sourceKey().matches("UC004:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}");
+        Bill existingByCampaignHousehold = adHoc ? null : bills
                 .findLockedByCampaignIdAndHouseholdId(cmd.campaignId(), cmd.householdId())
                 .orElse(null);
         if (existingByCampaignHousehold != null) {
@@ -187,6 +191,7 @@ public class BillIssuanceServiceImpl implements BillIssuanceService {
         bill.setUnitPriceSnapshot(amounts.unitPriceSnapshot());
         bill.setAmountDue(amounts.amountDue());
         bill.setSourceKey(cmd.sourceKey());
+        bill.setAdHoc(adHoc);
 
         Bill saved = bills.saveAndFlush(bill);
         if (utilityCharge != null) {
@@ -219,7 +224,7 @@ public class BillIssuanceServiceImpl implements BillIssuanceService {
                     ? null
                     : utilityCharges.findById(cmd.utilityChargeId()).orElse(null);
             LocalDate resolvedDueDate = resolveDueDate(cmd, campaign);
-            ValidatedAmounts amounts = validateAmounts(cmd, campaign, utilityCharge);
+            ValidatedAmounts amounts = validateAmounts(cmd, campaign, utilityCharge, existing);
             assertPayloadMatches(existing, cmd, campaign, apartment, resolvedDueDate, amounts, utilityCharge);
             return toResult(existing, IssueBillOutcome.EXISTING);
         });
@@ -333,7 +338,8 @@ public class BillIssuanceServiceImpl implements BillIssuanceService {
     private ValidatedAmounts validateAmounts(
             NormalizedCommand cmd,
             FeeCampaign campaign,
-            UtilityCharge utilityCharge
+            UtilityCharge utilityCharge,
+            Bill existing
     ) {
         CalculationBasis basis = campaign.getCalculationBasis();
         FeeObligation obligation = campaign.getObligation();
@@ -367,7 +373,11 @@ public class BillIssuanceServiceImpl implements BillIssuanceService {
                 throw new ResponseStatusException(BAD_REQUEST, "quantity phải lớn hơn 0.");
             }
             BigDecimal unitPrice = normalizeVnd(cmd.unitPriceSnapshot(), "unitPriceSnapshot");
-            assertMatchesCampaignPrice(unitPrice, campaign.getUnitPrice());
+            BigDecimal fixedPrice = ParkingFeeRates.unitPrice(campaign.getFeeTypeCode());
+            // Existing requests are checked against their original issued snapshot below.
+            BigDecimal expectedPrice = fixedPrice == null ? campaign.getUnitPrice()
+                    : existing == null ? fixedPrice : existing.getUnitPriceSnapshot();
+            assertMatchesCampaignPrice(unitPrice, expectedPrice);
             BigDecimal expected = unitPrice.multiply(BigDecimal.valueOf(cmd.quantity()));
             BigDecimal amountDue = normalizeVnd(cmd.amountDue(), "amountDue");
             if (amountDue.compareTo(expected) != 0) {

@@ -3,15 +3,22 @@ import {
   ModalCloseButton, ModalContent, ModalFooter, ModalHeader, ModalOverlay, Stack, Text,
 } from '@chakra-ui/react';
 import { useState } from 'react';
+import { codes } from 'utils/businessInput';
 
 export default function AccountEditModal({ action, username, onClose, onSubmit, busy, error }) {
-  const [name, setName] = useState(username);
+  const [name, setName] = useState(username ?? '');
+  const [invalidName, setInvalidName] = useState(false);
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const usernameChange = action === 'username';
 
   function submit(event) {
     event.preventDefault();
+    if (busy) return;
+    if (usernameChange && !codes.username.test(name.trim())) {
+      setInvalidName(true);
+      return;
+    }
     onSubmit(usernameChange ? { username: name, currentPassword } : { oldPassword: currentPassword, newPassword });
   }
 
@@ -19,34 +26,37 @@ export default function AccountEditModal({ action, username, onClose, onSubmit, 
     <Modal isOpen onClose={busy ? () => {} : onClose}>
       <ModalOverlay />
       <ModalContent as="form" onSubmit={submit}>
-        <ModalHeader>{usernameChange ? 'Change username' : 'Change password'}</ModalHeader>
+        <ModalHeader>{usernameChange ? 'Đổi tên đăng nhập' : 'Đổi mật khẩu'}</ModalHeader>
         <ModalCloseButton isDisabled={busy} />
         <ModalBody>
           <Stack spacing="4">
             <FormControl isRequired>
-              <FormLabel>Current password</FormLabel>
+              <FormLabel>Mật khẩu hiện tại</FormLabel>
               <Input type="password" autoComplete="current-password" maxLength={255}
                 value={currentPassword} onChange={e => setCurrentPassword(e.target.value)} />
             </FormControl>
             {usernameChange ? (
               <FormControl isRequired>
-                <FormLabel>New username</FormLabel>
-                <Input autoComplete="username" value={name} maxLength={255} onChange={e => setName(e.target.value)} />
+                <FormLabel>Tên đăng nhập mới</FormLabel>
+                <Input autoComplete="username" value={name} maxLength={255} onChange={e => {
+                  setName(e.target.value); setInvalidName(false);
+                }} />
+                {invalidName && <Text role="alert" color="red.500">Dùng chữ, số, dấu chấm, gạch ngang hoặc gạch dưới.</Text>}
               </FormControl>
             ) : (
               <FormControl isRequired>
-                <FormLabel>New password</FormLabel>
+                <FormLabel>Mật khẩu mới</FormLabel>
                 <Input type="password" autoComplete="new-password" minLength={8} maxLength={16}
                   value={newPassword} onChange={e => setNewPassword(e.target.value)} />
-                <FormHelperText>Use 8–16 characters with uppercase, lowercase, a number and a symbol. Avoid spaces and long sequences.</FormHelperText>
+                <FormHelperText>Dùng 8–16 ký tự, có chữ hoa, chữ thường, số và ký tự đặc biệt. Tránh khoảng trắng và chuỗi liên tiếp.</FormHelperText>
               </FormControl>
             )}
             {error && <Text role="alert" color="red.500">{error}</Text>}
           </Stack>
         </ModalBody>
         <ModalFooter gap="2">
-          <Button onClick={onClose} isDisabled={busy}>Cancel</Button>
-          <Button type="submit" variant="darkBrand" isLoading={busy}>Save</Button>
+          <Button onClick={onClose} isDisabled={busy}>Hủy</Button>
+          <Button type="submit" variant="darkBrand" isLoading={busy}>Lưu</Button>
         </ModalFooter>
       </ModalContent>
     </Modal>

@@ -8,6 +8,7 @@ import { ChakraProvider } from '@chakra-ui/react';
 import initialTheme from './theme/theme';
 import { useState } from 'react';
 import AuthGuard from './authguard/AuthGuard';
+import DemoPaymentPage from './views/user/billing/DemoPaymentPage';
 
 export default function Main() {
   const [currentTheme, setCurrentTheme] = useState(initialTheme);
@@ -17,6 +18,7 @@ export default function Main() {
     <ChakraProvider theme={currentTheme}>
       <Routes>
         <Route path="auth/*" element={<AuthLayout />} />
+        <Route path="demo-payment/:token" element={<DemoPaymentPage />} />
 
         {/* Bọc admin và user bằng AuthGuard đúng cách */}
         <Route key={location.pathname}

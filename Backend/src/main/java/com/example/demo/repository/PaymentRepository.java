@@ -12,6 +12,10 @@ import java.util.List;
 import java.util.Optional;
 
 public interface PaymentRepository extends JpaRepository<Payment, Long> {
+    boolean existsByBillId(Long billId);
+
+    boolean existsByInvoiceId(Long invoiceId);
+
     List<Payment> findByBillIdOrderById(Long billId);
 
     List<Payment> findByBillIdInOrderByBillIdAscIdAsc(List<Long> billIds);

@@ -22,7 +22,8 @@ public final class ParkingFeeDtos {
 
     public record BillState(@JsonSerialize(using = ToStringSerializer.class) Long id,
                             BillStatus status,
-                            @JsonSerialize(using = ToStringSerializer.class) BigDecimal amountDue) {}
+                            @JsonSerialize(using = ToStringSerializer.class) BigDecimal amountDue,
+                            @JsonSerialize(using = ToStringSerializer.class) BigDecimal unitPriceSnapshot) {}
 
     public record HouseholdFee(
             @JsonSerialize(using = ToStringSerializer.class) Long householdId,

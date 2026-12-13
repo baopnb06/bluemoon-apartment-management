@@ -1,5 +1,5 @@
 import {
-  Alert, AlertIcon, Badge, Box, Button, Flex, FormControl, FormLabel, Heading, Input,
+  Alert, AlertIcon, Badge, Box, Button, Flex, FormControl, FormErrorMessage, FormLabel, Heading, Input,
   Modal, ModalBody, ModalCloseButton, ModalContent, ModalFooter, ModalHeader, ModalOverlay,
   Select, SimpleGrid, Spinner, Table, TableContainer, Tbody, Td, Text, Th, Thead, Tr, useToast,
 } from '@chakra-ui/react';
@@ -7,17 +7,29 @@ import { useEffect, useState } from 'react';
 import api from 'services/apiConfig';
 import Pager from './Pager';
 import usePagedList from './usePagedList';
-import { errorMessage, formatDate, residentStatuses } from './residentDisplay';
+import { businessToday, errorMessage, formatDate, residentStatuses } from './residentDisplay';
+import { emailValue, nameValue, phoneValue, validCount, validEmail, validName } from 'utils/businessInput';
+import { BulkEntryDialog } from 'components/bulk/BulkDialog';
 
 const endpoint = '/admin/residents';
 const emptyForm = { fullName: '', email: '', phone: '', birthDate: '', birthYear: '', gender: '', status: 'THUONGTRU' };
+const bulkFields = [
+  { key: 'fullName', label: 'Họ tên', width: '170px' },
+  { key: 'gender', label: 'Giới tính', optional: true, options: { Nam: 'Nam', Nữ: 'Nữ', Khác: 'Khác' } },
+  { key: 'birthDate', label: 'Ngày sinh', type: 'date' },
+  { key: 'birthYear', label: 'Năm sinh', inputMode: 'numeric' },
+  { key: 'phone', label: 'Số điện thoại', type: 'tel' },
+  { key: 'email', label: 'Email', inputMode: 'email', width: '160px' },
+  { key: 'status', label: 'Tình trạng cư trú', common: true, options: Object.fromEntries(Object.entries(residentStatuses).map(([k, v]) => [k, v.label])) },
+];
 
-function ResidentFormDialog({ residentId, onClose, onSaved }) {
+export function ResidentFormDialog({ residentId, onClose, onSaved, standaloneNotice }) {
   const [form, setForm] = useState(emptyForm);
   const [detail, setDetail] = useState(null);
   const [loading, setLoading] = useState(Boolean(residentId));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [fields, setFields] = useState({});
 
   useEffect(() => {
     if (!residentId) return;
@@ -34,27 +46,50 @@ function ResidentFormDialog({ residentId, onClose, onSaved }) {
       .finally(() => setLoading(false));
   }, [residentId]);
 
-  const change = (e) => setForm({ ...form, [e.target.name]: e.target.value });
+  const change = (e) => {
+    const { name, value } = e.target;
+    setForm((current) => ({ ...current, [name]: value }));
+    setFields((current) => ({ ...current, [name]: undefined }));
+  };
 
   async function submit(event) {
     event.preventDefault();
-    setSaving(true);
+    if (saving) return;
     setError('');
+    const validation = {};
+    const email = emailValue(form.email);
+    const phone = phoneValue(form.phone);
+    const today = businessToday();
+    if (!validName(form.fullName)) validation.fullName = 'Họ tên chỉ gồm chữ cái và dấu phân cách hợp lệ.';
+    if (!validEmail(email)) validation.email = 'Email không đúng định dạng.';
+    if (phone === null) validation.phone = 'Số điện thoại không đúng định dạng.';
+    if (form.birthDate && (form.birthDate < '1900-01-01' || form.birthDate > today)) {
+      validation.birthDate = 'Ngày sinh phải từ năm 1900 đến hôm nay.';
+    }
+    if (!form.birthDate && form.birthYear !== '' && !validCount(form.birthYear, 1900, Number(today.slice(0, 4)))) {
+      validation.birthYear = 'Nhập năm sinh nguyên từ năm 1900 đến năm hiện tại.';
+    }
+    setFields(validation);
+    if (Object.keys(validation).length) return;
+    setSaving(true);
     const body = {
-      fullName: form.fullName.trim(),
-      email: form.email.trim() || null,
-      phone: form.phone.trim() || null,
+      fullName: nameValue(form.fullName),
+      email: email || null,
+      phone: phone || null,
       birthDate: form.birthDate || null,
       birthYear: form.birthDate ? Number(form.birthDate.slice(0, 4)) : (form.birthYear === '' ? null : Number(form.birthYear)),
       gender: form.gender || null,
       status: form.status || null,
     };
     try {
-      if (residentId) await api.put(`${endpoint}/${residentId}`, body);
-      else await api.post(endpoint, body);
-      onSaved(residentId ? 'Đã cập nhật hồ sơ nhân khẩu.' : 'Đã thêm hồ sơ nhân khẩu.');
+      const { data } = residentId ? await api.put(`${endpoint}/${residentId}`, body) : await api.post(endpoint, body);
+      onSaved(residentId ? 'Đã cập nhật hồ sơ nhân khẩu.' : 'Đã thêm hồ sơ nhân khẩu.', data);
     } catch (err) {
-      setError(errorMessage(err));
+      if (err.response?.status === 409 && err.response?.data?.detail === 'Email đã tồn tại.') {
+        setFields({ email: 'Email đã tồn tại.' });
+      } else {
+        setError(errorMessage(err));
+      }
     } finally {
       setSaving(false);
     }
@@ -69,24 +104,25 @@ function ResidentFormDialog({ residentId, onClose, onSaved }) {
         <form onSubmit={submit}>
           <ModalBody>
             {error && <Alert status="error" mb={3}><AlertIcon />{error}</Alert>}
+            {standaloneNotice && <Alert status="info" mb={3}><AlertIcon />Hồ sơ được lưu riêng và vẫn tồn tại nếu bạn hủy thao tác đang làm.</Alert>}
             {loading ? <Flex justify="center" py={6}><Spinner /></Flex> : (
               <>
                 <SimpleGrid columns={{ base: 1, sm: 2 }} spacing={4}>
-                  <FormControl isRequired><FormLabel>Họ tên</FormLabel>
-                    <Input name="fullName" value={form.fullName} onChange={change} maxLength={120} /></FormControl>
-                  <FormControl><FormLabel>Email</FormLabel>
-                    <Input type="email" name="email" value={form.email} onChange={change} maxLength={120} /></FormControl>
-                  <FormControl><FormLabel>Số điện thoại</FormLabel>
-                    <Input name="phone" value={form.phone} onChange={change} maxLength={30} /></FormControl>
+                  <FormControl id="resident-name" isRequired isInvalid={Boolean(fields.fullName)}><FormLabel>Họ tên</FormLabel>
+                    <Input name="fullName" value={form.fullName} onChange={change} maxLength={120} /><FormErrorMessage>{fields.fullName}</FormErrorMessage></FormControl>
+                  <FormControl id="resident-email" isInvalid={Boolean(fields.email)}><FormLabel>Email</FormLabel>
+                    <Input inputMode="email" name="email" value={form.email} onChange={change} maxLength={120} /><FormErrorMessage>{fields.email}</FormErrorMessage></FormControl>
+                  <FormControl id="resident-phone" isInvalid={Boolean(fields.phone)}><FormLabel>Số điện thoại</FormLabel>
+                    <Input type="tel" name="phone" value={form.phone} onChange={change} maxLength={30} /><FormErrorMessage>{fields.phone}</FormErrorMessage></FormControl>
                   <FormControl><FormLabel>Giới tính</FormLabel>
                     <Select name="gender" placeholder="—" value={form.gender} onChange={change}>
                       <option value="Nam">Nam</option><option value="Nữ">Nữ</option><option value="Khác">Khác</option>
                     </Select></FormControl>
-                  <FormControl><FormLabel>Ngày sinh</FormLabel>
-                    <Input type="date" name="birthDate" value={form.birthDate} onChange={change} /></FormControl>
-                  <FormControl><FormLabel>Năm sinh (nếu không rõ ngày)</FormLabel>
-                    <Input type="number" min={1900} max={2100} name="birthYear" value={form.birthYear}
-                      onChange={change} isDisabled={Boolean(form.birthDate)} /></FormControl>
+                  <FormControl id="resident-birth-date" isInvalid={Boolean(fields.birthDate)}><FormLabel>Ngày sinh</FormLabel>
+                    <Input type="date" name="birthDate" value={form.birthDate} onChange={change} /><FormErrorMessage>{fields.birthDate}</FormErrorMessage></FormControl>
+                  <FormControl id="resident-birth-year" isInvalid={Boolean(fields.birthYear)}><FormLabel>Năm sinh (nếu không rõ ngày)</FormLabel>
+                    <Input inputMode="numeric" name="birthYear" value={form.birthYear}
+                      onChange={change} isDisabled={Boolean(form.birthDate)} /><FormErrorMessage>{fields.birthYear}</FormErrorMessage></FormControl>
                   <FormControl><FormLabel>Tình trạng cư trú</FormLabel>
                     <Select name="status" value={form.status} onChange={change}>
                       {Object.entries(residentStatuses).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
@@ -125,6 +161,7 @@ function ResidentFormDialog({ residentId, onClose, onSaved }) {
 }
 
 export default function ResidentProfilesPanel() {
+  const [bulk, setBulk] = useState(false);
   const emptyFilters = { query: '', status: '' };
   const [filters, setFilters] = useState(emptyFilters);
   const [query, setQuery] = useState({ page: 0 });
@@ -149,7 +186,10 @@ export default function ResidentProfilesPanel() {
     <Box>
       <Flex justify="space-between" align="center" gap={4} wrap="wrap" mb={5}>
         <Heading as="h2" size="md">Hồ sơ nhân khẩu</Heading>
-        <Button variant="brand" onClick={() => setEditing({})}>Thêm nhân khẩu</Button>
+        <Flex gap={2} wrap="wrap">
+          <Button variant="brand" onClick={() => setEditing({})}>Thêm nhân khẩu</Button>
+          <Button variant="outline" onClick={() => setBulk(true)}>Thêm nhiều nhân khẩu</Button>
+        </Flex>
       </Flex>
       <Box as="form" mb={5} onSubmit={(e) => { e.preventDefault(); setQuery({ ...filters, page: 0 }); }}>
         <SimpleGrid columns={{ base: 1, sm: 2 }} spacing={3}>
@@ -171,8 +211,8 @@ export default function ResidentProfilesPanel() {
         <Button size="sm" ml="auto" onClick={refresh}>Thử lại</Button></Alert>}
       {!loading && !error && listing && (
         <>
-          <TableContainer>
-            <Table size="sm">
+          <TableContainer overflowX="auto" w="100%">
+            <Table size="sm" minW="1100px">
               <Thead><Tr><Th>Họ tên</Th><Th>Email</Th><Th>SĐT</Th><Th>Ngày/năm sinh</Th><Th>Giới tính</Th>
                 <Th>Tình trạng</Th><Th>Căn hộ / Hộ</Th><Th>Thao tác</Th></Tr></Thead>
               <Tbody>
@@ -203,6 +243,9 @@ export default function ResidentProfilesPanel() {
         <ResidentFormDialog residentId={editing.id || null} onClose={() => setEditing(null)}
           onSaved={(msg) => { setEditing(null); refresh(); toast({ title: msg, status: 'success', isClosable: true }); }} />
       )}
+      {bulk && <BulkEntryDialog title="Thêm nhiều nhân khẩu" endpoint="/admin/bulk/residents" fields={bulkFields} initial={emptyForm}
+        summary={<Text>Hồ sơ được tạo riêng. Liên kết thành viên thực hiện trong Quản lý hộ gia đình.</Text>}
+        onClose={() => setBulk(false)} onSaved={() => { setBulk(false); refresh(); }} />}
     </Box>
   );
 }

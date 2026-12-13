@@ -8,6 +8,7 @@ import com.example.demo.security.AccountPrincipal;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
+import java.time.Period;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Set;
@@ -38,8 +39,15 @@ public class ResidentAccountAccess {
                 ? current.stream().map(MembershipRepository.ResidenceAccess::getApartmentNumber).collect(Collectors.toSet())
                 : legacyApartments;
         var profile = new Profile(resident.getId(), resident.getFullName(), resident.getEmail(), resident.getPhone(),
-                resident.getAge(), resident.getStatus(), apartmentNumbers);
+                age(resident), resident.getStatus(), apartmentNumbers);
         return new Residence(profile, apartmentNumbers, current, hasMemberships);
+    }
+
+    static Long age(Resident resident) {
+        LocalDate today = LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh"));
+        if (resident.getBirthDate() != null) return (long) Period.between(resident.getBirthDate(), today).getYears();
+        if (resident.getBirthYear() != null) return (long) today.getYear() - resident.getBirthYear();
+        return null;
     }
 
     public record Profile(Long id, String fullName, String email, String phone, Long age,

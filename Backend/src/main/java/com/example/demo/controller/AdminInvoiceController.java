@@ -12,6 +12,8 @@ import com.example.demo.repository.InvoiceRepository;
 import com.example.demo.repository.MembershipRepository;
 import com.example.demo.repository.ResidentRepository;
 import com.example.demo.service.InvoiceService;
+import com.example.demo.service.InvoiceTransferReference;
+import com.example.demo.service.SystemResident;
 import com.example.demo.repository.HouseholdRepository;
 import jakarta.validation.Valid;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -31,14 +33,16 @@ public class AdminInvoiceController {
     private final InvoiceRepository invoices;
     private final MembershipRepository memberships;
     private final ResidentRepository residents;
+    private final SystemResident systemResident;
     public AdminInvoiceController(InvoiceService service, HouseholdRepository households,
                                   InvoiceRepository invoices, MembershipRepository memberships,
-                                  ResidentRepository residents) {
+                                  ResidentRepository residents, SystemResident systemResident) {
         this.service = service;
         this.households = households;
         this.invoices = invoices;
         this.memberships = memberships;
         this.residents = residents;
+        this.systemResident = systemResident;
     }
 
     @GetMapping("/households")
@@ -77,20 +81,29 @@ public class AdminInvoiceController {
     @GetMapping("/{id}")
     public InvoiceView get(@PathVariable long id) { return service.get(id); }
 
+    @GetMapping("/by-transfer-reference")
+    public InvoiceView byTransferReference(@RequestParam String description) {
+        return service.get(InvoiceTransferReference.findInvoiceId(description));
+    }
+
     @GetMapping("/{id}/payers")
     public List<PayerOption> payers(@PathVariable long id,
                                     @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate paidOn) {
         Invoice invoice = invoices.findById(id).orElseThrow(() ->
                 new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND, "Không tìm thấy hóa đơn."));
         LocalDate date = paidOn == null ? LocalDate.now(java.time.ZoneId.of("Asia/Ho_Chi_Minh")) : paidOn;
+        long systemId = systemResident.idOrZero();
         List<MembershipRepository.HouseholdResidentOption> householdResidents =
-                memberships.findCurrentResidentsByHouseholdId(invoice.getHouseholdId(), date);
+                memberships.findCurrentResidentsByHouseholdId(invoice.getHouseholdId(), date).stream()
+                        .filter(resident -> resident.getId() != systemId).toList();
         Long defaultId = invoice.getPayerResidentId();
+        if (defaultId != null && defaultId == systemId) defaultId = null;
         if (defaultId == null && !householdResidents.isEmpty()) defaultId = householdResidents.get(0).getId();
         Long finalDefaultId = defaultId;
         List<PayerOption> options = householdResidents.stream().map(r -> new PayerOption(r.getId(), r.getFullName(), r.getEmail(),
                 r.getId().equals(finalDefaultId))).collect(java.util.stream.Collectors.toCollection(java.util.ArrayList::new));
-        if (invoice.getPayerResidentId() != null && options.stream().noneMatch(o -> o.id().equals(invoice.getPayerResidentId()))) {
+        if (invoice.getPayerResidentId() != null && invoice.getPayerResidentId() != systemId
+                && options.stream().noneMatch(o -> o.id().equals(invoice.getPayerResidentId()))) {
             residents.findById(invoice.getPayerResidentId()).ifPresent(r -> options.add(0,
                     new PayerOption(r.getId(), r.getFullName(), r.getEmail(), true)));
         }

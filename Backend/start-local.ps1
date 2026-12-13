@@ -58,6 +58,10 @@ foreach ($name in $requiredVariables) {
     }
 }
 
+if ($env:PAYMENT_DEMO_ENABLED -eq "true" -and [string]::IsNullOrWhiteSpace($env:SERVER_ADDRESS)) {
+    $env:SERVER_ADDRESS = "0.0.0.0"
+}
+
 Write-Host "[BlueMoon] Starting Spring Boot..."
 
 & .\mvnw.cmd spring-boot:run

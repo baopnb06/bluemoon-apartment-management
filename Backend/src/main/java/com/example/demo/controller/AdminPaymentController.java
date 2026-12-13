@@ -2,6 +2,7 @@ package com.example.demo.controller;
 
 import com.example.demo.dto.RecordPaymentRequest;
 import com.example.demo.dto.PaymentHistoryItem;
+import com.example.demo.dto.InvoiceDtos.PayerOption;
 import com.example.demo.entity.Payment;
 import com.example.demo.security.AccountPrincipal;
 import com.example.demo.service.PaymentLedgerService;
@@ -9,10 +10,12 @@ import com.example.demo.repository.UserRepository;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.ProblemDetail;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 import java.util.List;
+import java.time.LocalDate;
 
 import static org.springframework.http.HttpStatus.BAD_REQUEST;
 import static org.springframework.http.HttpStatus.CONFLICT;
@@ -38,7 +41,15 @@ public class AdminPaymentController {
         return ledger.recentPayments(actor(authentication)).stream().map(p -> new PaymentHistoryItem(
                 p.getReceiptNumber(), p.getInvoiceId() == null ? "VOLUNTARY_BILL" : "INVOICE",
                 p.getInvoiceId() == null ? p.getBillId() : p.getInvoiceId(), p.getAmount(),
-                p.getMethod(), p.getPaymentChannel(), p.getPaidAt(), p.getRecordedAt())).toList();
+                p.getMethod(), p.getPaymentChannel(), p.getPaidAt(), p.getRecordedAt(), p.getProviderCode())).toList();
+    }
+
+    @GetMapping("/voluntary-bills/{billId}/payers")
+    @PreAuthorize("hasRole('ADMIN')")
+    public List<PayerOption> voluntaryPayers(@PathVariable long billId,
+                                           @RequestParam(required = false)
+                                           @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate paidOn) {
+        return ledger.voluntaryPayers(billId, paidOn);
     }
 
     @ExceptionHandler(IllegalArgumentException.class)

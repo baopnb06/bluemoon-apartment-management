@@ -63,6 +63,7 @@ class NotificationAndResidentPortalTests {
     private UserRepository userRepo;
     private MembershipRepository membershipRepo;
     private NotificationService notificationService;
+    private SystemResident systemResident;
 
     private ResidentAccountAccess access;
     private BillRepository billRepo;
@@ -86,6 +87,8 @@ class NotificationAndResidentPortalTests {
         ReflectionTestUtils.setField(notificationService, "residentRepository", residentRepo);
         ReflectionTestUtils.setField(notificationService, "userRepository", userRepo);
         ReflectionTestUtils.setField(notificationService, "membershipRepository", membershipRepo);
+        systemResident = mock(SystemResident.class);
+        ReflectionTestUtils.setField(notificationService, "systemResident", systemResident);
 
         access = mock(ResidentAccountAccess.class);
         billRepo = mock(BillRepository.class);
@@ -98,7 +101,8 @@ class NotificationAndResidentPortalTests {
 
         residentBillingService = new ResidentBillingService(
                 access, billRepo, invoiceRepo, paymentRepo, campaignRepo,
-                feeTypeRepo, householdRepo, apartmentRepo, notificationService
+                feeTypeRepo, householdRepo, apartmentRepo, notificationService,
+                mock(com.example.demo.repository.CancelledInvoiceLines.class)
         );
     }
 
@@ -142,6 +146,24 @@ class NotificationAndResidentPortalTests {
         when(notificationRepo.findResidentIdsByBillId(100L)).thenReturn(Set.of(1L, 2L));
         int createdRetry = notificationService.notifyBillIssued(bill, campaign);
         assertThat(createdRetry).isZero();
+    }
+
+    @Test
+    void invoiceCancellationNotifiesResidentsAndExcludesSystemProfile() {
+        Invoice invoice = new Invoice();
+        invoice.setId(8L);
+        invoice.setHouseholdId(10L);
+        invoice.setInvoiceNumber("INV-QA");
+        when(systemResident.idOrZero()).thenReturn(2L);
+        when(membershipRepo.findCurrentResidentsByHouseholdId(eq(10L), any(LocalDate.class)))
+                .thenReturn(List.of(memberOption(1L, "Cư dân thật"), memberOption(2L, "Hồ sơ hệ thống")));
+        when(residentRepo.getReferenceById(1L)).thenReturn(resident(1L));
+        when(notificationRepo.findResidentIdsByLinkHeader("Hủy hóa đơn #8"))
+                .thenReturn(Set.of(), Set.of(1L));
+        assertThat(notificationService.notifyInvoiceCancelled(invoice)).isEqualTo(1);
+        assertThat(notificationService.notifyInvoiceCancelled(invoice)).isZero();
+        verify(residentRepo, never()).getReferenceById(2L);
+        verify(notificationRepo).saveAll(any());
     }
 
     @Test
