@@ -31,7 +31,8 @@ const enumLabels = {
   INVOICE: ['Hóa đơn', 'blue'], BILL: ['Khoản thu', 'cyan'], VOLUNTARY_BILL: ['Khoản đóng góp', 'purple'],
   MALE: ['Nam', 'blue'], FEMALE: ['Nữ', 'pink'],
   TAMVANG: ['Tạm vắng', 'orange'], OCCUPIED: ['Đang ở', 'green'], VACANT: ['Trống', 'gray'], RENT: ['Cho thuê', 'purple'],
-  AREA: ['Theo diện tích', 'blue'], FIXED: ['Mức cố định', 'purple'], PENDING: ['Chờ xử lý', 'orange'],
+  AREA: ['Theo diện tích', 'blue'], VEHICLE_COUNT: ['Theo số xe', 'blue'],
+  PROVIDER_AMOUNT: ['Theo số tiền nhập', 'blue'], OPEN_CONTRIBUTION: ['Đóng góp tự nguyện', 'purple'], FIXED: ['Mức cố định', 'purple'], PENDING: ['Chờ xử lý', 'orange'],
   APPROVED: ['Đã duyệt', 'green'], REJECTED: ['Từ chối', 'red'], RESOLVED: ['Đã giải quyết', 'blue'],
 };
 

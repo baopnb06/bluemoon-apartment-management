@@ -40,6 +40,7 @@ public class HomeSecurity {
                 .requestMatchers("/api/admin/**", "/admin/**", "/api/residents/**",
                         "/api/bills/**",
                         "/api/contribution-types/admin/**", "/api/contributions/admin/**").hasAuthority("ROLE_ADMIN")
+                .requestMatchers("/api/resident/requests", "/api/resident/requests/**").hasAuthority("ROLE_USER")
                 .requestMatchers("/api/parking-rentals/**").permitAll()
                     .requestMatchers("/api/contribution-types/**").permitAll()
                     .requestMatchers("/api/contributions/**").permitAll()
@@ -50,7 +51,8 @@ public class HomeSecurity {
             .exceptionHandling(errors -> errors
                     .defaultAuthenticationEntryPointFor(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED),
                             new OrRequestMatcher(paths.pattern("/api/admin/users/**"),
-                                    paths.pattern("/api/user/**"), paths.pattern("/api/residents/**")))
+                                    paths.pattern("/api/user/**"), paths.pattern("/api/residents/**"),
+                                    paths.pattern("/api/resident/requests"), paths.pattern("/api/resident/requests/**")))
                     .defaultAuthenticationEntryPointFor(new Http403ForbiddenEntryPoint(), AnyRequestMatcher.INSTANCE))
             .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class)
             .cors(cors -> cors.configurationSource(corsConfigurationSource(demoQr))); // ✅ Gọi CORS config

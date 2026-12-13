@@ -43,6 +43,9 @@ public interface MembershipRepository extends JpaRepository<Membership, Long> {
 
     boolean existsByResidentId(Long residentId);
 
+    @Query("select m.householdId from Membership m where m.id = :id")
+    Optional<Long> findHouseholdId(@Param("id") Long id);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT m FROM Membership m WHERE m.id = :id")
     Optional<Membership> findLockedById(@Param("id") Long id);

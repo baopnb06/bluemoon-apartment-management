@@ -1,15 +1,21 @@
-import { Button, Box, FormControl, FormErrorMessage, FormLabel, Input, Text } from '@chakra-ui/react';
+import {
+  Button, Box, CloseButton, FormControl, FormErrorMessage, FormLabel, Input, InputGroup,
+  InputRightElement, Portal, Text, usePopper,
+} from '@chakra-ui/react';
 import { useId, useState } from 'react';
 
 export default function SearchableSelect({
   id: inputId, label, value, onChange, options, isRequired, isDisabled, loading, error, fieldError, onSearch,
-  placeholder = 'Nhập để tìm',
+  placeholder = 'Nhập để tìm', compact = false,
 }) {
   const generatedId = useId();
   const id = inputId ?? generatedId;
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState(false);
   const [index, setIndex] = useState(-1);
+  const { referenceRef, getPopperProps } = usePopper({
+    enabled: compact && open, placement: 'bottom-start', strategy: 'fixed', matchWidth: true,
+  });
   const selected = options.find((item) => String(item.id) === String(value));
   const needle = query.trim().toLocaleLowerCase('vi-VN');
   const matches = options.filter((item) => onSearch ||
@@ -22,9 +28,14 @@ export default function SearchableSelect({
     onChange(String(item.id));
   }
 
-  return <FormControl id={id} isRequired={isRequired} isDisabled={isDisabled} isInvalid={Boolean(fieldError)} position="relative">
-    <FormLabel htmlFor={id}>{label}</FormLabel>
-    <Input id={id} role="combobox" autoComplete="off" aria-expanded={open}
+  function clear() {
+    setQuery('');
+    onSearch?.('');
+    onChange('');
+  }
+
+  const input = <Input id={id} role="combobox" autoComplete="off" aria-expanded={open} ref={compact ? referenceRef : undefined} size={compact ? 'sm' : undefined}
+      aria-label={compact ? label : undefined} pr={compact && value ? 8 : undefined}
       aria-controls={open ? `${id}-list` : undefined} aria-autocomplete="list"
       aria-activedescendant={open && !loading && !error && index >= 0 && index < matches.length ? `${id}-${index}` : undefined}
       value={open ? query : selected?.label || query} placeholder={placeholder}
@@ -48,12 +59,9 @@ export default function SearchableSelect({
           event.preventDefault();
           if (!loading && !error && matches[index]) select(matches[index]);
         }
-      }} />
-    {value && <Button size="xs" variant="ghost" type="button" onClick={() => {
-      setQuery(''); onSearch?.(''); onChange('');
-    }}>Bỏ lựa chọn</Button>}
-    {fieldError && <FormErrorMessage>{fieldError}</FormErrorMessage>}
-    {open && <Box id={`${id}-list`} role="listbox" pos="absolute" w="full" zIndex="dropdown"
+      }} />;
+
+  const list = <Box id={`${id}-list`} role="listbox" pos={compact ? undefined : 'absolute'} w="full" zIndex="dropdown"
       bg="chakra-body-bg" borderWidth="1px" borderRadius="md" shadow="md" maxH="12rem" overflowY="auto">
       {(loading || error || !matches.length) && <Text role="status" p={2} fontSize="sm">
         {error || (loading ? 'Đang tải…' : 'Không có kết quả phù hợp.')}
@@ -65,7 +73,19 @@ export default function SearchableSelect({
         <Text fontWeight="semibold">{item.label}</Text>
         {item.detail && <Text fontSize="sm">{item.detail}</Text>}
       </Box>)}
-    </Box>}
+    </Box>;
+
+  return <FormControl id={id} isRequired={isRequired} isDisabled={isDisabled} isInvalid={Boolean(fieldError)} position="relative">
+    {compact ? <InputGroup size="sm">
+      {input}
+      {value && <InputRightElement><CloseButton size="sm" aria-label={`Bỏ lựa chọn ${label.toLowerCase()}`} onClick={clear} /></InputRightElement>}
+    </InputGroup> : <>
+      <FormLabel htmlFor={id}>{label}</FormLabel>
+      {input}
+      {value && <Button size="xs" variant="ghost" type="button" onClick={clear}>Bỏ lựa chọn</Button>}
+    </>}
+    {fieldError && <FormErrorMessage whiteSpace="normal">{fieldError}</FormErrorMessage>}
+    {open && (compact ? <Portal><Box {...getPopperProps()} zIndex="popover">{list}</Box></Portal> : list)}
   </FormControl>;
 }
 

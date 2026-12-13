@@ -2,6 +2,10 @@ package com.example.demo.controller;
 
 import com.example.demo.dto.BillIssuanceDtos.IssueBillResult;
 import com.example.demo.dto.UtilityDtos.Charge;
+import com.example.demo.dto.UtilityDtos.BatchIssueRequest;
+import com.example.demo.dto.UtilityDtos.IssueItemResult;
+import jakarta.validation.Valid;
+import org.springframework.security.access.prepost.PreAuthorize;
 import com.example.demo.dto.UtilityDtos.CreateCharge;
 import com.example.demo.dto.UtilityDtos.Filters;
 import com.example.demo.dto.UtilityDtos.HouseholdOption;
@@ -42,6 +46,7 @@ import static org.springframework.http.HttpStatus.NO_CONTENT;
 
 @RestController
 @RequestMapping("/api/admin/utilities")
+@PreAuthorize("hasAuthority('ROLE_ADMIN')")
 public class AdminUtilityChargeController {
     private final UtilityChargeService utilities;
 
@@ -80,6 +85,11 @@ public class AdminUtilityChargeController {
     @PutMapping("/{id}")
     public Charge update(@PathVariable long id, @RequestBody Notice request) {
         return utilities.update(id, request);
+    }
+
+    @PostMapping("/issue-batch")
+    public List<IssueItemResult> issueBatch(@Valid @RequestBody BatchIssueRequest request) {
+        return utilities.issueMany(request.items());
     }
 
     @PostMapping("/{id}/issue")

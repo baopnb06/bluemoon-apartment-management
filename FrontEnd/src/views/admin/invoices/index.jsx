@@ -6,6 +6,7 @@ import {
   Select, SimpleGrid, Spinner, Table, TableContainer, Tbody, Td, Text, Th, Thead, Tr, useDisclosure, useToast,
 } from '@chakra-ui/react';
 import api from 'services/apiConfig';
+import { requestKey } from 'utils/requestKey';
 import { CompactId, EnumBadge, feeTypeLabel, formatDay, formatPeriod, formatVnd } from 'utils/formatters';
 import SearchableSelect, { householdOptions } from 'components/fields/SearchableSelect';
 import { BulkInvoiceDialog } from 'components/bulk/BulkFinanceDialogs';
@@ -103,7 +104,7 @@ export default function AdminInvoices({ embedded = false, active = true, focusIn
     const payload = { householdId: household.id, apartmentId: household.apartmentId, billIds: [...selected].sort() };
     const identity = JSON.stringify(payload);
     if (pendingCreate.current?.identity !== identity) {
-      pendingCreate.current = { identity, key: `admin-invoice:${crypto.randomUUID()}` };
+      pendingCreate.current = { identity, key: `admin-invoice:${requestKey()}` };
     }
     mutation.current = true;
     setSubmitting(true);

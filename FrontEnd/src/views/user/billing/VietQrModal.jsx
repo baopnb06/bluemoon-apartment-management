@@ -5,7 +5,7 @@ import {
 import { formatVnd } from 'utils/formatters';
 import { vietQrImageSource } from 'utils/vietQr';
 
-export default function VietQrModal({ qr, error, onRetry, onClose }) {
+export default function VietQrModal({ qr, error, onRetry, onClose, retrying }) {
   const toast = useToast();
   const imageUrl = vietQrImageSource(qr?.pngBase64);
   const demo = qr?.mode === 'DEMO';
@@ -37,16 +37,16 @@ export default function VietQrModal({ qr, error, onRetry, onClose }) {
           {!qr && !error && <Center py="8" role="status"><Spinner mr="3" />Đang tải mã QR…</Center>}
           {error && <Stack>
             <Alert status="error"><AlertIcon />{error}</Alert>
-            <Button alignSelf="start" onClick={onRetry}>Thử lại</Button>
+            <Button alignSelf="start" isLoading={retrying} onClick={onRetry}>Thử lại</Button>
           </Stack>}
           {qr && <Stack spacing="4">
-            <Text fontWeight="semibold" overflowWrap="anywhere">Hóa đơn {qr.invoiceNumber}</Text>
+            <Text fontWeight="semibold" overflowWrap="anywhere">{qr.campaignName ? `Đóng góp cho ${qr.campaignName} · ${qr.invoiceNumber}` : `Hóa đơn ${qr.invoiceNumber}`}</Text>
             {imageUrl && <Image src={imageUrl} alt={demo ? 'Mã QR mở thanh toán mô phỏng' : 'Mã VietQR chuyển khoản hóa đơn'} boxSize="230px"
               maxW="100%" objectFit="contain" alignSelf="center" />}
             {demo ? <>
               <Alert status="warning"><AlertIcon />{demoWarning}</Alert>
               <Text>Số tiền mô phỏng {formatVnd(qr.amount)}</Text>
-              <Text fontSize="sm">Quét bằng camera hoặc mở đường dẫn và đăng nhập bằng tài khoản cư dân của hộ.</Text>
+              <Text fontSize="sm">{qr.campaignName ? 'Quét mã hoặc mở đường dẫn bằng tài khoản cư dân đã tạo mã QR.' : 'Quét bằng camera hoặc mở đường dẫn và đăng nhập bằng tài khoản cư dân của hộ.'}</Text>
             </> : <><SimpleGrid as="dl" columns={{ base: 1, sm: 2 }} spacing="3">
               {details.map(([label, value]) => (
                 <Stack key={label} spacing="1" minW="0">

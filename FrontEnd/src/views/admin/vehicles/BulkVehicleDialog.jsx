@@ -21,7 +21,7 @@ function MemberField({ row, value, onChange, error }) {
       .finally(() => { if (!request.signal.aborted) setLoading(false); });
     return () => request.abort();
   }, [row.householdId]);
-  return <SearchableSelect label="Người đăng ký" value={value ?? ''} onChange={onChange}
+  return <SearchableSelect compact label="Người đăng ký" value={value ?? ''} onChange={onChange}
     loading={loading} error={loadError} fieldError={error} isDisabled={!row.householdId}
     options={row.householdId ? options.filter((item) => covers(item, row.registeredFrom, row.registeredUntil))
       .map((item) => ({ id: item.id, label: item.fullName })) : []} placeholder="Không chỉ định" />;
@@ -29,16 +29,16 @@ function MemberField({ row, value, onChange, error }) {
 
 export default function BulkVehicleDialog({ households, onClose, onSaved }) {
   const fields = [
-    { key: 'householdId', label: 'Hộ gia đình', common: true, width: '190px',
-      render: (value, update, row, error) => <SearchableSelect label="Hộ gia đình" value={value ?? ''}
+    { key: 'householdId', label: 'Hộ gia đình', common: true, width: '210px',
+      render: (value, update, row, error) => <SearchableSelect compact label="Hộ gia đình" value={value ?? ''}
         onChange={update} options={householdOptions(households)} fieldError={error} /> },
-    { key: 'licensePlate', label: 'Biển số' },
+    { key: 'licensePlate', label: 'Biển số', width: '140px' },
     { key: 'vehicleType', label: 'Loại xe', options: types, common: true },
-    { key: 'registeredFrom', label: 'Hiệu lực từ', type: 'date', common: true },
-    { key: 'registeredUntil', label: 'Đến trước ngày', type: 'date' },
-    { key: 'registeredByMembershipId', label: 'Người đăng ký', width: '180px',
+    { key: 'registeredFrom', label: 'Hiệu lực từ', type: 'date', common: true, width: '150px' },
+    { key: 'registeredUntil', label: 'Đến trước ngày', type: 'date', width: '150px' },
+    { key: 'registeredByMembershipId', label: 'Người đăng ký', width: '190px',
       render: (value, update, row, error) => <MemberField key={row.householdId} row={row} value={value} onChange={update} error={error} /> },
   ];
-  return <BulkEntryDialog title="Đăng ký nhiều phương tiện" endpoint="/admin/bulk/vehicles" fields={fields}
+  return <BulkEntryDialog title="Đăng ký nhiều phương tiện" endpoint="/admin/bulk/vehicles" fields={fields} fixedColumns
     initial={{ vehicleType: 'MOTORBIKE', registeredFrom: businessToday() }} {...{ onClose, onSaved }} />;
 }

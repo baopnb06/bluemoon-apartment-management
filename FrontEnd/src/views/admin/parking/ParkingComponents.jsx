@@ -1,5 +1,5 @@
 import {
-  Alert, AlertIcon, Badge, Box, Button, Flex, Select, Spinner, Table, TableContainer, Tbody, Td, Text, Th, Thead, Tr,
+  Alert, AlertIcon, Badge, Box, Button, Flex, Spinner, Table, TableContainer, Tbody, Td, Text, Th, Thead, Tr,
 } from '@chakra-ui/react';
 import Card from 'components/card/Card';
 
@@ -55,16 +55,6 @@ export function ParkingList({ filters, onApply, onReset, onCreate, createLabel, 
       <Pagination listing={result.data} onPage={onPage} count />
     </>}
   </Card>;
-}
-
-export function PageSelect({ name, listing, selected, onSelect, renderOption, disabled }) {
-  const options = listing?.items || [];
-  const candidates = selected && !options.some((item) => item.id === selected.id) ? [selected, ...options] : options;
-  return <Select name={name} placeholder="Chọn một mục" value={selected?.id || ''}
-    onChange={(event) => onSelect(candidates.find(({ id }) => id === event.target.value))}
-    isDisabled={disabled}>
-    {candidates.map((option) => <option key={option.id} value={option.id}>{renderOption(option)}</option>)}
-  </Select>;
 }
 
 export function DetailField({ label, children }) {

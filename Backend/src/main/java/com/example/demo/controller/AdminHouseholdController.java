@@ -8,6 +8,7 @@ import com.example.demo.dto.HouseholdDtos.HouseholdDetail;
 import com.example.demo.dto.HouseholdDtos.HouseholdSummary;
 import com.example.demo.dto.HouseholdDtos.LifecycleStatus;
 import com.example.demo.dto.HouseholdDtos.PageResult;
+import com.example.demo.dto.HouseholdDtos.PeriodPreview;
 import com.example.demo.dto.HouseholdDtos.ResidentOption;
 import com.example.demo.dto.HouseholdDtos.TransferHeadRequest;
 import com.example.demo.dto.HouseholdDtos.UpdateHouseholdRequest;
@@ -84,6 +85,11 @@ public class AdminHouseholdController {
     @PutMapping("/{id}")
     public HouseholdDetail update(@PathVariable long id, @Valid @RequestBody UpdateHouseholdRequest request) {
         return households.updateHousehold(id, request);
+    }
+
+    @PostMapping("/{id}/period-preview")
+    public PeriodPreview previewPeriod(@PathVariable long id, @Valid @RequestBody UpdateHouseholdRequest request) {
+        return households.previewPeriod(id, request);
     }
 
     @PutMapping("/{id}/end")

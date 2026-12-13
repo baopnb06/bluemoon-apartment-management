@@ -2,22 +2,28 @@ import {
   Alert, AlertIcon, Badge, Box, Button, Flex, FormControl, FormLabel, Heading, Input,
   Select, SimpleGrid, Spinner, Stack, Table, TableContainer, Tbody, Td, Text, Textarea, Th, Thead, Tr, useToast,
 } from '@chakra-ui/react';
-import { Fragment, useState } from 'react';
+import { Fragment, useRef, useState } from 'react';
 import Card from 'components/card/Card';
 import api from 'services/apiConfig';
+import { requestKey } from 'utils/requestKey';
 import Pager from 'views/admin/residents/Pager';
 import usePagedList from 'views/admin/residents/usePagedList';
 import { ProposedChange } from 'views/admin/residents/ResidentRequestsPanel';
 import {
-  errorMessage, formatDateTime, requestStatuses, requestTypes, updateInfoFields,
+  formatDateTime, requestStatuses, requestTypes, updateInfoFields,
 } from 'views/admin/residents/residentDisplay';
 
 const endpoint = '/resident/requests';
 const emptyChange = { fullName: '', phone: '', email: '', gender: '', birthDate: '' };
 
-function residentError(err) {
-  if (err?.response?.status === 403 && err.response.data?.detail) return err.response.data.detail;
-  return errorMessage(err);
+function residentError(error) {
+  const response = error?.response;
+  if (response?.data?.detail) return response.data.detail;
+  if (typeof response?.data === 'string' && response.data.trim()) return response.data;
+  if (response?.status === 401) return 'Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại.';
+  if (response?.status === 403) return 'Tài khoản hiện tại không có quyền gửi yêu cầu cư dân.';
+  if (!response) return 'Không nhận được phản hồi. Hãy kiểm tra kết nối và gửi lại yêu cầu.';
+  return 'Máy chủ chưa tiếp nhận được yêu cầu. Vui lòng thử lại.';
 }
 
 export default function ResidentRequestsPage() {
@@ -29,33 +35,49 @@ export default function ResidentRequestsPage() {
   const [page, setPage] = useState(0);
   const [revision, setRevision] = useState(0);
   const [expanded, setExpanded] = useState(null);
-  const { listing, loading, error } = usePagedList(endpoint, { status: statusFilter, page }, revision);
+  const inFlight = useRef(false);
+  const pending = useRef(null);
+  const { listing, loading, error } = usePagedList(endpoint, { status: statusFilter, page }, revision, residentError);
   const toast = useToast();
 
   async function submit(event) {
     event.preventDefault();
+    if (inFlight.current) return;
     setFormError('');
-    let proposedChange = null;
+    const subject = form.subject.trim();
+    const content = form.content.trim();
+    if (!subject || !content) {
+      setFormError(!subject ? 'Tiêu đề không được để trống.' : 'Nội dung không được để trống.');
+      return;
+    }
+    const payload = { requestType: form.requestType, subject, content };
     if (form.requestType === 'UPDATE_INFO') {
-      proposedChange = Object.fromEntries(Object.entries(change).map(([k, v]) => [k, v.trim()]).filter(([, v]) => v));
-      if (!Object.keys(proposedChange).length) {
+      payload.proposedChange = Object.fromEntries(Object.entries(change).map(([k, v]) => [k, v.trim()]).filter(([, v]) => v));
+      if (!Object.keys(payload.proposedChange).length) {
         setFormError('Vui lòng nhập ít nhất một thông tin muốn cập nhật.');
         return;
       }
     }
+    inFlight.current = true;
     setSaving(true);
     try {
-      await api.post(endpoint, {
-        requestType: form.requestType, subject: form.subject.trim(), content: form.content.trim(), proposedChange,
-      });
+      const fingerprint = JSON.stringify(payload);
+      if (pending.current?.fingerprint !== fingerprint) {
+        pending.current = { fingerprint, key: requestKey() };
+      }
+      const { data } = await api.post(endpoint, payload, { headers: { 'Idempotency-Key': pending.current.key } });
+      pending.current = null;
       setForm({ requestType: form.requestType, subject: '', content: '' });
       setChange(emptyChange);
       setPage(0);
+      setStatusFilter((current) => current && current !== data.status ? '' : current);
+      setExpanded(null);
       setRevision((c) => c + 1);
       toast({ title: 'Đã gửi yêu cầu tới ban quản lý.', status: 'success', isClosable: true });
     } catch (err) {
       setFormError(residentError(err));
     } finally {
+      inFlight.current = false;
       setSaving(false);
     }
   }
@@ -66,7 +88,7 @@ export default function ResidentRequestsPage() {
         <Card p={{ base: 4, md: 6 }}>
           <Heading as="h2" size="md" mb={4}>Gửi yêu cầu / phản ánh</Heading>
           <form onSubmit={submit}>
-            <Stack spacing={4}>
+            <Stack as="fieldset" spacing={4} disabled={saving} minW={0}>
               {formError && <Alert status="error"><AlertIcon />{formError}</Alert>}
               <FormControl isRequired><FormLabel>Loại yêu cầu</FormLabel>
                 <Select value={form.requestType} onChange={(e) => setForm({ ...form, requestType: e.target.value })}>
@@ -98,10 +120,13 @@ export default function ResidentRequestsPage() {
         <Card p={{ base: 4, md: 6 }}>
           <Flex justify="space-between" align="center" mb={4} gap={3} wrap="wrap">
             <Heading as="h2" size="md">Yêu cầu của tôi</Heading>
-            <Select maxW="200px" size="sm" placeholder="Tất cả trạng thái" value={statusFilter}
-              onChange={(e) => { setStatusFilter(e.target.value); setPage(0); }}>
-              {Object.entries(requestStatuses).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
-            </Select>
+            <Flex gap={2} wrap="wrap">
+              <Select maxW="200px" size="sm" aria-label="Lọc trạng thái yêu cầu" placeholder="Tất cả trạng thái" value={statusFilter}
+                onChange={(e) => { setStatusFilter(e.target.value); setPage(0); setExpanded(null); }}>
+                {Object.entries(requestStatuses).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
+              </Select>
+              <Button size="sm" variant="outline" isLoading={loading} onClick={() => setRevision((c) => c + 1)}>Tải lại</Button>
+            </Flex>
           </Flex>
           {loading && <Flex justify="center" py={8}><Spinner /></Flex>}
           {!loading && error && <Alert status="error"><AlertIcon />{error}</Alert>}
@@ -134,7 +159,7 @@ export default function ResidentRequestsPage() {
                         )}
                       </Fragment>
                     ))}
-                    {!listing.items.length && <Tr><Td colSpan={4} textAlign="center" py={6}>Bạn chưa gửi yêu cầu nào.</Td></Tr>}
+                    {!listing.items.length && <Tr><Td colSpan={4} textAlign="center" py={6}>{statusFilter ? 'Không có yêu cầu phù hợp với bộ lọc.' : 'Bạn chưa gửi yêu cầu nào.'}</Td></Tr>}
                   </Tbody>
                 </Table>
               </TableContainer>

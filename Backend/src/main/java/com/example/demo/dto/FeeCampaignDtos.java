@@ -22,8 +22,8 @@ public final class FeeCampaignDtos {
 
     public record CreateRequest(
             @NotBlank @Size(max = 32) String feeTypeCode,
-            @NotBlank @Size(max = 48) String campaignCode,
-            @NotBlank @Size(max = 160) String name,
+            @Size(max = 48) String campaignCode,
+            @Size(max = 160) String name,
             @NotNull @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM") YearMonth billingMonth,
             @NotNull LocalDate startsOn,
             @NotNull LocalDate endsOn,
@@ -32,6 +32,8 @@ public final class FeeCampaignDtos {
             BigDecimal targetAmount,
             @Size(max = 500) String description
     ) {}
+
+    public record BatchCreateRequest(@NotNull @Size(min = 1, max = 100) List<@NotNull @jakarta.validation.Valid CreateRequest> items) {}
 
     public record UpdateRequest(
             @NotBlank @Size(max = 32) String feeTypeCode,

@@ -9,5 +9,7 @@ import java.util.Optional;
 public interface ResidentRequestRepository extends JpaRepository<ResidentRequest, Long> {
     Optional<ResidentRequest> findByIdAndResidentId(Long id, Long residentId);
 
-    List<ResidentRequest> findByResidentIdOrderByCreatedAtDesc(Long residentId);
+    Optional<ResidentRequest> findByRequestKeyAndResidentId(String requestKey, Long residentId);
+
+    List<ResidentRequest> findByResidentIdOrderByCreatedAtDescIdDesc(Long residentId);
 }

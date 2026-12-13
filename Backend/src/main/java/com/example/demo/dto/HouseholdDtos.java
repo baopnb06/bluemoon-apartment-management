@@ -5,6 +5,7 @@ import com.example.demo.enums.ResidentStatus;
 import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
 import com.fasterxml.jackson.databind.annotation.JsonSerialize;
 import com.fasterxml.jackson.databind.ser.std.ToStringSerializer;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
@@ -97,7 +98,19 @@ public final class HouseholdDtos {
             @NotBlank String householdCode,
             String contactPhone,
             @NotNull LocalDate startDate,
-            LocalDate endDate
+            LocalDate endDate,
+            @Valid PeriodConfirmation periodConfirmation
+    ) {}
+
+    public record PeriodConfirmation(@NotBlank String revision, @NotNull List<String> extendMemberIds) {}
+
+    public record PeriodPreview(
+            LocalDate currentEndDate,
+            LocalDate proposedEndDate,
+            boolean shortening,
+            String revision,
+            List<MembershipDetail> requiredMembers,
+            List<MembershipDetail> optionalMembers
     ) {}
 
     public record EndDateRequest(@NotNull LocalDate endDate) {}

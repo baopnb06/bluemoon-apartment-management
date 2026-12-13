@@ -132,14 +132,14 @@ public class AdminResidenceEventService {
 
     @Transactional
     public ResidenceEventDetail record(RecordResidenceEventRequest request, String actorUsername) {
-        Membership initial = memberships.findById(request.membershipId())
+        Long householdId = memberships.findHouseholdId(request.membershipId())
                 .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Không tìm thấy tư cách thành viên."));
-        households.findLockedById(initial.getHouseholdId())
+        households.findLockedById(householdId)
                 .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Không tìm thấy hộ gia đình."));
-        residents.findLockedByIdInOrdered(List.of(initial.getResidentId()));
-        systemResident.requireResident(initial.getResidentId());
         Membership membership = memberships.findById(request.membershipId())
                 .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Không tìm thấy tư cách thành viên."));
+        residents.findLockedByIdInOrdered(List.of(membership.getResidentId()));
+        systemResident.requireResident(membership.getResidentId());
 
         LocalDate from = request.effectiveFrom();
         LocalDate to = request.effectiveTo();
@@ -164,18 +164,8 @@ public class AdminResidenceEventService {
                 throw new ResponseStatusException(BAD_REQUEST, "Ngày chuyển đi/từ trần phải sau ngày bắt đầu tư cách thành viên.");
             }
             if (membership.isHead()) {
-                Long otherActive = jdbc.queryForObject(
-                        """
-                        SELECT COUNT(*) FROM memberships
-                        WHERE household_id = ? AND id <> ?
-                          AND start_date <= ? AND (end_date IS NULL OR end_date > ?)
-                        """,
-                        Long.class,
-                        membership.getHouseholdId(), membership.getId(), from, from
-                );
-                if (otherActive != null && otherActive > 0) {
-                    throw new ResponseStatusException(CONFLICT, "Không thể kết thúc chủ hộ khi hộ vẫn còn thành viên khác; vui lòng chuyển chủ hộ trước.");
-                }
+                throw new ResponseStatusException(CONFLICT, "Chủ hộ #" + membership.getId()
+                        + " phải phụ trách đến hết giai đoạn hiện tại. Hãy chuyển chủ hộ hoặc kết thúc hộ trước.");
             }
             if (!vehicles.lockConflictingForMembership(membership.getId(), membership.getStartDate(), from).isEmpty()) {
                 throw new ResponseStatusException(CONFLICT, "Không thể ghi nhận biến động kết thúc thành viên vì còn phương tiện đứng tên vượt quá ngày hiệu lực.");

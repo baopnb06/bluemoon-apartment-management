@@ -59,6 +59,12 @@ export const addFeeCampaignParticipants = async (id, householdIds) => {
   return response.data;
 };
 
+export const listManualFeeTypes = async (signal) =>
+  (await api.get('/admin/fee-campaigns/manual-types', { signal })).data;
+
+export const createFeeCampaignBatch = async (items) =>
+  (await api.post('/admin/fee-campaigns/batch', { items })).data;
+
 export const createFeeCampaign = async (payload) => {
   const response = await api.post('/admin/fee-campaigns', payload);
   return response.data;

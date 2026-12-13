@@ -10,6 +10,10 @@ import com.example.demo.dto.UtilityDtos.HouseholdOption;
 import com.example.demo.dto.UtilityDtos.HouseholdTotal;
 import com.example.demo.dto.UtilityDtos.Issuance;
 import com.example.demo.dto.UtilityDtos.IssueRequest;
+import com.example.demo.dto.UtilityDtos.IssueItem;
+import com.example.demo.dto.UtilityDtos.IssueItemResult;
+import org.springframework.dao.DataAccessException;
+import java.util.HashSet;
 import com.example.demo.dto.UtilityDtos.Listing;
 import com.example.demo.dto.UtilityDtos.Notice;
 import com.example.demo.dto.UtilityDtos.Summary;
@@ -98,7 +102,7 @@ public class UtilityChargeService {
         boolean ready = charges.countReadyToIssue(criteria.month(), criteria.householdId(), criteria.feeType(),
                 criteria.issued(), criteria.query()) > 0;
         return new Summary(households.size(), overall.count, overall.amount, types, households,
-                new Issuance(ready, ready ? null : "Không có khoản chi chưa phát hành khớp đợt thu OPEN của FEE-01."));
+                new Issuance(ready, ready ? null : "Không có khoản chi đủ điều kiện. Hãy kiểm tra đợt thu đang mở theo loại phí và kỳ thu."));
     }
 
     @Transactional(readOnly = true)
@@ -123,7 +127,7 @@ public class UtilityChargeService {
         var source = charges.findIssuanceSource(id).orElseThrow(UtilityChargeService::missing);
         long campaignId = campaigns.findMonthlyCampaignId(source.getBillingMonth(), source.getFeeTypeCode(),
                         FeeObligation.MANDATORY, CalculationBasis.PROVIDER_AMOUNT)
-                .orElseThrow(() -> new ResponseStatusException(CONFLICT, "Chưa có đợt thu phù hợp cho loại phí và kỳ này."));
+                .orElseThrow(() -> new ResponseStatusException(CONFLICT, "Chưa có đợt thu phù hợp. Hãy tạo đợt thu cho loại phí và kỳ này tại mục Đợt thu phí."));
         if (confirmedCampaign != campaignId || request.expectedAmount() == null
                 || source.getReportedAmount().compareTo(request.expectedAmount()) != 0) {
             throw new ResponseStatusException(CONFLICT, "Đợt thu hoặc số tiền đã thay đổi. Hãy tải lại khoản chi và xác nhận.");
@@ -132,6 +136,27 @@ public class UtilityChargeService {
         return issuance.issueBill(new IssueBillCommand(campaignId, YearMonth.from(source.getBillingMonth()),
                 source.getFeeTypeCode(), source.getHouseholdId(), null, null, null, null, null,
                 source.getReportedAmount(), null, "Tiện ích " + source.getFeeTypeCode(), "UTL:" + id, id));
+    }
+
+    // Each call to issue uses the shared issuance service's independent transaction.
+    public List<IssueItemResult> issueMany(List<IssueItem> items) {
+        var ids = new HashSet<Long>();
+        if (items.stream().anyMatch(item -> !ids.add(item.id()))) {
+            throw bad("Danh sách có khoản chi trùng. Hãy chọn mỗi khoản một lần.");
+        }
+        return items.stream().map(this::issueItem).toList();
+    }
+
+    private IssueItemResult issueItem(IssueItem item) {
+        try {
+            var result = issue(item.id(), new IssueRequest(item.campaignId(), item.expectedAmount()));
+            return new IssueItemResult(item.id(), result.outcome().name(), result.billId(), null);
+        } catch (ResponseStatusException error) {
+            return new IssueItemResult(item.id(), "REJECTED", null, error.getReason());
+        } catch (DataAccessException error) {
+            return new IssueItemResult(item.id(), "UNKNOWN", null,
+                    "Chưa xác minh được kết quả lưu. Hãy tải lại danh sách và thử lại.");
+        }
     }
 
     @Transactional

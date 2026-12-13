@@ -102,7 +102,7 @@ class FeeControllerMockMvcTests {
                 null,
                 null
         );
-        when(campaignService.list(eq(YearMonth.of(2026, 12)), any(), any(), any(), any(), eq(0), eq(20)))
+        when(campaignService.list(eq(YearMonth.of(2026, 12)), any(), any(), any(), any(), eq(null), eq(0), eq(20)))
                 .thenReturn(new Listing(List.of(summary), 0, 1, 1L));
 
         mvc.perform(get("/api/admin/fee-campaigns").param("billingMonth", "2026-12"))

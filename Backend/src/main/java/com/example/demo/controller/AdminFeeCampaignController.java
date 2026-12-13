@@ -1,6 +1,15 @@
 package com.example.demo.controller;
 
 import com.example.demo.dto.FeeCampaignDtos.CreateRequest;
+import com.example.demo.dto.FeeCampaignDtos.BatchCreateRequest;
+import com.example.demo.service.BulkRows;
+import com.example.demo.service.ParkingFeeRates;
+import java.math.BigDecimal;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ProblemDetail;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import java.util.List;
 import com.example.demo.dto.FeeCampaignDtos.Detail;
 import com.example.demo.dto.FeeCampaignDtos.IssueRequest;
 import com.example.demo.dto.FeeCampaignDtos.IssueResult;
@@ -31,6 +40,7 @@ import java.time.YearMonth;
 
 @RestController
 @RequestMapping("/api/admin/fee-campaigns")
+@PreAuthorize("hasAuthority('ROLE_ADMIN')")
 public class AdminFeeCampaignController {
     private final FeeCampaignService campaigns;
     private final FeeCampaignIssuanceService issuance;
@@ -47,10 +57,33 @@ public class AdminFeeCampaignController {
             @RequestParam(required = false) FeeCampaignStatus status,
             @RequestParam(required = false) FeeObligation obligation,
             @RequestParam(required = false) String q,
+            @RequestParam(required = false) Boolean internal,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size
     ) {
-        return campaigns.list(billingMonth, feeTypeCode, status, obligation, q, page, size);
+        return campaigns.list(billingMonth, feeTypeCode, status, obligation, q, internal, page, size);
+    }
+
+    @GetMapping("/manual-types")
+    public List<ManualType> manualTypes() {
+        return campaigns.manualTypes().stream().map(type -> new ManualType(type.getCode(), type.getName(),
+                type.getObligation(), type.getCalculationBasis(), ParkingFeeRates.unitPrice(type.getCode()))).toList();
+    }
+
+    public record ManualType(String code, String name, FeeObligation obligation,
+                             com.example.demo.enums.CalculationBasis calculationBasis, BigDecimal fixedUnitPrice) {}
+
+    @PostMapping("/batch")
+    public ResponseEntity<List<Summary>> createMany(@Valid @RequestBody BatchCreateRequest request,
+                                                   Authentication authentication) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(campaigns.createMany(request.items(), actorId(authentication)));
+    }
+
+    @ExceptionHandler(BulkRows.Invalid.class)
+    ProblemDetail invalidBatch(BulkRows.Invalid error) {
+        var first = error.errors().get(0);
+        return ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_ENTITY,
+                "Không tạo đợt thu nào. Dòng " + first.row() + ": " + first.message());
     }
 
     @GetMapping("/{id}")
@@ -63,15 +96,17 @@ public class AdminFeeCampaignController {
             @Valid @RequestBody CreateRequest request,
             Authentication authentication
     ) {
-        Long actorUserId = authentication != null && authentication.getPrincipal() instanceof AccountPrincipal principal
-                ? principal.userId()
-                : null;
-        Summary created = campaigns.create(request, actorUserId);
+        Summary created = campaigns.create(request, actorId(authentication));
         var location = ServletUriComponentsBuilder.fromCurrentRequestUri()
                 .path("/{id}")
                 .buildAndExpand(created.id())
                 .toUri();
         return ResponseEntity.created(location).body(created);
+    }
+
+    private static Long actorId(Authentication authentication) {
+        return authentication != null && authentication.getPrincipal() instanceof AccountPrincipal principal
+                ? principal.userId() : null;
     }
 
     @PutMapping("/{id}")

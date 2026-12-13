@@ -8,6 +8,7 @@ import com.google.zxing.common.HybridBinarizer;
 import com.google.zxing.qrcode.QRCodeReader;
 import java.io.ByteArrayInputStream;
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.time.ZoneId;
 import java.util.Base64;
 import java.util.Map;
@@ -43,6 +44,66 @@ class DemoQrHttpTests {
     @Autowired TestRestTemplate http;
     @Autowired JdbcTemplate jdbc;
     @Autowired JwtService jwt;
+
+    @Test
+    void recordsVoluntaryQrOnlyOnConfirmationAndCountsReceiptsOnce() throws Exception {
+        String seed = "QV" + UUID.randomUUID().toString().substring(0, 8);
+        LocalDate today = LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh"));
+        Home owner = home(seed + "A", today);
+        Home outsider = home(seed + "B", today);
+        String admin = account(seed + "C", "ADMIN", null);
+        var campaign = expect(POST, "/api/admin/fee-campaigns", Map.of(
+                "feeTypeCode", "CONTRIBUTION", "campaignCode", seed, "billingMonth", YearMonth.from(today).toString(),
+                "startsOn", today.toString(), "endsOn", today.plusDays(2).toString()), admin, CREATED);
+        String campaignId = campaign.path("id").asText();
+        String root = "/api/user/billing/demo-contributions";
+        var intent = new java.util.LinkedHashMap<String, Object>(Map.of(
+                "campaignId", campaignId, "householdId", owner.householdId(),
+                "amount", "100000", "requestKey", UUID.randomUUID().toString()));
+        var invalid = new java.util.LinkedHashMap<>(intent);
+        invalid.put("amount", "1.5");
+        assertThat(expect(GET, root, null, owner.token(), OK).path("enabled").asBoolean()).isTrue();
+        expect(POST, root, invalid, owner.token(), BAD_REQUEST);
+        expect(POST, root, intent, outsider.token(), FORBIDDEN);
+        var qr = expect(POST, root, intent, owner.token(), OK);
+        assertThat(qr.path("campaignName").asText()).isEqualTo(campaign.path("name").asText());
+        String path = "/api/user/billing/demo-payments/" + qr.path("token").asText();
+        String retryPath = "/api/user/billing/demo-payments/" + expect(POST, root, intent, owner.token(), OK).path("token").asText();
+        var summaryPath = "/api/admin/fee-campaigns/" + campaignId + "/contributions";
+        assertThat(expect(GET, summaryPath, null, admin, OK).path("participantCount").asLong()).isZero();
+        expect(POST, path, null, null, UNAUTHORIZED);
+        expect(POST, path, null, outsider.token(), FORBIDDEN);
+        expect(POST, path, null, admin, FORBIDDEN);
+        var first = CompletableFuture.supplyAsync(() -> expect(POST, path, null, owner.token(), OK));
+        var retry = CompletableFuture.supplyAsync(() -> expect(POST, retryPath, null, owner.token(), OK));
+        var result = first.get(20, TimeUnit.SECONDS);
+        assertThat(retry.get(20, TimeUnit.SECONDS)).isEqualTo(result);
+        assertThat(expect(GET, path, null, owner.token(), OK).path("receiptNumber").asText())
+                .isEqualTo(result.path("receiptNumber").asText());
+        assertThat(expect(GET, path + "/status", null, owner.token(), OK).path("status").asText()).isEqualTo("PAID");
+        var summary = expect(GET, summaryPath, null, admin, OK);
+        assertThat(summary.path("totalContributed").asLong()).isEqualTo(100000);
+        assertThat(summary.path("successfulPaymentCount").asLong()).isEqualTo(1);
+        assertThat(debt(owner, admin)).isZero();
+        var statistics = expect(GET, "/api/admin/fee-statistics?householdId=" + owner.householdId(), null, admin, OK);
+        assertThat(statistics.path("totalReceivable").asLong()).isZero();
+        assertThat(statistics.path("verifiedCollected").asLong()).isEqualTo(100000);
+        assertThat(expect(GET, "/api/user/billing/overview", null, owner.token(), OK).path("payments"))
+                .singleElement().satisfies(payment -> {
+                    assertThat(payment.path("amount").asLong()).isEqualTo(100000);
+                    assertThat(payment.path("invoiceId").isNull()).isTrue();
+                });
+
+        intent.put("amount", "150000");
+        expect(POST, root, intent, owner.token(), CONFLICT);
+        intent.put("requestKey", UUID.randomUUID().toString());
+        String pending = "/api/user/billing/demo-payments/" + expect(POST, root, intent, owner.token(), OK).path("token").asText();
+        expect(POST, "/api/admin/fee-campaigns/" + campaignId + "/status", Map.of("status", "CLOSED"), admin, OK);
+        expect(POST, pending, null, owner.token(), CONFLICT);
+        expect(POST, root, intent, owner.token(), CONFLICT);
+        assertThat(expect(POST, path, null, owner.token(), OK)).isEqualTo(result);
+        assertThat(expect(GET, summaryPath, null, admin, OK).path("totalContributed").asLong()).isEqualTo(100000);
+    }
 
     @Test
     void generatesLinkQrAndSettlesExactlyOnceForTheAuthorizedResident() throws Exception {

@@ -26,7 +26,7 @@ function DemoPayment({ token }) {
     fetchDemoInvoice(token, request.signal)
       .then((data) => { if (!request.signal.aborted) setInvoice(data); })
       .catch((failure) => {
-        if (!request.signal.aborted) setError(extractApiError(failure, 'Không tải được hóa đơn mô phỏng.'));
+        if (!request.signal.aborted) setError(extractApiError(failure, 'Không tải được giao dịch.'));
       });
     return () => request.abort();
   }, [token]);
@@ -39,20 +39,24 @@ function DemoPayment({ token }) {
     try {
       setReceipt(await confirmDemoInvoice(token));
     } catch (failure) {
-      setError(extractApiError(failure, 'Không thể xác nhận thanh toán mô phỏng.'));
+      setError(extractApiError(failure, 'Không thể xác nhận thanh toán.'));
     } finally {
       confirming.current = false;
       setBusy(false);
     }
   }
 
+  const contribution = Boolean(invoice?.campaignName);
+  const receiptNumber = receipt?.receiptNumber || invoice?.receiptNumber;
   const details = invoice ? [
-    ['Mã hóa đơn', invoice.invoiceNumber],
+    [contribution ? 'Mã đợt thu' : 'Mã hóa đơn', invoice.invoiceNumber],
     ['Mã căn hộ', invoice.apartmentNumber || '—'],
     ['Kỳ thanh toán', invoice.billingPeriods.map(formatPeriod).join(', ') || '—'],
     ['Nội dung thanh toán', invoice.description],
     ['Tổng số tiền', formatVnd(invoice.amount)],
-    ['Trạng thái hóa đơn', <EnumBadge value={receipt?.status || invoice.status} />],
+    ['Trạng thái', <EnumBadge value={receiptNumber ? 'PAID' : invoice.status} label={contribution ? ({
+      ISSUED: 'Chờ xác nhận', PAID: 'Đã ghi nhận', CANCELLED: 'Đợt đã ngừng nhận đóng góp',
+    })[receiptNumber ? 'PAID' : invoice.status] : undefined} />],
   ] : [];
 
   return <Box as="main" maxW="md" mx="auto" p={{ base: 5, md: 8 }} mt={{ base: 4, md: 12 }}>
@@ -60,9 +64,9 @@ function DemoPayment({ token }) {
       <HorizonLogo role="img" aria-label="BlueMoon" w="160px" h="30px" alignSelf="center" />
       <Alert status="warning"><AlertIcon />Thanh toán mô phỏng — Không phát sinh giao dịch ngân hàng thật</Alert>
       {error && <Alert status="error"><AlertIcon />{error}</Alert>}
-      {!invoice && !error && <Spinner label="Đang tải hóa đơn" />}
+      {!invoice && !error && <Spinner label="Đang tải giao dịch" />}
       {invoice && <>
-        {receipt && <Heading size="md">Kết quả thanh toán</Heading>}
+        {receiptNumber && <Heading size="md">{contribution ? 'Đã ghi nhận đóng góp' : 'Kết quả thanh toán'}</Heading>}
         <Stack as="dl" spacing={3} borderWidth={1} borderRadius="lg" p={4} m={0}>
           {details.map(([label, value]) => (
             <Box key={label}>
@@ -71,11 +75,12 @@ function DemoPayment({ token }) {
             </Box>
           ))}
         </Stack>
-        {receipt && <Alert status="success"><AlertIcon />Biên nhận {receipt.receiptNumber}</Alert>}
-        {!receipt && invoice.status === 'ISSUED' &&
-          <Button colorScheme="blue" isLoading={busy} onClick={confirm}>Xác nhận chuyển tiền</Button>}
+        {receiptNumber && <Alert status="success"><AlertIcon />Biên nhận {receiptNumber}</Alert>}
+        {!receiptNumber && invoice.status === 'ISSUED' &&
+          <Button colorScheme="blue" isLoading={busy} onClick={confirm}>{contribution ? 'Xác nhận đóng góp mô phỏng' : 'Xác nhận chuyển tiền'}</Button>}
       </>}
-      {receipt && <Button as={Link} to="/user/payment" variant="outline">Về danh sách hóa đơn</Button>}
+      {receiptNumber && <Button as={Link} to="/user/payment" variant="outline">
+        {contribution ? 'Về cổng thanh toán' : 'Về danh sách hóa đơn'}</Button>}
     </Stack>
   </Box>;
 }

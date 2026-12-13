@@ -23,7 +23,7 @@ class DemoQrSettingsTests {
                 "jdbc:mysql://localhost:3307/bluemoon_db", "bluemoon_app");
         var jdbc = mock(JdbcTemplate.class);
         var ledger = mock(PaymentLedgerService.class);
-        var demo = new DemoQrPaymentService(normal, jdbc, null, null, ledger, null);
+        var demo = new DemoQrPaymentService(normal, jdbc, null, null, ledger, null, null, null);
         assertThat(normal.enabled()).isFalse();
         assertThatThrownBy(() -> demo.confirm(null, "unused"))
                 .isInstanceOfSatisfying(ResponseStatusException.class, e -> assertThat(e.getStatusCode()).isEqualTo(NOT_FOUND));
@@ -56,7 +56,7 @@ class DemoQrSettingsTests {
         var jdbc = mock(JdbcTemplate.class);
         var ledger = mock(PaymentLedgerService.class);
         when(jdbc.queryForObject("SELECT DATABASE()", String.class)).thenReturn("bluemoon_db");
-        var demo = new DemoQrPaymentService(settings, jdbc, null, null, ledger, null);
+        var demo = new DemoQrPaymentService(settings, jdbc, null, null, ledger, null, null, null);
         assertThatThrownBy(() -> demo.confirm(null, "unused"))
                 .isInstanceOfSatisfying(ResponseStatusException.class,
                         e -> assertThat(e.getStatusCode()).isEqualTo(SERVICE_UNAVAILABLE));
@@ -75,7 +75,7 @@ class DemoQrSettingsTests {
         when(jdbc.queryForObject("SELECT DATABASE()", String.class)).thenReturn("bluemoon_db");
         when(jdbc.queryForObject(anyString(), eq(Boolean.class), eq(PaymentLedgerService.DEMO_PROVIDER))).thenReturn(true);
         var ledger = mock(PaymentLedgerService.class);
-        var demo = new DemoQrPaymentService(settings, jdbc, null, null, ledger, null);
+        var demo = new DemoQrPaymentService(settings, jdbc, null, null, ledger, null, null, null);
         assertThatThrownBy(() -> demo.confirm(null, "unused"))
                 .isInstanceOfSatisfying(ResponseStatusException.class,
                         e -> assertThat(e.getStatusCode()).isEqualTo(SERVICE_UNAVAILABLE));

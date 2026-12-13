@@ -120,7 +120,7 @@ class FeeTypeAndCampaignServiceTests {
         );
 
         assertThat(summary.id()).isEqualTo(15L);
-        assertThat(summary.status()).isEqualTo(FeeCampaignStatus.DRAFT);
+        assertThat(summary.status()).isEqualTo(FeeCampaignStatus.OPEN);
         assertThat(summary.billingMonth()).isEqualTo(YearMonth.of(2026, 12));
         assertThat(summary.unitPrice()).isEqualByComparingTo("10000");
 
