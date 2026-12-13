@@ -1,5 +1,5 @@
 import {
-  Children, cloneElement, createContext, forwardRef, isValidElement, useCallback,
+  Children, Fragment, createContext, forwardRef, isValidElement, useCallback,
   useContext, useId, useLayoutEffect, useState,
 } from 'react';
 import { createPortal } from 'react-dom';
@@ -279,9 +279,13 @@ export function Tabs({ index, defaultIndex = 0, onChange, isLazy, children, ...p
     <lazyTabs.Provider value={Boolean(isLazy)}><div className="bm-tabs">{children}</div></lazyTabs.Provider>
   </UITabs>;
 }
+function tabChildren(children) {
+  return Children.toArray(children).filter(isValidElement).flatMap((child) =>
+    child.type === Fragment ? tabChildren(child.props.children) : [child]);
+}
 function indexed(children) {
-  return Children.toArray(children).filter(isValidElement).map((child, index) =>
-    <tabsIndex.Provider key={child.key ?? index} value={index}>{cloneElement(child)}</tabsIndex.Provider>);
+  return tabChildren(children).map((child, index) =>
+    <tabsIndex.Provider key={index} value={index}>{child}</tabsIndex.Provider>);
 }
 export const TabList = ({ children, ...props }) => <TabsList {...viewProps(props)} className="bm-tabs-list">{indexed(children)}</TabsList>;
 export const TabPanels = ({ children, ...props }) => <Box {...props}>{indexed(children)}</Box>;

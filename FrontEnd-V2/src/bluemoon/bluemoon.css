@@ -342,3 +342,9 @@ body { font-size: .875rem; line-height: 1.55; -webkit-font-smoothing: antialiase
   [data-report-print] .bm-table-scroll { overflow: visible !important; }
   [data-report-print] .bm-table { min-width: 0 !important; }
 }
+.bm-billing-table { display: none; overflow-x: auto; }
+.bm-billing-cards { display: grid; gap: .75rem; }
+@media (min-width: 768px) {
+  .bm-billing-table { display: block; }
+  .bm-billing-cards { display: none; }
+}

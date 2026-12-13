@@ -74,7 +74,7 @@ export default function UtilityChargeDialog({ charge, households, month, onClose
       if (!provider && !reference && amount === '') return;
       if (!provider) errors[`${type}:providerName`] = 'Vui lòng nhập nhà cung cấp.';
       if (!reference) errors[`${type}:providerNoticeRef`] = 'Vui lòng nhập mã thông báo.';
-      if (amount === '' || Number(amount) <= 0) errors[`${type}:reportedAmount`] = 'Số tiền phải lớn hơn 0.';
+      if (!/^\d{1,15}$/.test(amount)) errors[`${type}:reportedAmount`] = 'Nhập số tiền VND nguyên từ 0 đến 999.999.999.999.999.';
       else selected.push(type);
     });
     if (Object.keys(errors).length) { setRowErrors(errors); return; }
@@ -150,7 +150,7 @@ function NoticeFields({ type, notice, onChange, disabled, exists = false, errors
       <FormControl key={name} isDisabled={disabled} isInvalid={Boolean(errors[`${type}:${name}`])}>
         <FormLabel htmlFor={`utility-${type}-${name}`}>{label}</FormLabel>
         <Input id={`utility-${type}-${name}`} name={name} type={inputType} maxLength={name === 'reportedAmount' ? undefined : 120}
-          min={inputType === 'number' ? 1 : undefined} max={inputType === 'number' ? 999999999999999 : undefined}
+          min={inputType === 'number' ? 0 : undefined} max={inputType === 'number' ? 999999999999999 : undefined}
           step={inputType === 'number' ? 1 : undefined} value={notice[name]} onChange={(event) => onChange(type, event)} />
         <FormErrorMessage>{errors[`${type}:${name}`]}</FormErrorMessage>
       </FormControl>

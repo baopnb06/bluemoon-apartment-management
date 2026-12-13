@@ -28,7 +28,7 @@ export default function VietQrModal({ qr, error, onRetry, onClose, retrying }) {
   }
 
   return (
-    <Modal isOpen onClose={onClose} size={{ base: 'full', sm: 'lg' }} scrollBehavior="inside">
+    <Modal isOpen onClose={onClose} size="lg" scrollBehavior="inside">
       <ModalOverlay />
       <ModalContent>
         <ModalHeader pr="12">Thanh toán QR</ModalHeader>
@@ -41,7 +41,7 @@ export default function VietQrModal({ qr, error, onRetry, onClose, retrying }) {
           </Stack>}
           {qr && <Stack spacing="4">
             <Text fontWeight="semibold" overflowWrap="anywhere">{qr.campaignName ? `Đóng góp cho ${qr.campaignName} · ${qr.invoiceNumber}` : `Hóa đơn ${qr.invoiceNumber}`}</Text>
-            {imageUrl && <Image src={imageUrl} alt={demo ? 'Mã QR mở thanh toán mô phỏng' : 'Mã VietQR chuyển khoản hóa đơn'} boxSize="230px"
+            {imageUrl && <Image src={imageUrl} alt={demo ? 'Mã QR mở thanh toán mô phỏng' : 'Mã VietQR chuyển khoản hóa đơn'} w="230px" aspectRatio="1"
               maxW="100%" objectFit="contain" alignSelf="center" />}
             {demo ? <>
               <Alert status="warning"><AlertIcon />{demoWarning}</Alert>
@@ -65,7 +65,7 @@ export default function VietQrModal({ qr, error, onRetry, onClose, retrying }) {
         </ModalBody>
         <ModalFooter>
           <Stack direction={{ base: 'column', sm: 'row' }} gap="2">
-            {demo && <Button as="a" href={qr.paymentUrl} colorScheme="blue">Mở thanh toán mô phỏng</Button>}
+            {demo && <Button as="a" href={qr.paymentUrl} target="_blank" rel="noopener noreferrer" colorScheme="blue">Mở thanh toán mô phỏng</Button>}
             {qr && !demo && <Button variant="outline" onClick={() => copy(details.map(([label, value]) => `${label}: ${value}`).join('\n'))}>
               Sao chép tất cả
             </Button>}

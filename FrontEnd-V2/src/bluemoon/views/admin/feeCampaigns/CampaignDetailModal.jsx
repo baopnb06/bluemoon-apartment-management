@@ -45,7 +45,7 @@ import {
   getFeeCampaignParticipantOptions,
 } from '@/bluemoon/views/admin/feeCampaigns/feeCampaignApi';
 
-import { EnumBadge, formatVnd } from '@/bluemoon/utils/formatters';
+import { EnumBadge, formatDay, formatVnd } from '@/bluemoon/utils/formatters';
 const PAYMENT_LABEL = {
   UNPAID: 'Đang chờ',
   PAID: 'Đã đóng',
@@ -156,6 +156,9 @@ export default function CampaignDetailModal({ isOpen, onClose, campaignId }) {
   const campaign = detail?.campaign;
   const bills = detail?.bills || [];
   const participants = contributions?.participants || [];
+  const contributedHouseholds = new Set(participants
+    .filter((participant) => participant.contributionStatus === 'PAID')
+    .map((participant) => String(participant.householdId))).size;
   const target = Number(contributions?.targetAmount || 0);
   const contributed = Number(contributions?.totalContributed || 0);
   const progress = target > 0 ? Math.min((contributed / target) * 100, 100) : null;
@@ -193,8 +196,8 @@ export default function CampaignDetailModal({ isOpen, onClose, campaignId }) {
                 <Box><Text fontSize="xs" color="gray.500">Tên đợt thu</Text><Text fontWeight="600">{campaign.name}</Text></Box>
                 <Box><Text fontSize="xs" color="gray.500">Loại phí / Cách tính</Text><Text fontWeight="600">{campaign.feeTypeName} · <EnumBadge value={campaign.calculationBasis} /></Text></Box>
                 <Box><Text fontSize="xs" color="gray.500">Trạng thái</Text><EnumBadge value={campaign.status} /></Box>
-                <Box><Text fontSize="xs" color="gray.500">Thời gian</Text><Text>{campaign.startsOn} – {campaign.endsOn}</Text></Box>
-                <Box><Text fontSize="xs" color="gray.500">Hạn đóng góp</Text><Text>{campaign.dueDate || 'Không đặt hạn'}</Text></Box>
+                <Box><Text fontSize="xs" color="gray.500">Thời gian</Text><Text>{formatDay(campaign.startsOn)} – {formatDay(campaign.endsOn)}</Text></Box>
+                <Box><Text fontSize="xs" color="gray.500">Hạn thu</Text><Text>{campaign.dueDate ? formatDay(campaign.dueDate) : 'Không đặt hạn'}</Text></Box>
                 {campaign.obligation === 'VOLUNTARY' ? (
                   <Box><Text fontSize="xs" color="gray.500">Mục tiêu (tùy chọn)</Text><Text fontWeight="600">{formatVnd(campaign.targetAmount)}</Text></Box>
                 ) : (
@@ -206,10 +209,10 @@ export default function CampaignDetailModal({ isOpen, onClose, campaignId }) {
                 <>
                   <Alert status="info" borderRadius="md" mb={4}>
                     <AlertIcon />
-                    Tổng đóng góp tính theo các giao dịch thành công.
+                    Cư dân của hộ đủ điều kiện có thể tự nhập số tiền và tạo QR Demo khi đợt đang mở. Thống kê tính theo giao dịch thành công.
                   </Alert>
                   <SimpleGrid columns={{ base: 1, md: 3 }} spacing={3} mb={4}>
-                    <Box><Text color="gray.500" fontSize="sm">Hộ tham gia</Text><Text fontWeight="700">{contributions?.participantCount ?? 0}</Text></Box>
+                    <Box><Text color="gray.500" fontSize="sm">Hộ đã đóng góp</Text><Text fontWeight="700">{contributions ? contributedHouseholds : '—'}</Text></Box>
                     <Box><Text color="gray.500" fontSize="sm">Đã góp hợp lệ</Text><Text fontWeight="700">{formatVnd(contributions?.totalContributed)}</Text></Box>
                     <Box><Text color="gray.500" fontSize="sm">Thành công / thất bại / hoàn tiền</Text><Text fontWeight="700">{contributions?.successfulPaymentCount ?? 0} / {contributions?.failedPaymentCount ?? 0} / {contributions?.refundedPaymentCount ?? 0}</Text></Box>
                   </SimpleGrid>
@@ -222,7 +225,7 @@ export default function CampaignDetailModal({ isOpen, onClose, campaignId }) {
                           <Button variant="outline" minW="360px" justifyContent="space-between">
                             {selectedHouseholdIds.length > 0
                               ? `Đã chọn ${selectedHouseholdIds.length} hộ`
-                              : 'Chọn hộ tự nguyện tham gia'}
+                              : 'Chọn hộ để ghi nhận tiền mặt'}
                           </Button>
                         </PopoverTrigger>
                         <PopoverContent minW="420px">

@@ -14,11 +14,14 @@ export const extractApiError = (error, fallback = 'Không thể tải dữ liệ
   return fallback;
 };
 
-export const fetchResidentBillingOverview = async (householdId) => {
+export const fetchResidentBillingOverview = async (householdId, signal) => {
   const params = householdId ? { householdId } : {};
-  const response = await api.get('/user/billing/overview', { params });
+  const response = await api.get('/user/billing/overview', { params, signal });
   return response.data;
 };
+
+export const fetchResidentInvoice = async (id, signal) =>
+  (await api.get(`/user/billing/invoices/${encodeURIComponent(id)}`, { signal })).data;
 
 export const fetchInvoiceQr = async (invoiceId, signal) => {
   const response = await api.get(`/user/billing/invoices/${encodeURIComponent(invoiceId)}/qr`, { signal });

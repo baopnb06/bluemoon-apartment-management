@@ -42,7 +42,7 @@ import FeeCampaignModal from '@/bluemoon/views/admin/feeCampaigns/FeeCampaignMod
 import CreateCampaignDialog from '@/bluemoon/views/admin/feeCampaigns/CreateCampaignDialog';
 import CampaignDetailModal from '@/bluemoon/views/admin/feeCampaigns/CampaignDetailModal';
 import CampaignPreviewModal from '@/bluemoon/views/admin/feeCampaigns/CampaignPreviewModal';
-import { EnumBadge, formatVnd } from '@/bluemoon/utils/formatters';
+import { EnumBadge, formatDay, formatPeriod, formatVnd } from '@/bluemoon/utils/formatters';
 
 const statusLabels = { DRAFT: 'Bản nháp', OPEN: 'Đang mở', CLOSED: 'Đã đóng', CANCELLED: 'Đã hủy' };
 
@@ -297,12 +297,12 @@ export default function FeeCampaignManagement() {
                           <Td fontWeight="600" whiteSpace="nowrap">{campaign.campaignCode}</Td>
                           <Td>{campaign.name}</Td>
                           <Td><EnumBadge value={campaign.feeTypeCode} label={feeTypeNames.get(campaign.feeTypeCode)} /></Td>
-                          <Td whiteSpace="nowrap">{campaign.billingMonth}</Td>
-                          <Td whiteSpace="nowrap">{campaign.dueDate || '—'}</Td>
+                          <Td whiteSpace="nowrap">{formatPeriod(campaign.billingMonth)}</Td>
+                          <Td whiteSpace="nowrap">{formatDay(campaign.dueDate)}</Td>
                           <Td isNumeric whiteSpace="nowrap">{formatVnd(campaign.unitPrice)}</Td>
                           <Td isNumeric whiteSpace="nowrap">
                             {campaign.obligation === 'VOLUNTARY'
-                              ? `${campaign.billCount} hộ tham gia`
+                              ? 'Xem số hộ đã góp trong chi tiết'
                               : `${campaign.billCount} khoản thu (${formatVnd(campaign.totalAmountDue)})`}
                           </Td>
                           <Td>
@@ -356,7 +356,7 @@ export default function FeeCampaignManagement() {
                               )}
                               {!internal && campaign.status === 'OPEN' && (
                                 <>
-                                  {['MOTORBIKE_PARKING', 'CAR_PARKING'].includes(campaign.feeTypeCode) && (
+                                  {campaign.calculationBasis === 'VEHICLE_COUNT' && (
                                     <Button as={Link} to={`/admin/parking?tab=fees&month=${campaign.billingMonth}`} size="xs" colorScheme="brand">
                                       Tính và phát hành phí xe
                                     </Button>
