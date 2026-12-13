@@ -2,9 +2,7 @@ package com.example.demo;
 
 import com.example.demo.enums.VehicleType;
 import com.example.demo.repository.BillRepository;
-import com.example.demo.repository.FeeCampaignRepository;
 import com.example.demo.repository.VehicleRepository;
-import com.example.demo.service.BillIssuanceService;
 import com.example.demo.service.JwtService;
 import com.example.demo.service.ParkingFeeService;
 import com.example.demo.service.VehicleService;
@@ -29,6 +27,7 @@ import java.time.YearMonth;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
@@ -41,7 +40,6 @@ import static com.example.demo.TestTokens.tokenFor;
 import static com.example.demo.enums.VehicleType.CAR;
 import static com.example.demo.enums.VehicleType.MOTORBIKE;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.http.HttpMethod.GET;
 import static org.springframework.http.HttpMethod.POST;
@@ -50,9 +48,7 @@ import static org.springframework.http.HttpStatus.CONFLICT;
 import static org.springframework.http.HttpStatus.FORBIDDEN;
 import static org.springframework.http.HttpStatus.OK;
 
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
-        "app.parking-fees.motorbike-unit-price=70000", "app.parking-fees.car-unit-price=1200000"
-})
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class ParkingFeeHttpTests {
     private static final String FEES = "/api/admin/parking-fees";
     private static final YearMonth MONTH = YearMonth.of(2019, 6);
@@ -67,9 +63,7 @@ class ParkingFeeHttpTests {
     @Autowired private VehicleRepository vehicles;
     @Autowired private VehicleService registrations;
     @Autowired private ParkingFeeService parkingFees;
-    @Autowired private FeeCampaignRepository campaigns;
     @Autowired private BillRepository bills;
-    @Autowired private BillIssuanceService issuance;
 
     private final String prefix = "PF" + UUID.randomUUID().toString().substring(0, 8).toUpperCase(Locale.ROOT);
     private final List<Long> apartments = new ArrayList<>();
@@ -81,9 +75,10 @@ class ParkingFeeHttpTests {
     void cleanup() {
         residents.forEach(id -> jdbc.update("DELETE FROM notifications WHERE resident_id=?", id));
         households.forEach(id -> jdbc.update("DELETE FROM memberships WHERE household_id=?", id));
-        jdbc.update("DELETE FROM users WHERE name IN (?,?)", prefix + "-ADMIN", prefix + "-USER");
         for (long id : households) {
+            jdbc.update("DELETE FROM payments WHERE invoice_id IN (SELECT id FROM invoices WHERE household_id=?)", id);
             jdbc.update("DELETE FROM bills WHERE household_id=?", id);
+            jdbc.update("DELETE FROM invoices WHERE household_id=?", id);
             jdbc.update("DELETE FROM parking_rentals WHERE household_id=?", id);
             jdbc.update("DELETE FROM vehicles WHERE household_id=?", id);
             jdbc.update("DELETE FROM households WHERE id=?", id);
@@ -91,7 +86,171 @@ class ParkingFeeHttpTests {
         lots.forEach(id -> jdbc.update("DELETE FROM parking_lots WHERE id=?", id));
         apartments.forEach(id -> jdbc.update("DELETE FROM apartments WHERE id=?", id));
         jdbc.update("DELETE FROM fee_campaigns WHERE campaign_code LIKE ?", prefix + "%");
+        jdbc.update("DELETE FROM users WHERE name IN (?,?)", prefix + "-ADMIN", prefix + "-USER");
         residents.forEach(id -> jdbc.update("DELETE FROM residents WHERE id=?", id));
+    }
+
+    @Test
+    void reproducesDecemberInvoiceEligibilityBeforeAndAfterIssuance() throws Exception {
+        YearMonth december = YearMonth.of(2026, 12);
+        YearMonth january = december.plusMonths(1);
+        LocalDate first = december.atDay(1);
+        long early = household("EARLY", first.minusMonths(1), null);
+        long late = household("LATE", first.minusMonths(1), null);
+        vehicle(early, "EARLY", MOTORBIKE, first, null);
+        vehicle(late, "LATE", MOTORBIKE, first.plusDays(14), null);
+        long campaign = campaign("MOTORBIKE_PARKING", "OPEN", "70000", first);
+        String admin = token("ADMIN");
+
+        String available = "/api/admin/invoices/available-bills?billingMonth=" + december + "&householdId=";
+        assertThat(read(call(GET, available + early, admin))).as("PK18: đợt mở chưa phát hành").isEmpty();
+        var preview = read(call(GET, FEES + "/preview?month=" + december, admin));
+        assertThat(preview.path("cutoffDate").asText()).isEqualTo("2026-12-01");
+        assertRow(preview, early, 1, 0, "70000", "0", "70000");
+        assertThat(preview.path("households").findValuesAsText("householdId")).as("PK04")
+                .doesNotContain(Long.toString(late));
+        var issued = read(request(POST, FEES + "/issue?month=" + december,
+                Map.of("confirmationToken", preview.path("confirmationToken").asText()), admin));
+        assertThat(issued.path("created").asInt()).isEqualTo(1);
+        long billId = bills.findByCampaignIdAndHouseholdId(campaign, early).orElseThrow().getId();
+        assertThat(read(call(GET, available + early, admin)).findValuesAsText("id"))
+                .as("PK17: khoản đã phát hành").containsExactly(Long.toString(billId));
+        assertThat(read(call(GET, available + late, admin))).isEmpty();
+        assertRow(read(call(GET, FEES + "/preview?month=" + january, admin)), late, 1, 0, "70000", "0", "70000");
+    }
+
+    @Test
+    void decemberAndJanuaryRegistrationCutoffMatrix() throws Exception {
+        YearMonth december = YearMonth.of(2026, 12);
+        YearMonth january = december.plusMonths(1);
+        LocalDate first = december.atDay(1);
+        String admin = token("ADMIN");
+        String campaignEndpoint = "/api/admin/fee-campaigns";
+        var bikes = campaignRequest("MOTORBIKE_PARKING", december, december.atEndOfMonth());
+        var cars = campaignRequest("CAR_PARKING", december, december.atEndOfMonth());
+        var badPrice = new LinkedHashMap<>(bikes);
+        badPrice.put("unitPrice", 1);
+        assertThat(request(POST, campaignEndpoint, badPrice, admin).getStatusCode()).as("PK14 đơn lẻ").isEqualTo(BAD_REQUEST);
+        assertThat(request(POST, campaignEndpoint + "/batch", Map.of("items", List.of(cars, badPrice)), admin)
+                .getStatusCode().value()).as("PK14 hàng loạt").isEqualTo(422);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM fee_campaigns WHERE campaign_code LIKE ?",
+                Long.class, prefix + "%")).isZero();
+        var campaigns = read(request(POST, campaignEndpoint + "/batch", Map.of("items", List.of(bikes, cars)), admin));
+        assertThat(campaigns.findValuesAsText("unitPrice")).containsExactly("70000", "1200000");
+        assertThat(campaigns.findValuesAsText("status")).containsExactly("OPEN", "OPEN");
+        long decemberBike = campaigns.get(0).path("id").asLong();
+        jdbc.update("UPDATE fee_campaigns SET created_at=? WHERE id=?", december.atEndOfMonth().atTime(18, 0), decemberBike);
+        long januaryBike = read(request(POST, campaignEndpoint,
+                campaignRequest("MOTORBIKE_PARKING", january, january.atDay(1)), admin)).path("id").asLong();
+
+        Map<String, Long> homes = new LinkedHashMap<>();
+        for (int code : new int[]{1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 16}) {
+            String key = "PK" + code;
+            homes.put(key, household(key, first.minusMonths(1), null));
+        }
+        vehicle(homes.get("PK1"), "1", MOTORBIKE, first.minusDays(1), null);
+        vehicle(homes.get("PK2"), "2", MOTORBIKE, first, null);
+        vehicle(homes.get("PK3"), "3", MOTORBIKE, first.plusDays(1), null);
+        vehicle(homes.get("PK4"), "4", MOTORBIKE, first.plusDays(14), null);
+        vehicle(homes.get("PK5"), "5", MOTORBIKE, december.atEndOfMonth(), null);
+        vehicle(homes.get("PK7"), "71", MOTORBIKE, first, null);
+        vehicle(homes.get("PK7"), "72", MOTORBIKE, first.minusDays(1), null);
+        vehicle(homes.get("PK8"), "8", CAR, first, null);
+        vehicle(homes.get("PK9"), "91", MOTORBIKE, first, null);
+        vehicle(homes.get("PK9"), "92", MOTORBIKE, first, null);
+        vehicle(homes.get("PK9"), "93", CAR, first, null);
+        vehicle(homes.get("PK10"), "101", MOTORBIKE, first, null);
+        vehicle(homes.get("PK10"), "102", MOTORBIKE, first.plusDays(10), null);
+        vehicle(homes.get("PK11"), "11", MOTORBIKE, first.minusWeeks(2), first.minusDays(1));
+        vehicle(homes.get("PK12"), "12", MOTORBIKE, first, null);
+
+        var decemberPreview = read(call(GET, FEES + "/preview?month=" + december, admin));
+        assertThat(decemberPreview.path("cutoffDate").asText()).as("PK13: tạo cuối tháng")
+                .isEqualTo("2026-12-01");
+        for (String key : List.of("PK1", "PK2", "PK10", "PK12")) {
+            assertRow(decemberPreview, homes.get(key), 1, 0, "70000", "0", "70000");
+        }
+        assertRow(decemberPreview, homes.get("PK7"), 2, 0, "140000", "0", "140000");
+        assertRow(decemberPreview, homes.get("PK8"), 0, 1, "0", "1200000", "1200000");
+        assertRow(decemberPreview, homes.get("PK9"), 2, 1, "140000", "1200000", "1340000");
+        var excluded = List.of("PK3", "PK4", "PK5", "PK11", "PK16");
+        for (String key : excluded) {
+            assertThat(decemberPreview.path("households").findValuesAsText("householdId"))
+                    .as(key).doesNotContain(homes.get(key).toString());
+        }
+
+        var issueBody = Map.of("confirmationToken", decemberPreview.path("confirmationToken").asText(), "unitPrice", "1");
+        var firstIssue = read(request(POST, FEES + "/issue?month=" + december, issueBody, admin));
+        assertThat(firstIssue.path("created").asInt()).isEqualTo(8);
+        for (String key : excluded) {
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM bills WHERE household_id=?",
+                    Long.class, homes.get(key))).as(key).isZero();
+        }
+        assertThat(jdbc.queryForObject("SELECT SUM(amount_due) FROM bills WHERE household_id=?",
+                Long.class, homes.get("PK9"))).as("PK09").isEqualTo(1_340_000L);
+        var retry = read(request(POST, FEES + "/issue?month=" + december, issueBody, admin));
+        assertThat(retry.path("created").asInt()).as("PK15").isZero();
+        assertThat(retry.path("existing").asInt()).isEqualTo(8);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM bills WHERE household_id=? OR (campaign_id=? AND amount_due=0)",
+                Long.class, homes.get("PK16"), decemberBike)).as("PK16").isZero();
+        assertSnapshot(homes.get("PK12"), decemberBike, "70000");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM parking_rentals WHERE household_id=?",
+                Long.class, homes.get("PK12"))).as("PK12").isZero();
+
+        var januaryPreview = read(call(GET, FEES + "/preview?month=" + january, admin));
+        assertRow(januaryPreview, homes.get("PK4"), 1, 0, "70000", "0", "70000");
+        read(request(POST, FEES + "/issue?month=" + january,
+                Map.of("confirmationToken", januaryPreview.path("confirmationToken").asText()), admin));
+        assertSnapshot(homes.get("PK4"), januaryBike, "70000");
+    }
+
+    @Test
+    void keepsHistoricalPriceAndSettlesInvoiceAtTheIssuedAmount() throws Exception {
+        YearMonth month = YearMonth.of(2026, 12);
+        LocalDate cutoff = month.atDay(1);
+        long home = household("HISTORY", cutoff.minusMonths(1), null);
+        long payer = resident(home, "HISTORY");
+        vehicle(home, "HISTORY", MOTORBIKE, cutoff, null);
+        long campaign = campaign("MOTORBIKE_PARKING", "OPEN", "81000", cutoff);
+        String billSource = "VEH:" + campaign + ":HOUSEHOLD:" + home;
+        long oldBill = insert("""
+                INSERT INTO bills (apartment_number,bill_type,amount,due_date,description,status,created_at,
+                    household_id,campaign_id,obligation,calculation_basis,quantity,unit_price_snapshot,amount_due,source_key)
+                VALUES (?,'FIXED_COST',81000,?,'Phí gửi xe máy','UNPAID',CURRENT_TIMESTAMP,
+                    ?,?,'MANDATORY','VEHICLE_COUNT',1,81000,81000,?)
+                """, prefix + "HISTORY", cutoff.plusMonths(1), home, campaign, billSource);
+        String admin = token("ADMIN");
+        var preview = read(call(GET, FEES + "/preview?month=" + month, admin));
+        assertRow(preview, home, 1, 0, "70000", "0", "70000");
+        assertThat(preview.path("households").get(0).path("motorbikeBill").path("amountDue").asLong()).as("PK19").isEqualTo(81000);
+        var retry = read(request(POST, FEES + "/issue?month=" + month,
+                Map.of("confirmationToken", preview.path("confirmationToken").asText()), admin));
+        assertThat(retry.path("existing").asInt()).isEqualTo(1);
+        assertSnapshot(home, campaign, "81000");
+
+        String reportUrl = "/api/admin/fee-statistics?householdId=" + home;
+        assertThat(read(call(GET, reportUrl, admin)).path("mandatoryDebt").asLong()).isEqualTo(81000);
+        String invoices = "/api/admin/invoices";
+        var invoice = read(request(POST, invoices, Map.of("householdId", home, "apartmentId", apartments.get(0),
+                "billIds", List.of(oldBill), "idempotencyKey", prefix + "-invoice"), admin));
+        assertThat(invoice.path("totalAmount").asLong()).isEqualTo(81000);
+        String invoicePath = invoices + "/" + invoice.path("id").asText();
+        read(request(POST, invoicePath + "/issue", null, admin));
+        read(request(POST, "/api/admin/payments", Map.of("invoiceId", invoice.path("id").asText(),
+                "payerResidentId", payer, "amount", 81000, "method", "CASH", "channel", "CASH",
+                "idempotencyKey", prefix + "-payment"), admin));
+        assertThat(read(call(GET, invoicePath, admin)).path("status").asText()).as("PK20").isEqualTo("PAID");
+        assertThat(bills.findById(oldBill).orElseThrow().getStatus().name()).isEqualTo("PAID");
+        var report = read(call(GET, reportUrl, admin));
+        assertThat(report.path("mandatoryDebt").asLong()).isZero();
+        assertThat(report.path("verifiedCollected").asLong()).isEqualTo(81000);
+        assertThat(report.path("totalReceivable").asLong()).isEqualTo(81000);
+        assertSnapshot(home, campaign, "81000");
+    }
+
+    private Map<String, Object> campaignRequest(String code, YearMonth month, LocalDate start) {
+        return Map.of("feeTypeCode", code, "campaignCode", prefix + code + month, "billingMonth", month.toString(),
+                "startsOn", start.toString(), "endsOn", month.atEndOfMonth().toString(), "dueDate", month.atEndOfMonth().toString());
     }
 
     @Test
@@ -125,7 +284,7 @@ class ParkingFeeHttpTests {
         assertThat(issue(result, admin).path("rejected").asInt()).isEqualTo(4);
         assertThat(billCount()).isEqualTo(billsBefore);
         assertThat(result.path("issuance").path("enabled").asBoolean(true)).isFalse();
-        assertThat(result.path("issuance").path("reason").asText()).contains("FEE-01");
+        assertThat(result.path("issuance").path("reason").asText()).contains("tạo hoặc mở đợt thu");
         assertRate(result.path("motorbikeRate"), "MOTORBIKE_PARKING", "70000");
         assertRate(result.path("carRate"), "CAR_PARKING", "1200000");
         assertRow(result, bikeHome, 1, 0, "70000", "0", "70000");
@@ -193,22 +352,6 @@ class ParkingFeeHttpTests {
     }
 
     @Test
-    void usesChangedUnitPricesAndRejectsInvalidVndConfiguration() {
-        long home = household("MIX", BEFORE, null);
-        park(home, "1", MOTORBIKE, BEFORE, null);
-        park(home, "2", CAR, BEFORE, null);
-        var repriced = new ParkingFeeService(vehicles, campaigns, bills, issuance,
-                new BigDecimal("81000"), new BigDecimal("1300400.0")).preview(MONTH);
-        assertThat(repriced.summary().totalAmount()).isEqualByComparingTo("1381400");
-        assertThat(repriced.households().get(0).carAmount()).isEqualByComparingTo("1300400");
-        for (String badPrice : List.of("-1", "1.01", "1000000000000000")) {
-            assertThatIllegalArgumentException().isThrownBy(
-                    () -> new ParkingFeeService(vehicles, campaigns, bills, issuance,
-                            new BigDecimal(badPrice), BigDecimal.ONE));
-        }
-    }
-
-    @Test
     void validatesMonthAndRequiresAnActiveAdmin() throws Exception {
         String admin = token("ADMIN");
         String resident = token("USER");
@@ -229,7 +372,7 @@ class ParkingFeeHttpTests {
     }
 
     @Test
-    void issuesBothVehicleTypesUsesCampaignPricesAndKeepsSnapshotsWhenSourceChanges() throws Exception {
+    void issuesBothTypesAtFixedPricesEvenWhenLegacyCampaignPricesDiffer() throws Exception {
         long home = household("BILL", BEFORE, null);
         long residentId = resident(home, "BILL");
         park(home, "1", MOTORBIKE, BEFORE, null);
@@ -238,7 +381,7 @@ class ParkingFeeHttpTests {
         long carCampaign = campaign("CAR_PARKING", "OPEN", "1300400");
         String admin = token("ADMIN");
         JsonNode before = preview(admin);
-        assertRow(before, home, 1, 1, "81000", "1300400", "1381400");
+        assertRow(before, home, 1, 1, "70000", "1200000", "1270000");
         assertThat(before.path("issuance").path("enabled").asBoolean()).isTrue();
         var first = issue(before, admin);
         assertThat(first.path("created").asInt()).isEqualTo(2);
@@ -252,10 +395,10 @@ class ParkingFeeHttpTests {
         assertThat(issue(before, admin).path("existing").asInt()).isEqualTo(2);
         assertThat(notificationCount(residentId, bikeBillId)).isEqualTo(1);
         assertThat(notificationCount(residentId, carBillId)).isEqualTo(1);
-        assertSnapshot(home, bikeCampaign, "81000");
-        assertSnapshot(home, carCampaign, "1300400");
+        assertSnapshot(home, bikeCampaign, "70000");
+        assertSnapshot(home, carCampaign, "1200000");
         var row = preview(admin).path("households").get(0);
-        assertThat(row.path("motorbikeBill").path("amountDue").asText()).isEqualTo("81000");
+        assertThat(row.path("motorbikeBill").path("amountDue").asText()).isEqualTo("70000");
         assertThat(row.path("carBill").path("status").asText()).isEqualTo("UNPAID");
 
         park(home, "3", MOTORBIKE, BEFORE, null);
@@ -264,7 +407,7 @@ class ParkingFeeHttpTests {
         assertThat(changed.path("created").asInt()).isZero();
         assertThat(changed.path("existing").asInt()).isEqualTo(1);
         assertThat(changed.path("rejected").asInt()).isEqualTo(1);
-        assertSnapshot(home, bikeCampaign, "81000");
+        assertSnapshot(home, bikeCampaign, "70000");
     }
 
     @Test
@@ -347,9 +490,18 @@ class ParkingFeeHttpTests {
     }
 
     private ResponseEntity<String> call(HttpMethod method, String url, String token) {
+        return request(method, url, null, token);
+    }
+
+    private ResponseEntity<String> request(HttpMethod method, String url, Object body, String token) {
         var headers = new HttpHeaders();
         if (token != null) headers.setBearerAuth(token);
-        return http.exchange(url, method, new HttpEntity<>(headers), String.class);
+        return http.exchange(url, method, new HttpEntity<>(body, headers), String.class);
+    }
+
+    private JsonNode read(ResponseEntity<String> response) throws Exception {
+        assertThat(response.getStatusCode().is2xxSuccessful()).withFailMessage(response.getBody()).isTrue();
+        return json.readTree(response.getBody());
     }
 
     private String token(String role) {

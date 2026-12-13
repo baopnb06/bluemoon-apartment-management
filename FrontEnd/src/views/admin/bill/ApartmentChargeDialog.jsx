@@ -4,6 +4,7 @@ import {
   ModalCloseButton, ModalContent, ModalFooter, ModalHeader, ModalOverlay, Select, Stack, Textarea,
 } from '@chakra-ui/react';
 import api from 'services/apiConfig';
+import { requestKey } from 'utils/requestKey';
 import SearchableSelect, { householdOptions } from 'components/fields/SearchableSelect';
 import { businessToday } from 'views/admin/households/householdDisplay';
 
@@ -68,7 +69,7 @@ export default function ApartmentChargeDialog({ isOpen, onClose, onIssued }) {
       const body = { ...fields, description: fields.description.trim(), apartmentNumber: selected.apartmentNumber };
       const payload = JSON.stringify(body);
       if (pending.current?.payload !== payload) {
-        pending.current = { payload, key: window.crypto.randomUUID() };
+        pending.current = { payload, key: requestKey() };
       }
       const { data } = await api.post('/admin/bills/apartment-charges', {
         ...body, idempotencyKey: pending.current.key,
@@ -80,7 +81,7 @@ export default function ApartmentChargeDialog({ isOpen, onClose, onIssued }) {
     } catch (failure) {
       const problems = failure.response?.data;
       if (problems?.fields) setFieldErrors(problems.fields);
-      else setError(problems?.detail || 'Không thể tạo khoản thu. Hãy thử lại.');
+      setError(problems?.detail || problems?.message || 'Không thể gửi yêu cầu tạo khoản thu. Vui lòng thử lại.');
     } finally {
       saving.current = false;
       setBusy(false);

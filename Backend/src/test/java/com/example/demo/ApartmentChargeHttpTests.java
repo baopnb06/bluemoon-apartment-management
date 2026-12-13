@@ -75,6 +75,63 @@ class ApartmentChargeHttpTests {
     }
 
     @Test
+    void createsAndOpensManualCampaignsAtomicallyAndSeparatesInternalHistory() {
+        String endpoint = "/api/admin/fee-campaigns";
+        String month = "2744-03";
+        Map<String, Object> water = Map.of("feeTypeCode", "WATER", "billingMonth", month,
+                "startsOn", month + "-01", "endsOn", month + "-31", "dueDate", month + "-31");
+        var service = new LinkedHashMap<>(water);
+        service.put("feeTypeCode", "SERVICE");
+        service.put("unitPrice", "10000");
+        var contribution = new LinkedHashMap<>(water);
+        contribution.put("feeTypeCode", "CONTRIBUTION");
+        contribution.put("targetAmount", "123000");
+        contribution.remove("dueDate");
+
+        var types = expect(GET, endpoint + "/manual-types", null, admin, OK).findValuesAsText("code");
+        assertThat(types).contains("WATER", "SERVICE", "CONTRIBUTION")
+                .doesNotContain("UC004_FIXED_COST", "UC004_SERVICE_COST");
+        var internal = new LinkedHashMap<>(water);
+        internal.put("feeTypeCode", "UC004_FIXED_COST");
+        expect(POST, endpoint, internal, admin, CONFLICT);
+
+        try {
+            expect(POST, endpoint + "/batch", Map.of("items", List.of(service, contribution)), a.token(), FORBIDDEN);
+            var single = expect(POST, endpoint, water, admin, CREATED);
+            assertThat(single.path("status").asText()).isEqualTo("OPEN");
+            assertThat(single.path("campaignCode").asText()).isEqualTo("WATER-" + month);
+            assertThat(single.path("name").asText()).isEqualTo(single.path("feeTypeName").asText());
+            expect(POST, endpoint, water, admin, CONFLICT);
+
+            var rejected = expect(POST, endpoint + "/batch", Map.of("items", List.of(service, water)), admin, UNPROCESSABLE_ENTITY);
+            assertThat(rejected.path("detail").asText()).contains("2");
+            assertThat(expect(GET, endpoint + "?billingMonth=" + month, null, admin, OK).path("items")).hasSize(1);
+            var created = expect(POST, endpoint + "/batch", Map.of("items", List.of(service, contribution)), admin, CREATED);
+            assertThat(created.findValuesAsText("status")).containsExactly("OPEN", "OPEN");
+            assertThat(created.get(0).path("unitPrice").asLong()).isEqualTo(10000);
+            assertThat(created.get(1).path("targetAmount").asLong()).isEqualTo(123000);
+            assertThat(created.findValuesAsText("billCount")).containsExactly("0", "0");
+            assertThat(jdbc.queryForObject("""
+                    SELECT COUNT(*) FROM bills b JOIN fee_campaigns c ON c.id=b.campaign_id
+                    WHERE c.billing_month='2744-03-01'
+                    """, Long.class)).isZero();
+        } finally {
+            jdbc.update("DELETE FROM fee_campaigns WHERE campaign_code IN (?,?,?)",
+                    "WATER-" + month, "SERVICE-" + month, "CONTRIBUTION-" + month);
+        }
+
+        var chargeRequest = request();
+        chargeRequest.put("billType", "FIXED_COST");
+        chargeRequest.put("amount", "100000");
+        var charge = expect(POST, ENDPOINT, chargeRequest, admin, CREATED);
+        String campaignId = charge.path("campaignId").asText();
+        assertThat(expect(GET, endpoint + "?internal=false&feeTypeCode=UC004_FIXED_COST", null, admin, OK).path("items")).isEmpty();
+        assertThat(expect(GET, endpoint + "?internal=true&feeTypeCode=UC004_FIXED_COST", null, admin, OK)
+                .path("items").findValuesAsText("id")).contains(campaignId);
+        expect(POST, endpoint + "/" + campaignId + "/status", Map.of("status", "CLOSED"), admin, CONFLICT);
+    }
+
+    @Test
     void validatesRequiredFieldsAmountDateAndTargetAndRejectsResidents() {
         var valid = request();
         expect(POST, ENDPOINT, valid, a.token(), FORBIDDEN);

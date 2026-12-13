@@ -42,8 +42,10 @@ import {
 import Card from 'components/card/Card';
 import { CompactId, EnumBadge, feeTypeLabel, formatArea, formatDateTime, formatDay, formatPeriod, formatVnd } from 'utils/formatters';
 import InvoiceQrModal from './InvoiceQrModal';
+import ContributionQrDialog from './ContributionQrDialog';
 import {
   extractApiError,
+  fetchDemoContributionAvailability,
   fetchResidentBillingOverview,
   markAllResidentNotificationsRead,
   markResidentNotificationRead,
@@ -99,6 +101,23 @@ export default function ResidentBillingPortal({ initialTab = 0, page = 'billing'
   useEffect(() => {
     loadOverview(selectedHouseholdId);
   }, [loadOverview, selectedHouseholdId]);
+
+  const [demoContributions, setDemoContributions] = useState(false);
+  const [qrCampaign, setQrCampaign] = useState(null);
+  useEffect(() => {
+    const request = new AbortController();
+    fetchDemoContributionAvailability(request.signal).then((data) => {
+      if (!request.signal.aborted) setDemoContributions(data.enabled);
+    }).catch(() => {});
+    return () => request.abort();
+  }, []);
+
+  const onContributionSettled = useCallback((status) => {
+    setQrCampaign(null);
+    loadOverview();
+    toast({ title: status === 'PAID' ? 'Đã ghi nhận đóng góp mô phỏng.' : 'Đợt đã ngừng nhận đóng góp.',
+      status: status === 'PAID' ? 'success' : 'warning', isClosable: true });
+  }, [loadOverview, toast]);
 
   const onDemoSettled = useCallback(() => {
     setQrInvoice(null);
@@ -473,6 +492,7 @@ export default function ResidentBillingPortal({ initialTab = 0, page = 'billing'
                             <Th>Thời gian</Th>
                             <Th isNumeric>Mục tiêu (tùy chọn)</Th>
                             <Th>Mô tả</Th>
+                            {demoContributions && households.length > 0 && <Th>Đóng góp</Th>}
                           </Tr>
                         </Thead>
                         <Tbody>
@@ -483,6 +503,9 @@ export default function ResidentBillingPortal({ initialTab = 0, page = 'billing'
                               <Td>{formatDay(c.startsOn)} – {formatDay(c.endsOn)}</Td>
                               <Td isNumeric>{formatVnd(c.targetAmount)}</Td>
                               <Td>{c.description || '—'}</Td>
+                              {demoContributions && households.length > 0 && <Td>
+                                <Button size="sm" colorScheme="blue" onClick={() => setQrCampaign(c)}>Đóng góp qua QR Demo</Button>
+                              </Td>}
                             </Tr>
                           ))}
                         </Tbody>
@@ -596,6 +619,8 @@ export default function ResidentBillingPortal({ initialTab = 0, page = 'billing'
           </ModalFooter>
         </ModalContent>
       </Modal>
+      {qrCampaign && <ContributionQrDialog key={qrCampaign.id} campaign={qrCampaign} households={households}
+        selectedHouseholdId={selectedHouseholdId} onClose={() => setQrCampaign(null)} onSettled={onContributionSettled} />}
       {qrInvoice && <InvoiceQrModal key={qrInvoice.id} invoice={qrInvoice}
         onClose={() => setQrInvoice(null)} onDemoSettled={onDemoSettled} />}
     </Box>

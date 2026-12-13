@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
   AlertIcon,
@@ -20,16 +20,15 @@ import {
   Textarea,
   useToast,
 } from '@chakra-ui/react';
-import { createFeeCampaign, extractApiError, updateFeeCampaign } from './feeCampaignApi';
+import { extractApiError, listManualFeeTypes, updateFeeCampaign } from './feeCampaignApi';
 
 const hasMeaningfulText = (value) => /[\p{L}\p{N}]/u.test(value) && !/[<>]/.test(value);
 
 export default function FeeCampaignModal({ isOpen, onClose, editingCampaign, feeTypes, onSaved }) {
   const toast = useToast();
-  const isEditing = Boolean(editingCampaign);
-  const isDraft = !editingCampaign || editingCampaign.status === 'DRAFT';
+  const isDraft = editingCampaign?.status === 'DRAFT';
   const hasBills = Boolean(editingCampaign && editingCampaign.billCount > 0);
-  const coreLocked = isEditing && (!isDraft || hasBills);
+  const coreLocked = !isDraft || hasBills;
 
   const [feeTypeCode, setFeeTypeCode] = useState('');
   const [campaignCode, setCampaignCode] = useState('');
@@ -42,50 +41,43 @@ export default function FeeCampaignModal({ isOpen, onClose, editingCampaign, fee
   const [targetAmount, setTargetAmount] = useState('');
   const [description, setDescription] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [manualTypes, setManualTypes] = useState([]);
+  const inFlight = useRef(false);
 
-  const availableFeeTypes = useMemo(() => {
-    if (isEditing) return feeTypes;
-    return feeTypes.filter((item) => item.active);
-  }, [feeTypes, isEditing]);
+  const availableFeeTypes = useMemo(() => feeTypes.filter((type) => type.code === editingCampaign?.feeTypeCode
+    || (!coreLocked && manualTypes.some((item) => item.code === type.code))), [feeTypes, editingCampaign, coreLocked, manualTypes]);
 
   const selectedFeeType = useMemo(
     () => feeTypes.find((item) => item.code === feeTypeCode) || null,
     [feeTypes, feeTypeCode]
   );
 
-  const generatedCampaignCode = feeTypeCode && billingMonth ? `${feeTypeCode}-${billingMonth}` : '';
-
   const needsUnitPrice =
     selectedFeeType?.calculationBasis === 'AREA' || selectedFeeType?.calculationBasis === 'VEHICLE_COUNT';
   const isVoluntary = selectedFeeType?.obligation === 'VOLUNTARY';
 
   useEffect(() => {
-    if (!isOpen) return;
-    if (editingCampaign) {
-      setFeeTypeCode(editingCampaign.feeTypeCode || '');
-      setCampaignCode(editingCampaign.campaignCode || '');
-      setName(editingCampaign.name || '');
-      setBillingMonth(editingCampaign.billingMonth || '');
-      setStartsOn(editingCampaign.startsOn || '');
-      setEndsOn(editingCampaign.endsOn || '');
-      setDueDate(editingCampaign.dueDate || '');
-      setUnitPrice(editingCampaign.unitPrice != null ? String(editingCampaign.unitPrice) : '');
-      setTargetAmount(editingCampaign.targetAmount != null ? String(editingCampaign.targetAmount) : '');
-      setDescription(editingCampaign.description || '');
-    } else {
-      const firstActive = feeTypes.find((item) => item.active);
-      setFeeTypeCode(firstActive ? firstActive.code : '');
-      setCampaignCode('');
-      setName('');
-      setBillingMonth('');
-      setStartsOn('');
-      setEndsOn('');
-      setDueDate('');
-      setUnitPrice('');
-      setTargetAmount('');
-      setDescription('');
-    }
-  }, [isOpen, editingCampaign, feeTypes]);
+    if (!isOpen || !editingCampaign) return;
+    setFeeTypeCode(editingCampaign.feeTypeCode || '');
+    setCampaignCode(editingCampaign.campaignCode || '');
+    setName(editingCampaign.name || '');
+    setBillingMonth(editingCampaign.billingMonth || '');
+    setStartsOn(editingCampaign.startsOn || '');
+    setEndsOn(editingCampaign.endsOn || '');
+    setDueDate(editingCampaign.dueDate || '');
+    setUnitPrice(editingCampaign.unitPrice != null ? String(editingCampaign.unitPrice) : '');
+    setTargetAmount(editingCampaign.targetAmount != null ? String(editingCampaign.targetAmount) : '');
+    setDescription(editingCampaign.description || '');
+  }, [isOpen, editingCampaign]);
+
+  useEffect(() => {
+    if (!isOpen || coreLocked) return undefined;
+    const request = new AbortController();
+    listManualFeeTypes(request.signal).then(setManualTypes).catch((error) => {
+      if (!request.signal.aborted) toast({ title: 'Không tải được loại phí', description: extractApiError(error), status: 'error' });
+    });
+    return () => request.abort();
+  }, [isOpen, coreLocked, toast]);
 
   const handleFeeTypeChange = (nextCode) => {
     setFeeTypeCode(nextCode);
@@ -101,6 +93,7 @@ export default function FeeCampaignModal({ isOpen, onClose, editingCampaign, fee
 
   const handleSubmit = async (event) => {
     event.preventDefault();
+    if (inFlight.current) return;
     if (!feeTypeCode || !name.trim() || !billingMonth || !startsOn || !endsOn) {
       toast({
         title: 'Thiếu thông tin bắt buộc.',
@@ -111,7 +104,7 @@ export default function FeeCampaignModal({ isOpen, onClose, editingCampaign, fee
       });
       return;
     }
-    if (!hasMeaningfulText((isEditing ? campaignCode : generatedCampaignCode).trim()) || !hasMeaningfulText(name.trim())
+    if (!hasMeaningfulText(campaignCode.trim()) || !hasMeaningfulText(name.trim())
       || (description.trim() && !hasMeaningfulText(description.trim()))) {
       toast({
         title: 'Nội dung nhập không hợp lệ.',
@@ -123,7 +116,7 @@ export default function FeeCampaignModal({ isOpen, onClose, editingCampaign, fee
     if (!isVoluntary && !dueDate) {
       toast({
         title: 'Thiếu hạn thu.',
-        description: 'Đợt thu bắt buộc phải có hạn thu (dueDate).',
+        description: 'Đợt thu bắt buộc phải có hạn thu.',
         status: 'warning',
         duration: 3500,
         isClosable: true,
@@ -143,7 +136,7 @@ export default function FeeCampaignModal({ isOpen, onClose, editingCampaign, fee
 
     const payload = {
       feeTypeCode,
-      campaignCode: isEditing ? campaignCode.trim() : generatedCampaignCode,
+      campaignCode: campaignCode.trim(),
       name: name.trim(),
       billingMonth,
       startsOn,
@@ -154,15 +147,11 @@ export default function FeeCampaignModal({ isOpen, onClose, editingCampaign, fee
       description: description.trim() || null,
     };
 
+    inFlight.current = true;
     setSubmitting(true);
     try {
-      if (isEditing) {
-        await updateFeeCampaign(editingCampaign.id, payload);
-        toast({ title: 'Đã cập nhật đợt thu.', status: 'success', duration: 2500, isClosable: true });
-      } else {
-        await createFeeCampaign(payload);
-        toast({ title: 'Đã tạo đợt thu ở trạng thái DRAFT.', status: 'success', duration: 2500, isClosable: true });
-      }
+      await updateFeeCampaign(editingCampaign.id, payload);
+      toast({ title: 'Đã cập nhật đợt thu.', status: 'success', duration: 2500, isClosable: true });
       onSaved();
       onClose();
     } catch (error) {
@@ -174,23 +163,24 @@ export default function FeeCampaignModal({ isOpen, onClose, editingCampaign, fee
         isClosable: true,
       });
     } finally {
+      inFlight.current = false;
       setSubmitting(false);
     }
   };
 
+  if (!editingCampaign) return null;
   return (
-    <Modal isOpen={isOpen} onClose={onClose} size="xl">
+    <Modal isOpen={isOpen} onClose={onClose} closeOnEsc={!submitting} closeOnOverlayClick={!submitting} size="xl">
       <ModalOverlay />
       <ModalContent as="form" onSubmit={handleSubmit}>
-        <ModalHeader>{isEditing ? `Chỉnh sửa đợt thu #${editingCampaign.campaignCode}` : 'Tạo đợt thu mới'}</ModalHeader>
-        <ModalCloseButton />
+        <ModalHeader>Chỉnh sửa đợt thu {editingCampaign.campaignCode}</ModalHeader>
+        <ModalCloseButton isDisabled={submitting} />
         <ModalBody>
           <Stack spacing={4}>
             {coreLocked && (
               <Alert status="info" borderRadius="md">
                 <AlertIcon />
-                Đợt thu đang ở trạng thái {editingCampaign.status}
-                {hasBills ? ' và đã phát hành khoản thu' : ''}: các trường loại phí, mã đợt, kỳ thu và đơn giá đã được khóa để giữ nguyên lịch sử.
+                Loại phí, mã đợt, kỳ thu và đơn giá được khóa khi đợt đã mở hoặc đã phát hành khoản thu.
               </Alert>
             )}
 
@@ -201,7 +191,7 @@ export default function FeeCampaignModal({ isOpen, onClose, editingCampaign, fee
                   <option value="">-- Chọn loại phí --</option>
                   {availableFeeTypes.map((ft) => (
                     <option key={ft.code} value={ft.code}>
-                      {ft.code} - {ft.name}
+                      {ft.name}
                     </option>
                   ))}
                 </Select>
@@ -247,7 +237,7 @@ export default function FeeCampaignModal({ isOpen, onClose, editingCampaign, fee
                 <FormLabel>Hạn thu</FormLabel>
                 <Input type="date" min={startsOn || '1000-01-01'} max="9999-12-31" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
                 <FormHelperText>
-                  {isVoluntary ? 'Tùy chọn cho quỹ đóng góp.' : 'Bắt buộc với khoản thu MANDATORY.'}
+                  {isVoluntary ? 'Tùy chọn cho quỹ đóng góp.' : 'Bắt buộc với đợt thu bắt buộc.'}
                 </FormHelperText>
               </FormControl>
 
@@ -295,11 +285,11 @@ export default function FeeCampaignModal({ isOpen, onClose, editingCampaign, fee
           </Stack>
         </ModalBody>
         <ModalFooter>
-          <Button variant="ghost" mr={3} onClick={onClose}>
+          <Button variant="ghost" mr={3} onClick={onClose} isDisabled={submitting}>
             Đóng
           </Button>
           <Button colorScheme="brand" type="submit" isLoading={submitting}>
-            {isEditing ? 'Lưu thay đổi' : 'Tạo đợt thu'}
+            Lưu thay đổi
           </Button>
         </ModalFooter>
       </ModalContent>

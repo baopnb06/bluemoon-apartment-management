@@ -18,6 +18,9 @@ public interface HouseholdRepository extends JpaRepository<Household, Long> {
 
     Optional<Household> findByHouseholdCodeIgnoreCase(String householdCode);
 
+    @Query("select h.apartmentId from Household h where h.id = :id")
+    Optional<Long> findApartmentId(@Param("id") long id);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select h from Household h where h.id = :id")
     Optional<Household> findLockedById(@Param("id") Long id);

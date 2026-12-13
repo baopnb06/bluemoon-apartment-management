@@ -33,6 +33,7 @@ import static org.springframework.http.HttpStatus.NOT_FOUND;
 
 @Service
 public class ApartmentChargeService {
+    static final java.util.Set<String> UTILITY_CODES = java.util.Set.of("ELECTRICITY", "WATER", "INTERNET");
     private static final ZoneId BUSINESS_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
 
     private final ApartmentRepository apartments;
@@ -164,7 +165,7 @@ public class ApartmentChargeService {
     }
 
     static boolean isUtility(String code) {
-        return java.util.Set.of("ELECTRICITY", "WATER", "INTERNET").contains(code);
+        return UTILITY_CODES.contains(code);
     }
 
     private Long createMonthlyCampaign(String feeCode, String label, YearMonth month, Long actorId) {

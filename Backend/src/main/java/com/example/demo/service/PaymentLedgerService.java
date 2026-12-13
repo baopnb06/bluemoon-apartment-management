@@ -70,6 +70,30 @@ public class PaymentLedgerService {
         return recordPayment(request, actor, true);
     }
 
+    Payment findDemoContribution(DemoPaymentLinks.Contribution intent) {
+        var payment = payments.findByIdempotencyKey(contributionKey(intent)).orElse(null);
+        if (payment == null) return null;
+        var bill = bills.findById(payment.getBillId()).orElseThrow();
+        if (!DEMO_PROVIDER.equals(payment.getProviderCode()) || !Objects.equals(payment.getPayerResidentId(), intent.residentId())
+                || !Objects.equals(bill.getCampaignId(), intent.campaignId()) || !Objects.equals(bill.getHouseholdId(), intent.householdId())
+                || payment.getAmount().compareTo(intent.amount()) != 0) {
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.CONFLICT,
+                    "Khóa yêu cầu đã dùng cho khoản đóng góp khác.");
+        }
+        return payment;
+    }
+
+    Payment recordDemoContribution(long billId, DemoPaymentLinks.Contribution intent, AccountPrincipal actor) {
+        var request = new RecordPaymentRequest(billId, null, actor.residentId(), intent.amount(),
+                PaymentMethod.BANK_TRANSFER, PaymentChannel.QR, contributionKey(intent), null,
+                "Đóng góp mô phỏng qua QR Demo");
+        return recordPayment(request, actor, true);
+    }
+
+    private static String contributionKey(DemoPaymentLinks.Contribution intent) {
+        return DEMO_KEY_PREFIX + "CONTRIBUTION:" + intent.userId() + ":" + intent.requestKey();
+    }
+
     private Payment recordPayment(RecordPaymentRequest r, AccountPrincipal actor, boolean demo) {
         if ((r.billId() == null) == (r.invoiceId() == null)) throw new IllegalArgumentException("Phải chọn đúng một invoice hoặc bill tự nguyện");
         if (r.idempotencyKey().length() > 128) throw new IllegalArgumentException("Idempotency key tối đa 128 ký tự");

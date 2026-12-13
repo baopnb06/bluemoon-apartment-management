@@ -12,6 +12,11 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
+import java.util.Map;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -31,6 +36,25 @@ public class ResidentInvoiceQrController {
     public ResponseEntity<?> invoiceQr(@AuthenticationPrincipal AccountPrincipal principal, @PathVariable long id) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
                 .body(settings.enabled() ? demo.qr(principal, id) : qr.forResident(principal, id));
+    }
+
+    @GetMapping("/api/user/billing/demo-contributions")
+    public ResponseEntity<Map<String, Boolean>> contributionAvailability() {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(Map.of("enabled", demo.contributionsEnabled()));
+    }
+
+    @PostMapping("/api/user/billing/demo-contributions")
+    public ResponseEntity<DemoQrPaymentService.Qr> contributionQr(@AuthenticationPrincipal AccountPrincipal principal,
+            @Valid @RequestBody DemoQrPaymentService.ContributionRequest request) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(demo.contributionQr(principal, request));
+    }
+
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    ProblemDetail invalidContribution(MethodArgumentNotValidException error) {
+        var field = error.getBindingResult().getFieldError();
+        String message = field != null && "amount".equals(field.getField())
+                ? "Số tiền phải là VND nguyên dương, tối đa 15 chữ số." : "Thông tin khoản đóng góp không hợp lệ.";
+        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, message);
     }
 
     @GetMapping("/api/user/billing/demo-payments/{token}")

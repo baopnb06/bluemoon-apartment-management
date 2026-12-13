@@ -27,21 +27,40 @@ public class DemoPaymentLinks {
     }
 
     Ticket issue(long invoiceId) {
+        return issue(invoiceId, null);
+    }
+
+    Ticket issue(Contribution contribution) {
+        return issue(null, contribution);
+    }
+
+    private Ticket issue(Long invoiceId, Contribution contribution) {
         byte[] bytes = new byte[32];
         random.nextBytes(bytes);
         String token = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
-        var ticket = new Ticket(token, invoiceId, clock.instant().plus(TTL));
+        var ticket = new Ticket(token, invoiceId, contribution, clock.instant().plus(TTL));
         links.put(token, ticket);
         return ticket;
     }
 
     long invoiceId(String token) {
-        Ticket ticket = token.matches("[A-Za-z0-9_-]{43}") ? links.getIfPresent(token) : null;
-        if (ticket == null || !clock.instant().isBefore(ticket.expiresAt())) {
-            throw new ResponseStatusException(HttpStatus.GONE, "Đường dẫn không hợp lệ hoặc đã hết hạn.");
+        var ticket = require(token);
+        if (ticket.invoiceId() == null) {
+            throw new ResponseStatusException(HttpStatus.GONE, "Đường dẫn không dùng cho hóa đơn.");
         }
         return ticket.invoiceId();
     }
 
-    record Ticket(String token, long invoiceId, Instant expiresAt) {}
+    Ticket require(String token) {
+        Ticket ticket = token.matches("[A-Za-z0-9_-]{43}") ? links.getIfPresent(token) : null;
+        if (ticket == null || !clock.instant().isBefore(ticket.expiresAt())) {
+            throw new ResponseStatusException(HttpStatus.GONE, "Đường dẫn không hợp lệ hoặc đã hết hạn.");
+        }
+        return ticket;
+    }
+
+    record Ticket(String token, Long invoiceId, Contribution contribution, Instant expiresAt) {}
+
+    record Contribution(long campaignId, long householdId, long userId, long residentId,
+                        java.math.BigDecimal amount, java.util.UUID requestKey) {}
 }

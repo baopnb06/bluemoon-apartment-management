@@ -8,13 +8,7 @@ import api from 'services/apiConfig';
 
 export const batchLimit = 100;
 
-export function bulkKey() {
-  const bytes = crypto.getRandomValues(new Uint8Array(16));
-  bytes[6] = (bytes[6] & 15) | 64;
-  bytes[8] = (bytes[8] & 63) | 128;
-  const hex = Array.from(bytes, (value) => value.toString(16).padStart(2, '0')).join('');
-  return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join('-');
-}
+export { requestKey as bulkKey } from 'utils/requestKey';
 
 export function BulkDialog({ title, endpoint, payload, onClose, onSaved, children, previewContent, actionLabel = 'Lưu tất cả' }) {
   const toast = useToast();
@@ -83,19 +77,19 @@ export function BulkDialog({ title, endpoint, payload, onClose, onSaved, childre
   </Modal>;
 }
 
-function Entry({ field, value, update, row, error }) {
+function Entry({ field, value, update, row, error, fitColumn }) {
   const shared = { 'aria-label': field.label, value: value ?? '', size: 'sm' };
-  return <FormControl isInvalid={Boolean(error)} minW={field.width || '125px'}>
+  return <FormControl isInvalid={Boolean(error)} minW={fitColumn ? 0 : field.width || '125px'}>
     {field.render ? field.render(value, update, row, error)
       : field.options ? <Select {...shared} onChange={(event) => update(event.target.value)}>
         <option value="">{field.optional ? '—' : 'Chọn'}</option>
         {Object.entries(field.options).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
       </Select> : <Input {...shared} type={field.type || 'text'} inputMode={field.inputMode} onChange={(event) => update(event.target.value)} />}
-    {error && !field.render && <FormErrorMessage>{error}</FormErrorMessage>}
+    {error && !field.render && <FormErrorMessage whiteSpace="normal">{error}</FormErrorMessage>}
   </FormControl>;
 }
 
-export function BulkEntryDialog({ title, endpoint, fields, initial = {}, generator, summary, onClose, onSaved }) {
+export function BulkEntryDialog({ title, endpoint, fields, initial = {}, generator, summary, fixedColumns = false, onClose, onSaved }) {
   const uid = useRef(1);
   const [rows, setRows] = useState([{ ...initial, key: 0 }]);
   const [selected, setSelected] = useState([]);
@@ -103,6 +97,7 @@ export function BulkEntryDialog({ title, endpoint, fields, initial = {}, generat
   const [range, setRange] = useState({ prefix: '', start: '1', count: '1', width: '3' });
   const [rangeError, setRangeError] = useState('');
   const commonFields = fields.filter((field) => field.common);
+  const columnWidths = ['64px', ...fields.map((field) => field.width || '125px'), '144px'];
   const payload = { rows: rows.map(({ key, ...row }) => Object.fromEntries(
     fields.map((field) => [field.key, row[field.key] === '' || row[field.key] === undefined ? null : row[field.key]]),
   )) };
@@ -138,7 +133,7 @@ export function BulkEntryDialog({ title, endpoint, fields, initial = {}, generat
       {summary}
       {commonFields.length > 0 && <Stack bg="blackAlpha.50" p={3} borderRadius="md">
         <Text fontWeight="semibold">Giá trị dùng chung</Text>
-        <Flex gap={3} wrap="wrap">
+        <Flex gap={3} wrap="wrap" align="end">
           {commonFields.map((field) => <Box key={field.key} minW="150px">
             <FormLabel fontSize="sm">{field.label}</FormLabel>
             <Entry field={field} value={common[field.key]} update={(value) => setCommon({ ...common, [field.key]: value })} row={common} />
@@ -164,12 +159,16 @@ export function BulkEntryDialog({ title, endpoint, fields, initial = {}, generat
         {rangeError && <Text color="red.600">{rangeError}</Text>}
       </Stack>}
       <TableContainer overflowX="auto" maxH="45vh" overflowY="auto">
-        <Table size="sm"><Thead><Tr><Th>#</Th>{fields.map((field) => <Th key={field.key}>{field.label}</Th>)}<Th>Thao tác</Th></Tr></Thead>
+        <Table size="sm" tableLayout={fixedColumns ? 'fixed' : undefined}
+          minW={fixedColumns ? `calc(${columnWidths.join(' + ')})` : undefined}
+          sx={fixedColumns ? { 'th, td': { px: 2, py: 2, verticalAlign: 'top' } } : undefined}>
+          {fixedColumns && <colgroup>{columnWidths.map((width, index) => <col key={index} style={{ width }} />)}</colgroup>}
+          <Thead><Tr><Th>#</Th>{fields.map((field) => <Th key={field.key}>{field.label}</Th>)}<Th>Thao tác</Th></Tr></Thead>
           <Tbody>{rows.map((row, index) => <Tr key={row.key}>
             <Td><Checkbox aria-label={`Chọn dòng ${index + 1}`} isChecked={selected.includes(row.key)}
               onChange={(event) => setSelected(event.target.checked ? [...selected, row.key] : selected.filter((id) => id !== row.key))}>{index + 1}</Checkbox></Td>
             {fields.map((field) => <Td key={field.key} verticalAlign="top">
-              <Entry field={field} row={row} value={row[field.key]} update={(value) => change(row.key, field.key, value)}
+              <Entry field={field} row={row} fitColumn={fixedColumns} value={row[field.key]} update={(value) => change(row.key, field.key, value)}
                 error={errors.filter((item) => item.row === index + 1 && item.field === field.key).map((item) => item.message).join(' ')} />
             </Td>)}
             <Td verticalAlign="top">

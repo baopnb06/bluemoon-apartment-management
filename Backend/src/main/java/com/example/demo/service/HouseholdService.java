@@ -10,6 +10,7 @@ import com.example.demo.dto.HouseholdDtos.HouseholdSummary;
 import com.example.demo.dto.HouseholdDtos.LifecycleStatus;
 import com.example.demo.dto.HouseholdDtos.MembershipDetail;
 import com.example.demo.dto.HouseholdDtos.PageResult;
+import com.example.demo.dto.HouseholdDtos.PeriodPreview;
 import com.example.demo.dto.HouseholdDtos.ResidentOption;
 import com.example.demo.dto.HouseholdDtos.TransferHeadRequest;
 import com.example.demo.dto.HouseholdDtos.UpdateHouseholdRequest;
@@ -19,6 +20,7 @@ import com.example.demo.entity.Household;
 import com.example.demo.entity.Membership;
 import com.example.demo.entity.Resident;
 import com.example.demo.enums.ApartmentStatus;
+import com.example.demo.enums.ResidenceEventType;
 import com.example.demo.repository.ApartmentRepository;
 import com.example.demo.repository.BillRepository;
 import com.example.demo.repository.HouseholdRepository;
@@ -39,15 +41,19 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.TreeSet;
+import java.util.UUID;
 import java.util.function.Supplier;
 
 import static org.springframework.http.HttpStatus.BAD_REQUEST;
@@ -195,7 +201,27 @@ public class HouseholdService {
         });
     }
 
-    /** Updates household metadata and interval while preserving apartment identity and invariants. */
+    public PeriodPreview previewPeriod(long id, UpdateHouseholdRequest request) {
+        checkPositiveId(id, "ID hộ không hợp lệ.");
+        String code = householdCode(request.householdCode());
+        BusinessInput.phone(request.contactPhone(), true);
+        validateInterval(request.startDate(), request.endDate());
+        return write(() -> {
+            Apartment apartment = lockHouseholdApartment(id);
+            Household household = households.findLockedById(id).orElseThrow(HouseholdService::missingHousehold);
+            validateHouseholdUpdate(household, apartment, request, code);
+            List<Membership> members = memberships.findByHouseholdIdOrderByStartDateAscIdAsc(id);
+            lockResidents(members.stream().map(Membership::getResidentId).toList());
+            LocalDate asOf = today();
+            PeriodPlan plan = planPeriodChange(household, members, request.startDate(), request.endDate(), asOf);
+            List<MembershipDetail> details = buildDetail(household, asOf).memberships();
+            return new PeriodPreview(household.getEndDate(), request.endDate(), plan.shortening(), plan.revision(),
+                    details.stream().filter(member -> plan.requiredIds().contains(member.id())).toList(),
+                    details.stream().filter(member -> plan.optionalIds().contains(member.id())).toList());
+        });
+    }
+
+    /** Updates metadata and applies a confirmed period change alongside affected memberships. */
     public HouseholdDetail updateHousehold(long id, UpdateHouseholdRequest request) {
         checkPositiveId(id, "ID hộ không hợp lệ.");
         String code = householdCode(request.householdCode());
@@ -203,21 +229,32 @@ public class HouseholdService {
         validateInterval(request.startDate(), request.endDate());
 
         return write(() -> {
-            Household current = households.findById(id).orElseThrow(HouseholdService::missingHousehold);
-            Apartment apartment = apartments.findLockedById(current.getApartmentId())
-                    .orElseThrow(HouseholdService::missingApartment);
+            Apartment apartment = lockHouseholdApartment(id);
             Household household = households.findLockedById(id).orElseThrow(HouseholdService::missingHousehold);
             LocalDate asOf = today();
             boolean wasActive = lifecycle(household.getStartDate(), household.getEndDate(), asOf) == LifecycleStatus.ACTIVE;
-            if (!Objects.equals(request.apartmentId(), apartment.getId())) {
-                throw conflict("Không thể đổi căn hộ của hộ hiện có; hãy kết thúc hộ và tạo hộ mới.");
-            }
-            ensureUniqueHouseholdCode(code, id);
-            ensureNoApartmentOverlap(apartment.getId(), request.startDate(), request.endDate(), id);
+            validateHouseholdUpdate(household, apartment, request, code);
 
             List<Membership> householdMembers = memberships.findByHouseholdIdOrderByStartDateAscIdAsc(id);
             lockResidents(householdMembers.stream().map(Membership::getResidentId).toList());
-            ensureNoHouseholdDownstreamConflict(id, request.startDate(), request.endDate());
+            if (!Objects.equals(household.getEndDate(), request.endDate()) || request.periodConfirmation() != null) {
+                var confirmation = request.periodConfirmation();
+                if (confirmation == null) {
+                    throw conflict("Vui lòng xem trước và xác nhận các thay đổi thời hạn của hộ.");
+                }
+                PeriodPlan plan = planPeriodChange(household, householdMembers, request.startDate(), request.endDate(), asOf);
+                if (!plan.revision().equals(confirmation.revision())) {
+                    throw conflict("Thông tin thời hạn hoặc danh sách thành viên đã thay đổi. Vui lòng xem trước lại.");
+                }
+                Set<String> optionalIds = new HashSet<>(confirmation.extendMemberIds());
+                Set<String> eligible = new HashSet<>(plan.optionalIds().stream().map(String::valueOf).toList());
+                if (!eligible.containsAll(optionalIds)) {
+                    throw conflict("Lựa chọn gia hạn gồm thành viên không đủ điều kiện. Vui lòng xem trước lại.");
+                }
+                applyPeriodChange(householdMembers, plan, optionalIds, request.endDate());
+            } else {
+                ensureNoHouseholdDownstreamConflict(id, request.startDate(), request.endDate());
+            }
 
             household.setHouseholdCode(code);
             household.setContactPhone(phone);
@@ -239,9 +276,7 @@ public class HouseholdService {
         }
 
         return write(() -> {
-            Household current = households.findById(id).orElseThrow(HouseholdService::missingHousehold);
-            Apartment apartment = apartments.findLockedById(current.getApartmentId())
-                    .orElseThrow(HouseholdService::missingApartment);
+            Apartment apartment = lockHouseholdApartment(id);
             Household household = households.findLockedById(id).orElseThrow(HouseholdService::missingHousehold);
             LocalDate asOf = today();
             boolean wasActive = lifecycle(household.getStartDate(), household.getEndDate(), asOf) == LifecycleStatus.ACTIVE;
@@ -254,31 +289,130 @@ public class HouseholdService {
             }
 
             List<Membership> householdMembers = memberships.findByHouseholdIdOrderByStartDateAscIdAsc(id);
-            for (Membership member : householdMembers) {
-                if (!member.getStartDate().isBefore(endDate)) {
-                    throw conflict("Hộ có thành viên bắt đầu từ hoặc sau ngày kết thúc dự kiến.");
-                }
-            }
             lockResidents(householdMembers.stream().map(Membership::getResidentId).toList());
-
-            ensureNoHouseholdDownstreamConflict(id, household.getStartDate(), endDate);
-            for (Membership member : householdMembers) {
-                if (member.getEndDate() == null || member.getEndDate().isAfter(endDate)) {
-                    ensureNoMembershipDownstreamConflict(member.getId(), member.getStartDate(), endDate);
-                }
-            }
+            PeriodPlan plan = planPeriodChange(household, householdMembers, household.getStartDate(), endDate, asOf);
+            applyPeriodChange(householdMembers, plan, Set.of(), endDate);
 
             household.setEndDate(endDate);
-            for (Membership member : householdMembers) {
-                if (member.getEndDate() == null || member.getEndDate().isAfter(endDate)) {
-                    member.setEndDate(endDate);
-                }
-            }
             validateHouseholdInvariants(household, householdMembers);
             entities.flush();
             syncApartmentOccupancy(apartment, household, wasActive, asOf);
             return buildDetail(household, asOf);
         });
+    }
+
+    private Apartment lockHouseholdApartment(long id) {
+        long apartmentId = households.findApartmentId(id).orElseThrow(HouseholdService::missingHousehold);
+        return apartments.findLockedById(apartmentId).orElseThrow(HouseholdService::missingApartment);
+    }
+
+    private void validateHouseholdUpdate(Household household, Apartment apartment, UpdateHouseholdRequest request,
+                                         String code) {
+        if (!Objects.equals(request.apartmentId(), apartment.getId())) {
+            throw conflict("Không thể đổi căn hộ của hộ hiện có; hãy kết thúc hộ và tạo hộ mới.");
+        }
+        ensureUniqueHouseholdCode(code, household.getId());
+        ensureNoApartmentOverlap(apartment.getId(), request.startDate(), request.endDate(), household.getId());
+    }
+
+    private record PeriodPlan(boolean shortening, String revision, Set<Long> requiredIds, Set<Long> optionalIds) {}
+
+    private PeriodPlan planPeriodChange(Household household, List<Membership> members, LocalDate newStart,
+                                        LocalDate newEnd, LocalDate asOf) {
+        LocalDate oldEnd = household.getEndDate();
+        if (Objects.equals(oldEnd, newEnd)) {
+            throw conflict("Ngày kết thúc của hộ chưa thay đổi. Nếu vừa cập nhật, vui lòng tải lại chi tiết hộ.");
+        }
+        if (!newStart.equals(household.getStartDate())) {
+            throw conflict("Khi đổi ngày kết thúc, ngày bắt đầu của hộ phải giữ nguyên (" + household.getStartDate() + ").");
+        }
+        if (oldEnd != null && !oldEnd.isAfter(asOf)) {
+            throw conflict("Hộ đã kết thúc từ " + oldEnd + ". Hãy tạo giai đoạn cư trú mới để giữ lịch sử.");
+        }
+        boolean shortening = newEnd != null && (oldEnd == null || newEnd.isBefore(oldEnd));
+        if (shortening && newEnd.isBefore(asOf)) {
+            throw conflict("Không thể rút ngắn thời hạn hộ về " + newEnd + " vì ngày này đã qua.");
+        }
+        validateHouseholdInvariants(household, members);
+        ensureNoHouseholdDownstreamConflict(household.getId(), newStart, newEnd);
+
+        Set<Long> required = new HashSet<>();
+        Set<Long> optional = new HashSet<>();
+        if (shortening) {
+            for (Membership member : members) {
+                if (!member.getStartDate().isBefore(newEnd)) {
+                    throw conflict(memberLabel(member) + " bắt đầu từ " + member.getStartDate()
+                            + ", không thể rút ngắn thời hạn hộ đến trước " + newEnd + ".");
+                }
+                if (member.getEndDate() == null || member.getEndDate().isAfter(newEnd)) {
+                    ensureNoMembershipDownstreamConflict(member.getId(), member.getStartDate(), newEnd);
+                    required.add(member.getId());
+                }
+            }
+        } else {
+            List<Membership> atBoundary = members.stream().filter(member -> oldEnd.equals(member.getEndDate())).toList();
+            Set<Long> exits = new HashSet<>(residenceEvents.findMembershipIdsWithEvents(
+                    atBoundary.stream().map(Membership::getId).toList(), List.of(ResidenceEventType.MOVE_OUT, ResidenceEventType.DEATH)));
+            long systemId = systemResident.idOrZero();
+            for (Membership member : atBoundary) {
+                boolean unavailable = exits.contains(member.getId()) || member.getResidentId() == systemId;
+                if (member.isHead()) {
+                    if (unavailable) {
+                        throw conflict(memberLabel(member) + " không thể tiếp tục làm chủ hộ từ " + oldEnd
+                                + ". Hãy chuyển chủ hộ trước khi gia hạn.");
+                    }
+                    checkMemberExtension(member, newEnd);
+                    required.add(member.getId());
+                } else if (!unavailable) {
+                    optional.add(member.getId());
+                }
+            }
+        }
+        // Include the dates and affected membership rows so a confirmation cannot apply a stale proposal.
+        StringBuilder snapshot = new StringBuilder().append(household.getId()).append('|').append(newStart)
+                .append('|').append(oldEnd).append('|').append(newEnd);
+        for (Membership member : members) {
+            snapshot.append('|').append(member.getId()).append(':').append(member.getStartDate())
+                    .append(':').append(member.getEndDate()).append(':').append(member.isHead())
+                    .append(':').append(member.isPrimaryResidence()).append(':').append(required.contains(member.getId()))
+                    .append(':').append(optional.contains(member.getId()));
+        }
+        return new PeriodPlan(shortening, UUID.nameUUIDFromBytes(snapshot.toString().getBytes(StandardCharsets.UTF_8)).toString(),
+                required, optional);
+    }
+
+    private void applyPeriodChange(List<Membership> members, PeriodPlan plan, Set<String> optional, LocalDate newEnd) {
+        for (Membership member : members) {
+            boolean selected = optional.contains(String.valueOf(member.getId()));
+            if (selected) {
+                checkMemberExtension(member, newEnd);
+            }
+            if (selected || plan.requiredIds().contains(member.getId())) {
+                member.setEndDate(newEnd);
+            }
+        }
+    }
+
+    private void checkMemberExtension(Membership member, LocalDate newEnd) {
+        if (!member.isPrimaryResidence()) {
+            return;
+        }
+        for (Membership existing : memberships.findPrimaryByResidentId(member.getResidentId())) {
+            if (!existing.getId().equals(member.getId())
+                    && overlaps(existing.getStartDate(), existing.getEndDate(), member.getEndDate(), newEnd)) {
+                throw conflict(memberLabel(member) + " có nơi ở chính tại hộ #" + existing.getHouseholdId()
+                        + " trong thời gian " + intervalLabel(existing.getStartDate(), existing.getEndDate()) + ".");
+            }
+        }
+    }
+
+    private static String memberLabel(Membership member) {
+        return (member.isHead() ? "Chủ hộ" : "Thành viên") + " #" + member.getId()
+                + " (cư dân #" + member.getResidentId() + ")";
+    }
+
+    private static String intervalLabel(LocalDate start, LocalDate end) {
+        return "từ " + start + (end == null ? ", không có ngày kết thúc" : " đến trước " + end);
     }
 
     private void syncApartmentOccupancy(Apartment apartment, Household household, boolean wasActive, LocalDate asOf) {
@@ -561,7 +695,8 @@ public class HouseholdService {
         for (Household existing : households.findByApartmentIdOrderByStartDateAscIdAsc(apartmentId)) {
             if (!existing.getId().equals(excludingId)
                     && overlaps(existing.getStartDate(), existing.getEndDate(), start, end)) {
-                throw conflict("Căn hộ đã có hộ gia đình chồng lấn trong khoảng thời gian này.");
+                throw conflict("Căn hộ đã có hộ " + existing.getHouseholdCode() + " chồng lấn, hoạt động "
+                        + intervalLabel(existing.getStartDate(), existing.getEndDate()) + ".");
             }
         }
     }
@@ -576,26 +711,28 @@ public class HouseholdService {
     }
 
     private void ensureNoHouseholdDownstreamConflict(long householdId, LocalDate newStart, LocalDate newEnd) {
-        if (!vehicles.lockConflictingForHousehold(householdId, newStart, newEnd).isEmpty()) {
-            throw conflict("Không thể thay đổi thời hạn hộ vì còn đăng ký phương tiện vượt quá khoảng hiệu lực.");
-        }
-        if (!parkingRentals.lockConflictingForHousehold(householdId, newStart, newEnd).isEmpty()) {
-            throw conflict("Không thể thay đổi thời hạn hộ vì còn hợp đồng đỗ xe vượt quá khoảng hiệu lực.");
-        }
-        if (!utilityCharges.lockConflictingForHousehold(householdId, newStart, newEnd).isEmpty()) {
-            throw conflict("Không thể thay đổi thời hạn hộ vì còn chứng từ tiện ích ngoài khoảng hiệu lực mới.");
-        }
-        if (!bills.lockConflictingForHousehold(householdId, newStart, newEnd).isEmpty()) {
-            throw conflict("Không thể thay đổi thời hạn hộ vì còn khoản thu phát sinh ngoài khoảng hiệu lực mới.");
-        }
+        String interval = intervalLabel(newStart, newEnd);
+        ensureNoConflict(vehicles.lockConflictingForHousehold(householdId, newStart, newEnd),
+                "Đăng ký phương tiện", interval);
+        ensureNoConflict(parkingRentals.lockConflictingForHousehold(householdId, newStart, newEnd),
+                "Hợp đồng đỗ xe", interval);
+        ensureNoConflict(utilityCharges.lockConflictingForHousehold(householdId, newStart, newEnd),
+                "Chứng từ tiện ích", interval);
+        ensureNoConflict(bills.lockConflictingForHousehold(householdId, newStart, newEnd),
+                "Khoản thu", interval);
     }
 
     private void ensureNoMembershipDownstreamConflict(long membershipId, LocalDate newStart, LocalDate newEnd) {
-        if (!vehicles.lockConflictingForMembership(membershipId, newStart, newEnd).isEmpty()) {
-            throw conflict("Không thể thay đổi thời hạn thành viên vì còn phương tiện đứng tên vượt quá khoảng hiệu lực.");
-        }
-        if (!residenceEvents.lockConflictingForMembership(membershipId, newStart, newEnd).isEmpty()) {
-            throw conflict("Không thể thay đổi thời hạn thành viên vì còn biến động cư trú nằm ngoài khoảng hiệu lực.");
+        String interval = "của thành viên #" + membershipId + " " + intervalLabel(newStart, newEnd);
+        ensureNoConflict(vehicles.lockConflictingForMembership(membershipId, newStart, newEnd),
+                "Đăng ký phương tiện", interval);
+        ensureNoConflict(residenceEvents.lockConflictingForMembership(membershipId, newStart, newEnd),
+                "Biến động cư trú", interval);
+    }
+
+    private static void ensureNoConflict(List<Long> ids, String description, String interval) {
+        if (!ids.isEmpty()) {
+            throw conflict(description + " #" + ids.get(0) + " nằm ngoài khoảng hiệu lực mới " + interval + ".");
         }
     }
 
@@ -603,7 +740,8 @@ public class HouseholdService {
         for (Membership member : householdMembers) {
             if (!contains(household.getStartDate(), household.getEndDate(),
                     member.getStartDate(), member.getEndDate())) {
-                throw conflict("Khoảng hiệu lực của thành viên phải nằm trong khoảng hiệu lực của hộ.");
+                throw conflict(memberLabel(member) + " có hiệu lực " + intervalLabel(member.getStartDate(), member.getEndDate())
+                        + ", nằm ngoài thời hạn của hộ " + intervalLabel(household.getStartDate(), household.getEndDate()) + ".");
             }
         }
 
@@ -616,21 +754,22 @@ public class HouseholdService {
             throw conflict("Hộ gia đình phải có đúng một chủ hộ trong suốt thời gian hoạt động.");
         }
         if (!heads.get(0).getStartDate().equals(household.getStartDate())) {
-            throw conflict("Hộ gia đình phải có chủ hộ ngay từ ngày bắt đầu.");
+            throw conflict("Hộ thiếu chủ hộ từ " + household.getStartDate() + " đến trước " + heads.get(0).getStartDate() + ".");
         }
         for (int i = 1; i < heads.size(); i++) {
             LocalDate previousEnd = heads.get(i - 1).getEndDate();
             LocalDate currentStart = heads.get(i).getStartDate();
             if (previousEnd == null || currentStart.isBefore(previousEnd)) {
-                throw conflict("Hộ gia đình không được có nhiều chủ hộ chồng lấn.");
+                throw conflict(memberLabel(heads.get(i - 1)) + " và " + memberLabel(heads.get(i))
+                        + " chồng lấn từ " + currentStart + ".");
             }
             if (currentStart.isAfter(previousEnd)) {
-                throw conflict("Hộ gia đình không được có khoảng trống không có chủ hộ.");
+                throw conflict("Hộ thiếu chủ hộ từ " + previousEnd + " đến trước " + currentStart + ".");
             }
         }
         LocalDate lastHeadEnd = heads.get(heads.size() - 1).getEndDate();
         if (!Objects.equals(lastHeadEnd, household.getEndDate())) {
-            throw conflict("Chủ hộ phải phủ kín toàn bộ thời gian hoạt động của hộ.");
+            throw conflict("Hộ thiếu chủ hộ " + intervalLabel(lastHeadEnd, household.getEndDate()) + ".");
         }
     }
 

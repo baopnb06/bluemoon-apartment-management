@@ -20,6 +20,11 @@ export default function InvoiceQrModal({ invoice, onClose, onDemoSettled }) {
     return () => request.abort();
   }, [invoiceId, attempt]);
 
+  useDemoQrStatus(qr, setQr, setError, onDemoSettled);
+  return <VietQrModal qr={qr} error={error} onRetry={() => setAttempt((count) => count + 1)} onClose={onClose} />;
+}
+
+export function useDemoQrStatus(qr, setQr, setError, onDemoSettled) {
   useEffect(() => {
     if (qr?.mode !== 'DEMO' || !qr.token || !qr.expiresAt) return;
     const request = new AbortController();
@@ -38,7 +43,7 @@ export default function InvoiceQrModal({ invoice, onClose, onDemoSettled }) {
         if (request.signal.aborted) return;
         if (status === 'PAID' || status === 'CANCELLED') {
           clearTimeout(deadline);
-          onDemoSettled?.();
+          onDemoSettled?.(status);
           return;
         }
       } catch (failure) {
@@ -48,7 +53,7 @@ export default function InvoiceQrModal({ invoice, onClose, onDemoSettled }) {
         if (status === 401 || status === 403 || status === 404) {
           clearTimeout(deadline);
           setQr(null);
-          setError(extractApiError(failure, 'Không thể theo dõi hóa đơn.'));
+          setError(extractApiError(failure, 'Không thể theo dõi giao dịch mô phỏng.'));
           return;
         }
       }
@@ -60,7 +65,5 @@ export default function InvoiceQrModal({ invoice, onClose, onDemoSettled }) {
       clearTimeout(poll);
       clearTimeout(deadline);
     };
-  }, [qr, onDemoSettled]);
-
-  return <VietQrModal qr={qr} error={error} onRetry={() => setAttempt((count) => count + 1)} onClose={onClose} />;
+  }, [qr, setQr, setError, onDemoSettled]);
 }

@@ -4,7 +4,7 @@ import {
   ModalOverlay, Select, SimpleGrid, Spinner, Stack, Table, TableContainer, Tbody, Td, Text,
   Th, Thead, Tr,
 } from '@chakra-ui/react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import api from 'services/apiConfig';
 import SearchableSelect, { residentOptions } from 'components/fields/SearchableSelect';
 import { ResidentFormDialog } from 'views/admin/residents/ResidentProfilesPanel';
@@ -28,6 +28,7 @@ export default function HouseholdDetailDialog({ id, residents, onClose, onSaved,
   const [detail, setDetail] = useState(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
   const [error, setError] = useState('');
   const [panel, setPanel] = useState('none');
 
@@ -35,6 +36,8 @@ export default function HouseholdDetailDialog({ id, residents, onClose, onSaved,
     apartmentId: '', householdCode: '', contactPhone: '', startDate: '', endDate: '',
   });
   const [endHouseholdDate, setEndHouseholdDate] = useState(today);
+  const [periodChange, setPeriodChange] = useState(null);
+  const [extendMemberIds, setExtendMemberIds] = useState([]);
   const [addMember, setAddMember] = useState({
     residentId: '', relationshipToHead: 'Thành viên', primaryResidence: true, startDate: today, endDate: '',
   });
@@ -79,13 +82,15 @@ export default function HouseholdDetailDialog({ id, residents, onClose, onSaved,
   }, [id, refreshKey, today]);
 
   async function runAction(action, message) {
-    if (saving) return;
+    if (savingRef.current) return;
+    savingRef.current = true;
     setError('');
     setSaving(true);
     try {
       const { data } = await action();
       setDetail(data);
       setPanel('none');
+      setPeriodChange(null);
       setEditingMember(null);
       setEndingMember(null);
       setRefreshKey((k) => k + 1);
@@ -93,6 +98,24 @@ export default function HouseholdDetailDialog({ id, residents, onClose, onSaved,
     } catch (err) {
       setError(errorMessage(err));
     } finally {
+      savingRef.current = false;
+      setSaving(false);
+    }
+  }
+
+  async function preparePeriodChange(payload) {
+    if (savingRef.current) return;
+    savingRef.current = true;
+    setSaving(true);
+    setError('');
+    setExtendMemberIds([]);
+    try {
+      const { data } = await api.post(`${endpoint}/${id}/period-preview`, payload);
+      setPeriodChange({ payload, preview: data });
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      savingRef.current = false;
       setSaving(false);
     }
   }
@@ -103,6 +126,7 @@ export default function HouseholdDetailDialog({ id, residents, onClose, onSaved,
 
   function openPanel(next) {
     setError('');
+    setPeriodChange(null);
     setEditingMember(null);
     setEndingMember(null);
     setPanel(next);
@@ -145,25 +169,27 @@ export default function HouseholdDetailDialog({ id, residents, onClose, onSaved,
                 </SimpleGrid>
 
                 <Flex gap={2} wrap="wrap">
-                  <Button size="sm" variant="outline" onClick={() => openPanel(panel === 'edit' ? 'none' : 'edit')}>
+                  <Button size="sm" variant="outline" isDisabled={saving} onClick={() => openPanel(panel === 'edit' ? 'none' : 'edit')}>
                     Chỉnh sửa hộ
                   </Button>
                   <Button size="sm" colorScheme="orange" variant="outline"
+                    isDisabled={saving}
                     onClick={() => openPanel(panel === 'end' ? 'none' : 'end')}>
                     Kết thúc hộ
                   </Button>
                   <Button size="sm" colorScheme="blue"
+                    isDisabled={saving}
                     onClick={() => openPanel(panel === 'addMember' ? 'none' : 'addMember')}>
                     Thêm thành viên
                   </Button>
                   <Button size="sm" colorScheme="purple" variant="outline"
-                    isDisabled={eligibleTransferTargets.length === 0}
+                    isDisabled={saving || eligibleTransferTargets.length === 0}
                     onClick={() => openPanel(panel === 'transfer' ? 'none' : 'transfer')}>
                     Chuyển chủ hộ
                   </Button>
                 </Flex>
 
-                {panel === 'edit' && (
+                {panel === 'edit' && !periodChange && (
                   <Box as="form" p={4} borderWidth="1px" borderRadius="md"
                     onSubmit={(e) => {
                       e.preventDefault();
@@ -174,15 +200,20 @@ export default function HouseholdDetailDialog({ id, residents, onClose, onSaved,
                       if (!validInterval(editHousehold.startDate, editHousehold.endDate)) validation.end = 'Ngày kết thúc phải sau ngày bắt đầu.';
                       setEditFields(validation);
                       if (Object.keys(validation).length) return;
-                      runAction(() => api.put(`${endpoint}/${id}`, {
+                      const payload = {
                         ...editHousehold,
                         householdCode: editHousehold.householdCode.trim(),
                         contactPhone: phone || null,
                         endDate: editHousehold.endDate || null,
-                      }), 'Đã cập nhật thông tin hộ.');
+                      };
+                      if (payload.endDate !== (detail.endDate ?? null)) {
+                        preparePeriodChange(payload);
+                      } else {
+                        runAction(() => api.put(`${endpoint}/${id}`, payload), 'Đã cập nhật thông tin hộ.');
+                      }
                     }}>
                     <Heading size="xs" mb={3}>Cập nhật thông tin hộ</Heading>
-                    <SimpleGrid columns={{ base: 1, sm: 2 }} spacing={3}>
+                    <SimpleGrid as="fieldset" disabled={saving} columns={{ base: 1, sm: 2 }} spacing={3}>
                       <FormControl id="edit-household-code" isRequired isInvalid={Boolean(editFields.code)}>
                         <FormLabel>Mã hộ</FormLabel>
                         <Input value={editHousehold.householdCode} maxLength={32}
@@ -204,37 +235,96 @@ export default function HouseholdDetailDialog({ id, residents, onClose, onSaved,
                         <FormLabel>Đến trước ngày</FormLabel>
                         <Input type="date" value={editHousehold.endDate}
                           onChange={(e) => setEditHousehold({ ...editHousehold, endDate: e.target.value })} />
+                        <Text fontSize="sm" color="gray.600">Để trống nếu cư trú vô thời hạn.</Text>
                         <FormErrorMessage>{editFields.end}</FormErrorMessage>
                       </FormControl>
                     </SimpleGrid>
                     <Flex mt={3} gap={2} justify="flex-end">
-                      <Button size="sm" variant="ghost" onClick={() => setPanel('none')}>Đóng</Button>
-                      <Button size="sm" type="submit" colorScheme="blue" isLoading={saving}>Lưu</Button>
+                      <Button size="sm" variant="ghost" isDisabled={saving} onClick={() => openPanel('none')}>Đóng</Button>
+                      <Button size="sm" type="submit" colorScheme="blue" isLoading={saving}>
+                        {editHousehold.endDate !== (detail.endDate ?? '') ? 'Xem trước thay đổi' : 'Lưu'}
+                      </Button>
                     </Flex>
                   </Box>
                 )}
 
-                {panel === 'end' && (
+                {panel === 'end' && !periodChange && (
                   <Box as="form" p={4} borderWidth="1px" borderRadius="md"
                     onSubmit={(e) => {
                       e.preventDefault();
-                      runAction(() => api.put(`${endpoint}/${id}/end`, { endDate: endHouseholdDate }),
-                        'Đã kết thúc hộ gia đình.');
+                      if (detail.endDate && endHouseholdDate >= detail.endDate) {
+                        setError('Chọn ngày sớm hơn ngày kết thúc hiện tại. Để gia hạn, dùng Chỉnh sửa hộ.');
+                        return;
+                      }
+                      preparePeriodChange({
+                        apartmentId: detail.apartmentId, householdCode: detail.householdCode,
+                        contactPhone: detail.contactPhone, startDate: detail.startDate, endDate: endHouseholdDate,
+                      });
                     }}>
                     <Heading size="xs" mb={2}>Kết thúc hộ gia đình</Heading>
                     <Text fontSize="sm" color="gray.600" mb={3}>
                       Các thành viên còn hiệu lực của hộ sẽ kết thúc cùng mốc ngày này và vẫn giữ nguyên lịch sử.
                     </Text>
                     <Flex gap={3} align="flex-end" wrap="wrap">
-                      <FormControl isRequired maxW="240px">
+                      <FormControl id="close-household-end" isRequired isDisabled={saving} maxW="240px">
                         <FormLabel>Ngày kết thúc</FormLabel>
                         <Input type="date" value={endHouseholdDate}
                           onChange={(e) => setEndHouseholdDate(e.target.value)} />
                       </FormControl>
-                      <Button size="sm" type="submit" colorScheme="orange" isLoading={saving}>Xác nhận kết thúc</Button>
-                      <Button size="sm" variant="ghost" onClick={() => setPanel('none')}>Hủy</Button>
+                      <Button size="sm" type="submit" colorScheme="orange" isLoading={saving}>Xem trước thay đổi</Button>
+                      <Button size="sm" variant="ghost" isDisabled={saving} onClick={() => openPanel('none')}>Hủy</Button>
                     </Flex>
                   </Box>
+                )}
+
+                {periodChange && (
+                  <Stack p={4} borderWidth="1px" borderRadius="md" spacing={3}>
+                    <Heading size="sm">{periodChange.preview.shortening ? 'Rút ngắn thời hạn hộ' : 'Gia hạn thời hạn hộ'}</Heading>
+                    <Text>
+                      Ngày kết thúc {periodChange.preview.currentEndDate ? formatDate(periodChange.preview.currentEndDate) : 'vô thời hạn'}
+                      {' → '}
+                      {periodChange.preview.proposedEndDate ? formatDate(periodChange.preview.proposedEndDate) : 'vô thời hạn'}
+                    </Text>
+                    <Alert status={periodChange.preview.shortening ? 'warning' : 'info'}>
+                      <AlertIcon />
+                      {periodChange.preview.shortening
+                        ? 'Các thành viên dưới đây sẽ kết thúc tư cách thành viên cùng ngày kết thúc mới của hộ.'
+                        : 'Chủ hộ ở giai đoạn cuối sẽ được gia hạn để phụ trách đến hết thời hạn mới của hộ.'}
+                    </Alert>
+                    <Stack as="ul" pl={5} spacing={1}>
+                      {periodChange.preview.requiredMembers.map((member) => (
+                        <Text as="li" key={member.id}>
+                          {member.fullName} · {member.head ? 'Chủ hộ' : member.relationshipToHead}
+                          {member.endDate ? ` · Đến trước ${formatDate(member.endDate)}` : ' · Vô thời hạn'}
+                        </Text>
+                      ))}
+                    </Stack>
+                    {periodChange.preview.optionalMembers.length > 0 && (
+                      <Stack spacing={1}>
+                        <Text fontWeight="medium">Chọn thêm thành viên cần gia hạn</Text>
+                        {periodChange.preview.optionalMembers.map((member) => (
+                          <Checkbox key={member.id} isDisabled={saving} isChecked={extendMemberIds.includes(member.id)}
+                            onChange={(event) => {
+                              const checked = event.target.checked;
+                              setExtendMemberIds((ids) => checked ? [...ids, member.id] : ids.filter((memberId) => memberId !== member.id));
+                            }}>
+                            {member.fullName} · {member.relationshipToHead}
+                          </Checkbox>
+                        ))}
+                      </Stack>
+                    )}
+                    <Flex gap={2} justify="flex-end">
+                      <Button size="sm" variant="ghost" isDisabled={saving}
+                        onClick={() => { setPeriodChange(null); setError(''); }}>Quay lại</Button>
+                      <Button size="sm" colorScheme={periodChange.preview.shortening ? 'orange' : 'blue'} isLoading={saving}
+                        onClick={() => runAction(() => api.put(`${endpoint}/${id}`, {
+                          ...periodChange.payload,
+                          periodConfirmation: { revision: periodChange.preview.revision, extendMemberIds },
+                        }), 'Đã cập nhật thời hạn hộ và các thành viên liên quan.')}>
+                        Xác nhận thay đổi
+                      </Button>
+                    </Flex>
+                  </Stack>
                 )}
 
                 {panel === 'addMember' && (

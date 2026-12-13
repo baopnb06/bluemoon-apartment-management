@@ -171,7 +171,7 @@ public class FeeContributionService {
                 .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "KhÃ´ng tÃ¬m tháº¥y Ä‘á»£t thu."));
     }
 
-    private static void requireVoluntaryCampaign(FeeCampaign campaign) {
+    static void requireVoluntaryCampaign(FeeCampaign campaign) {
         if (campaign.getObligation() != FeeObligation.VOLUNTARY
                 || campaign.getCalculationBasis() != CalculationBasis.OPEN_CONTRIBUTION) {
             throw new ResponseStatusException(CONFLICT,

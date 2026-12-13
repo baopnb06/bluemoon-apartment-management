@@ -1,14 +1,34 @@
 import { ChakraProvider } from '@chakra-ui/react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { webcrypto } from 'crypto';
 import ResidentBillingPortal from './index';
-import { fetchDemoStatus, fetchInvoiceQr, fetchResidentBillingOverview } from './residentBillingApi';
+import {
+  fetchDemoContributionAvailability, fetchDemoStatus, fetchInvoiceQr, fetchResidentBillingOverview, requestContributionQr,
+} from './residentBillingApi';
 
 jest.mock('./residentBillingApi', () => ({
   extractApiError: jest.fn(),
+  fetchDemoContributionAvailability: jest.fn(),
   fetchDemoStatus: jest.fn(),
   fetchInvoiceQr: jest.fn(),
   fetchResidentBillingOverview: jest.fn(),
+  requestContributionQr: jest.fn(),
 }));
+
+beforeEach(() => fetchDemoContributionAvailability.mockResolvedValue({ enabled: false }));
+
+const originalCrypto = Object.getOwnPropertyDescriptor(window, 'crypto');
+const needsWebCrypto = !window.crypto?.getRandomValues;
+
+beforeAll(() => {
+  if (needsWebCrypto) Object.defineProperty(window, 'crypto', { configurable: true, value: webcrypto });
+});
+
+afterAll(() => {
+  if (!needsWebCrypto) return;
+  if (originalCrypto) Object.defineProperty(window, 'crypto', originalCrypto);
+  else Reflect.deleteProperty(window, 'crypto');
+});
 
 test('uses server VietQR for issued invoices and excludes cancelled charges from debt', async () => {
   fetchResidentBillingOverview.mockResolvedValue({
@@ -87,4 +107,50 @@ test('polls every two seconds while a demo QR is open and reloads after payment'
   } finally {
     jest.useRealTimers();
   }
+});
+
+test('labels voluntary contribution QR and distinguishes simulated receipts from bank QR', async () => {
+  const campaign = { id: '21', name: 'Quỹ từ thiện' };
+  const paymentUrl = `http://192.168.50.20:3000/demo-payment/${'C'.repeat(43)}`;
+  fetchDemoContributionAvailability.mockResolvedValue({ enabled: true });
+  fetchResidentBillingOverview.mockResolvedValue({
+    households: [{ householdId: '7', apartmentNumber: 'A007' }],
+    voluntaryCampaigns: [{ ...campaign, campaignCode: 'QUY-21' }],
+    payments: [
+      { id: '30', receiptNumber: 'BM-DEMO-INV', invoiceId: '10', providerCode: 'BLUEMOON_DEMO', paymentChannel: 'QR', status: 'PAID', amount: 500000 },
+      { id: '31', receiptNumber: 'BM-DEMO-Q', billId: '22', providerCode: 'BLUEMOON_DEMO', paymentChannel: 'QR', status: 'PAID', amount: 100000 },
+      { id: '32', receiptNumber: 'BM-BANK', invoiceId: '11', paymentChannel: 'QR', status: 'PAID', amount: 200000 },
+    ],
+  });
+  requestContributionQr.mockResolvedValue({
+    mode: 'DEMO', campaignName: campaign.name, invoiceNumber: 'QUY-21',
+    amount: '100000', paymentUrl, pngBase64: 'YWJj',
+  });
+  render(<ChakraProvider><ResidentBillingPortal page="payment" /></ChakraProvider>);
+
+  fireEvent.click(await screen.findByRole('tab', { name: 'Đóng góp tự nguyện (1)' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Đóng góp qua QR Demo' }));
+  const form = await screen.findByRole('dialog');
+  fireEvent.change(within(form).getByRole('textbox', { name: 'Số tiền đóng góp (VND)' }), { target: { value: '100000' } });
+  fireEvent.click(within(form).getByRole('button', { name: 'Tạo QR Demo' }));
+  await waitFor(() => expect(requestContributionQr).toHaveBeenCalledWith({
+    campaignId: '21', householdId: '7', amount: '100000',
+    requestKey: expect.stringMatching(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/),
+  }));
+  const warning = await screen.findByText('Thanh toán mô phỏng — Không phát sinh giao dịch ngân hàng thật');
+  const qrDialog = warning.closest('[role="dialog"]');
+  expect(qrDialog).toBeTruthy();
+  expect(warning.getAttribute('role')).toBe('alert');
+  expect(within(qrDialog).getByText('Đóng góp cho Quỹ từ thiện · QUY-21')).toBeTruthy();
+  expect(within(qrDialog).getByRole('img', { name: 'Mã QR mở thanh toán mô phỏng' })).toBeTruthy();
+  expect(within(qrDialog).getByRole('link', { name: 'Mở thanh toán mô phỏng' }).getAttribute('href')).toBe(paymentUrl);
+  expect(within(qrDialog).queryByText('Số tài khoản')).toBeNull();
+
+  fireEvent.click(within(qrDialog).getByRole('button', { name: 'Đóng' }));
+  fireEvent.click(await screen.findByRole('tab', { name: 'Lịch sử thanh toán (3)' }));
+  for (const receipt of ['BM-DEMO-INV', 'BM-DEMO-Q']) {
+    const row = screen.getByRole('row', { name: new RegExp(receipt) });
+    expect(within(row).getByText('QR mô phỏng')).toBeTruthy();
+  }
+  expect(within(screen.getByRole('row', { name: /BM-BANK/ })).getByText('QR')).toBeTruthy();
 });

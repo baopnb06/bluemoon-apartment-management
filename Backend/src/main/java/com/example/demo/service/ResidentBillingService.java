@@ -150,6 +150,13 @@ public class ResidentBillingService {
         return toInvoiceViews(List.of(invoice)).get(0);
     }
 
+    String requireOwnedHousehold(AccountPrincipal principal, long householdId) {
+        return resolveResidentContext(principal).currentAccess().stream()
+                .filter(item -> Objects.equals(item.getHouseholdId(), householdId))
+                .findFirst().map(MembershipRepository.ResidenceAccess::getApartmentNumber)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN, "Bạn không có quyền truy cập hộ gia đình này."));
+    }
+
     Invoice requireOwnedInvoice(AccountPrincipal principal, long invoiceId) {
         ResidentContext context = resolveResidentContext(principal);
         Invoice invoice = invoices.findById(invoiceId)

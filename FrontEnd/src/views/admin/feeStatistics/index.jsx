@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Alert, AlertIcon, Box, Button, FormControl, FormLabel, Heading, Input, SimpleGrid,
   Spinner, Stat, StatLabel, StatNumber, Table, TableContainer, Tbody, Td, Text, Th, Thead, Tr, Flex,
@@ -23,15 +23,17 @@ export default function FeeStatistics() {
   const [optionsLoading, setOptionsLoading] = useState(true);
   const [page, setPage] = useState(0);
   const [filterVersion, setFilterVersion] = useState(0);
+  const requestNumber = useRef(0);
   const load = useCallback(async (selectedFilters) => {
+    const request = ++requestNumber.current;
     setLoading(true); setError(''); setPage(0);
     try {
       const params = Object.fromEntries(Object.entries(selectedFilters).filter(([, value]) => value));
       const { data } = await api.get('/admin/fee-statistics', { params });
-      setReport(data);
+      if (request === requestNumber.current) setReport(data);
     } catch (e) {
-      setError(e.response?.data?.detail || 'Không tải được báo cáo tài chính.');
-    } finally { setLoading(false); }
+      if (request === requestNumber.current) setError(e.response?.data?.detail || 'Không tải được báo cáo tài chính.');
+    } finally { if (request === requestNumber.current) setLoading(false); }
   }, []);
   useEffect(() => { load(defaultFilters); }, [load]);
   useEffect(() => {
@@ -109,8 +111,8 @@ export default function FeeStatistics() {
       </SimpleGrid>
       <Alert status="info" mb={4}><AlertIcon />Tổng đã thu xác thực chỉ gồm giao dịch đã tất toán. Khoản cũ đã thanh toán chưa có giao dịch đối soát được thống kê riêng.</Alert>
       <Flex justify="flex-end" gap={2} mb={3}>
-        <Button size="sm" onClick={exportCsv}>Xuất Excel (CSV)</Button>
-        <Button size="sm" variant="outline" onClick={() => window.print()}>In / lưu PDF</Button>
+        <Button size="sm" onClick={exportCsv} isDisabled={loading || Boolean(error)}>Tải CSV</Button>
+        <Button size="sm" variant="outline" isDisabled={loading || Boolean(error)} onClick={() => window.print()}>In / lưu PDF</Button>
       </Flex>
       <Card p={4} overflowX="auto">
         <TableContainer overflowX="auto" w="100%"><Table size="sm" minW="900px"><Thead><Tr><Th>Đợt thu</Th><Th>Kỳ nghĩa vụ</Th><Th>Loại phí</Th><Th>Mã hộ / căn hộ</Th><Th isNumeric>Phải thu</Th><Th isNumeric>Đã thu phân bổ</Th><Th isNumeric>Công nợ</Th></Tr></Thead>

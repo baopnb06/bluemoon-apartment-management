@@ -2,7 +2,7 @@ import {
   Badge, Box, Button, Checkbox, Flex, FormControl, FormLabel, Heading, Input, Select, SimpleGrid, Spinner,
   Stat, StatLabel, StatNumber, Table, TableContainer, Tbody, Td, Text, Th, Thead, Tr, useToast,
 } from '@chakra-ui/react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Card from 'components/card/Card';
 import SearchableHouseholdInput from 'components/fields/SearchableHouseholdInput';
 import api from 'services/apiConfig';
@@ -56,8 +56,12 @@ export default function AdminUtilities() {
   const households = useQuery(endpoint + '/households');
   const listing = useQuery(withQuery(endpoint, { ...applied, page }));
   const summary = useQuery(withQuery(endpoint + '/summary', applied));
-  const selected = listing.data?.items.filter((charge) =>
-    charge.issuanceCampaignId && selectedIds.includes(charge.id)) || [];
+  const issueInFlight = useRef(false);
+  const eligible = listing.data?.items.filter((charge) => !charge.issued && charge.issuanceCampaignId) || [];
+  const selected = eligible.filter((charge) => selectedIds.includes(charge.id));
+  const selectedTotal = selected.reduce((total, charge) => total + window.BigInt(charge.reportedAmount), 0n);
+
+  useEffect(() => { setSelectedIds([]); }, [listing.data]);
 
   function changeFilter({ target: { name, value } }) {
     setFilters((current) => ({ ...current, [name]: value }));
@@ -84,27 +88,35 @@ export default function AdminUtilities() {
   }
 
   async function issue() {
+    if (!confirmation?.length || issueInFlight.current) return;
+    issueInFlight.current = true;
     setIssuing(true);
     const result = { created: 0, existing: 0, rejected: 0, unknown: 0, details: [] };
     try {
+      const { data } = await api.post(`${endpoint}/issue-batch`, { items: confirmation.map((charge) => ({
+        id: charge.id, campaignId: charge.issuanceCampaignId, expectedAmount: charge.reportedAmount,
+      })) });
+      const byId = new Map(data.map((item) => [item.id, item]));
       for (const charge of confirmation) {
-        try {
-          const { data } = await api.post(`${endpoint}/${charge.id}/issue`, {
-            campaignId: charge.issuanceCampaignId,
-            expectedAmount: charge.reportedAmount,
-          });
-          if (data.outcome === 'CREATED' && data.billId) result.created++;
-          else if (data.outcome === 'EXISTING' && data.billId) result.existing++;
-          else throw new Error('Không xác minh được khoản thu từ phản hồi.');
-        } catch (error) {
-          const status = error.response?.status;
-          if (status >= 400 && status < 500) result.rejected++;
-          else result.unknown++;
-          result.details.push(`${householdLabel(charge)} · ${feeTypes[charge.feeTypeCode]} · ${errorMessage(error)}`);
+        const item = byId.get(charge.id);
+        if (item?.outcome === 'CREATED') result.created++;
+        else if (item?.outcome === 'EXISTING') result.existing++;
+        else if (item?.outcome === 'REJECTED') result.rejected++;
+        else result.unknown++;
+        if (item?.billId) {
+          result.details.push(`${householdLabel(charge)} · ${feeTypes[charge.feeTypeCode]} · Khoản thu #${item.billId}`);
+        } else {
+          result.details.push(`${householdLabel(charge)} · ${feeTypes[charge.feeTypeCode]} · ${item?.message || 'Chưa xác minh được kết quả.'}`);
         }
       }
       setFeedback(result);
+    } catch (error) {
+      const status = error.response?.status;
+      result[status >= 400 && status < 500 ? 'rejected' : 'unknown'] = confirmation.length;
+      result.details.push(errorMessage(error));
+      setFeedback(result);
     } finally {
+      issueInFlight.current = false;
       setIssuing(false);
       setConfirmation(null);
       setSelectedIds([]);
@@ -121,14 +133,15 @@ export default function AdminUtilities() {
           <Flex gap={2} wrap="wrap">
             <Button colorScheme="blue" isDisabled={!households.data} onClick={() => setEditor({})}>Thêm khoản chi</Button>
             <Button variant="brand" bg="brand.500" _hover={{ bg: 'brand.500' }} _disabled={{ opacity: 1, bg: 'brand.500', cursor: 'not-allowed' }}
-              isDisabled={!selected.length || issuing}
+              isDisabled={!selected.length || listing.loading || issuing}
               onClick={() => setConfirmation(selected)} aria-describedby="utility-issuance-reason">
-              Phát hành khoản thu{selected.length ? ` (${selected.length})` : ''}
+              Phát hành khoản thu đã chọn
             </Button>
           </Flex>
         </Flex>
         <Text id="utility-issuance-reason" fontSize="sm" color="gray.500" mb={4}>
-          {summary.data?.issuance.reason || 'Chọn khoản chi có đợt thu đang mở trên trang này.'}
+          Chọn trong trang hiện tại theo bộ lọc đang áp dụng. Đã chọn {selected.length} khoản · {formatAmount(selectedTotal)}.
+          {summary.data?.issuance.reason && <><br />{summary.data.issuance.reason}</>}
         </Text>
         <IssuanceFeedback result={feedback} />
         <LoadError error={households.error} retry={households.reload} />
@@ -188,14 +201,18 @@ export default function AdminUtilities() {
           <>
             <TableContainer>
               <Table size="sm" aria-label="Danh sách chi phí tiện ích">
-                <Thead><Tr><Th>Chọn</Th><Th>Tháng</Th><Th>Hộ / căn hộ</Th><Th>Loại</Th><Th>Thông báo</Th><Th isNumeric>Số tiền</Th>
+                <Thead><Tr><Th><Checkbox aria-label="Chọn tất cả khoản đủ điều kiện trên trang này" colorScheme="blue"
+                  isDisabled={!eligible.length || listing.loading || issuing}
+                  isChecked={eligible.length > 0 && selected.length === eligible.length}
+                  isIndeterminate={selected.length > 0 && selected.length < eligible.length}
+                  onChange={(event) => setSelectedIds(event.target.checked ? eligible.map((charge) => charge.id) : [])} /></Th><Th>Tháng</Th><Th>Hộ / căn hộ</Th><Th>Loại</Th><Th>Thông báo</Th><Th isNumeric>Số tiền</Th>
                   <Th>Phát hành</Th><Th>Thao tác</Th></Tr></Thead>
                 <Tbody>
                   {listing.data.items.map((charge) => (
                     <Tr key={charge.id}>
                       <Td>
                         <Checkbox colorScheme="blue" aria-label={`Chọn ${feeTypes[charge.feeTypeCode]} · ${householdLabel(charge)}`}
-                          isDisabled={!charge.issuanceCampaignId || issuing}
+                          isDisabled={charge.issued || !charge.issuanceCampaignId || listing.loading || issuing}
                           isChecked={selectedIds.includes(charge.id) && Boolean(charge.issuanceCampaignId)}
                           onChange={({ target }) => setSelectedIds((ids) => target.checked
                             ? [...ids, charge.id] : ids.filter((id) => id !== charge.id))} />
@@ -209,7 +226,7 @@ export default function AdminUtilities() {
                           {charge.issued ? 'Đã phát hành' : 'Chưa phát hành'}
                         </Badge>
                         {charge.billId && <Text fontSize="xs">Khoản thu #{charge.billId}</Text>}
-                        {!charge.issued && !charge.issuanceCampaignId && <Text fontSize="xs">Chưa có đợt thu mở</Text>}
+                        {!charge.issued && !charge.issuanceCampaignId && <Text fontSize="xs">Hãy tạo đợt thu đang mở cùng loại và kỳ.</Text>}
                       </Td>
                       <Td><Button size="sm" variant="outline" onClick={() => setEditor({ charge })}>
                         {charge.issued ? 'Chi tiết' : 'Xem và sửa'}</Button></Td>

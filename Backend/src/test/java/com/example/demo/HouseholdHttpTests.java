@@ -21,6 +21,7 @@ import org.springframework.jdbc.support.GeneratedKeyHolder;
 
 import java.sql.Statement;
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -89,16 +90,195 @@ class HouseholdHttpTests {
             String hIn = String.join(",", householdIds.stream().map(String::valueOf).toList());
             jdbc.update("DELETE FROM residence_events WHERE membership_id IN (SELECT id FROM memberships WHERE household_id IN (" + hIn + "))");
             jdbc.update("DELETE FROM utility_charges WHERE household_id IN (" + hIn + ")");
+            jdbc.update("DELETE FROM notifications WHERE bill_id IN (SELECT id FROM bills WHERE household_id IN (" + hIn + "))");
             jdbc.update("DELETE FROM bills WHERE household_id IN (" + hIn + ")");
+            jdbc.update("DELETE FROM invoices WHERE household_id IN (" + hIn + ")");
             jdbc.update("DELETE FROM parking_rentals WHERE household_id IN (" + hIn + ")");
             jdbc.update("DELETE FROM vehicles WHERE household_id IN (" + hIn + ")");
             jdbc.update("DELETE FROM memberships WHERE household_id IN (" + hIn + ")");
             jdbc.update("DELETE FROM households WHERE id IN (" + hIn + ")");
         }
-        campaigns.forEach(id -> jdbc.update("DELETE FROM fee_campaigns WHERE id = ?", id));
+        for (long campaign : campaigns) {
+            jdbc.update("""
+                    DELETE FROM notifications WHERE campaign_id = ?
+                      OR bill_id IN (SELECT id FROM bills WHERE campaign_id = ?)
+                    """, campaign, campaign);
+            jdbc.update("DELETE FROM bills WHERE campaign_id = ?", campaign);
+            jdbc.update("DELETE FROM fee_campaigns WHERE id = ?", campaign);
+        }
         lots.forEach(id -> jdbc.update("DELETE FROM parking_lots WHERE id = ?", id));
         apartments.forEach(id -> jdbc.update("DELETE FROM apartments WHERE id = ?", id));
-        residents.forEach(id -> jdbc.update("DELETE FROM residents WHERE id = ?", id));
+        for (long resident : residents) {
+            jdbc.update("DELETE FROM notifications WHERE resident_id = ?", resident);
+            jdbc.update("DELETE FROM residents WHERE id = ?", resident);
+        }
+    }
+
+    @Test
+    void extendsForOneMonthSixMonthsAndIndefinitelyWithRequiredHeadAndSelectedMembers() {
+        LocalDate oldEnd = TODAY.plusDays(18);
+        long home = finiteHousehold(oldEnd);
+        long head = expect(GET, "/" + home, null, OK).path("memberships").get(0).path("id").asLong();
+        expect(POST, "/api/admin/residence-events", Map.of(
+                "membershipId", Long.toString(head), "eventType", "MOVE_OUT", "effectiveFrom", TODAY.plusDays(1)), CONFLICT);
+        long selected = addPeriodMember(home, resB, oldEnd);
+        long unselected = addPeriodMember(home, resC, oldEnd);
+        var oneMonth = periodRequest(oldEnd.plusMonths(1));
+        JsonNode preview = previewPeriod(home, oneMonth);
+        assertThat(preview.path("requiredMembers")).hasSize(1);
+        assertThat(preview.path("requiredMembers").get(0).path("head").asBoolean()).isTrue();
+        assertThat(preview.path("optionalMembers").findValuesAsText("id"))
+                .containsExactlyInAnyOrder(Long.toString(selected), Long.toString(unselected));
+        expect(PUT, "/" + home, oneMonth, CONFLICT);
+        JsonNode extended = confirmPeriod(home, oneMonth, preview, OK, selected);
+        assertThat(extended.path("endDate").asText()).as("HH01").isEqualTo(oldEnd.plusMonths(1).toString());
+        assertThat(extended.path("memberships").get(0).path("endDate").asText()).as("HH04")
+                .isEqualTo(oldEnd.plusMonths(1).toString());
+        assertThat(memberEnd(extended, selected).asText()).as("HH05").isEqualTo(oldEnd.plusMonths(1).toString());
+        assertThat(memberEnd(extended, unselected).asText()).isEqualTo(oldEnd.toString());
+
+        var sixMonths = periodRequest(oldEnd.plusMonths(7));
+        assertThat(confirmPeriod(home, sixMonths, previewPeriod(home, sixMonths), OK, selected)
+                .path("endDate").asText()).as("HH02").isEqualTo(oldEnd.plusMonths(7).toString());
+        var unlimited = periodRequest(null);
+        JsonNode open = confirmPeriod(home, unlimited, previewPeriod(home, unlimited), OK, selected);
+        assertThat(open.path("endDate").isNull()).as("HH03").isTrue();
+        assertThat(open.path("memberships").get(0).path("endDate").isNull()).isTrue();
+        assertThat(memberEnd(open, selected).isNull()).isTrue();
+        assertThat(memberEnd(open, unselected).asText()).isEqualTo(oldEnd.toString());
+    }
+
+    @Test
+    void preservesMovedOutMembersSeparateDatesAndPriorHeadStage() {
+        LocalDate oldEnd = TODAY.plusDays(18);
+        long home = finiteHousehold(oldEnd);
+        long mover = addPeriodMember(home, resB, TODAY.minusDays(1));
+        insert("""
+                INSERT INTO residence_events (membership_id, event_type, effective_from, recorded_at)
+                VALUES (?, 'MOVE_OUT', ?, NOW())
+                """, mover, TODAY.minusDays(1));
+        long distinct = addPeriodMember(home, resC, oldEnd.minusDays(5));
+        long next = addPeriodMember(home, resident("New head", "0901000205"), oldEnd);
+        long pendingDeparture = addPeriodMember(home, resident("Pending departure", "0901000206"), oldEnd);
+        insert("""
+                INSERT INTO residence_events (membership_id, event_type, effective_from, recorded_at)
+                VALUES (?, 'MOVE_OUT', ?, NOW())
+                """, pendingDeparture, oldEnd);
+        JsonNode history = expect(PUT, "/" + home + "/transfer-head", Map.of(
+                "newHeadMembershipId", next, "effectiveDate", TODAY.minusDays(2), "keepPreviousHeadAsMember", false), OK);
+        var request = periodRequest(oldEnd.plusMonths(1));
+        JsonNode preview = previewPeriod(home, request);
+        assertThat(preview.path("optionalMembers")).isEmpty();
+        confirmPeriod(home, request, preview, CONFLICT, pendingDeparture);
+        JsonNode updated = confirmPeriod(home, request, preview, OK);
+        assertThat(memberEnd(updated, mover)).as("HH06").isEqualTo(memberEnd(history, mover));
+        assertThat(memberEnd(updated, pendingDeparture)).isEqualTo(memberEnd(history, pendingDeparture));
+        assertThat(memberEnd(updated, distinct)).as("HH07").isEqualTo(memberEnd(history, distinct));
+        assertThat(nodes(updated.path("memberships")).filter(member -> member.path("head").asBoolean()
+                && member.path("residentId").asLong() == resA).findFirst().orElseThrow()).as("HH08")
+                .isEqualTo(nodes(history.path("memberships")).filter(member -> member.path("head").asBoolean()
+                        && member.path("residentId").asLong() == resA).findFirst().orElseThrow());
+        assertThat(preview.path("requiredMembers").get(0).path("fullName").asText()).isEqualTo("New head");
+        assertThat(updated.path("memberships")).hasSize(history.path("memberships").size());
+    }
+
+    @Test
+    void rejectsApartmentOverlapAndRollsBackWhenSelectedResidentHasAnotherPrimaryHome() {
+        LocalDate oldEnd = TODAY.plusDays(18);
+        long home = finiteHousehold(oldEnd);
+        long selected = addPeriodMember(home, resB, oldEnd);
+        expect(POST, "", createReq(aptA, prefix + "-NEXT", oldEnd.plusDays(3), oldEnd.plusDays(9), resC, true), CREATED);
+        var draft = periodRequest(oldEnd.plusMonths(1));
+        assertThat(expect(POST, "/" + home + "/period-preview", draft, CONFLICT).path("detail").asText())
+                .as("HH09").contains(prefix + "-NEXT", oldEnd.plusDays(3).toString());
+        var shortExtension = periodRequest(oldEnd.plusDays(1));
+        JsonNode before = expect(GET, "/" + home, null, OK);
+        JsonNode preview = previewPeriod(home, shortExtension);
+        expect(POST, "", createReq(aptB, prefix + "-PRIMARY", oldEnd, null, resB, true), CREATED);
+        shortExtension.put("householdCode", prefix + "-UNCHANGED");
+        JsonNode failure = confirmPeriod(home, shortExtension, preview, CONFLICT, selected);
+        assertThat(failure.path("detail").asText()).contains(Long.toString(selected), oldEnd.toString(), "nơi ở chính");
+        assertThat(expect(GET, "/" + home, null, OK)).as("HH12").isEqualTo(before);
+        expect(PUT, "/" + home, updateReq(aptA, prefix + "-EDITED", "0999888777", TODAY.minusDays(20), oldEnd), OK);
+        JsonNode metadata = expect(GET, "/" + home, null, OK);
+        assertThat(metadata.path("endDate")).as("HH16").isEqualTo(before.path("endDate"));
+        assertThat(metadata.path("memberships")).isEqualTo(before.path("memberships"));
+        assertThat(metadata.path("householdCode").asText()).isEqualTo(prefix + "-EDITED");
+        assertThat(metadata.path("contactPhone").asText()).isEqualTo("0999888777");
+    }
+
+    @Test
+    void previewsShorteningAndChecksParkingAndStaleMembershipsBeforeSaving() {
+        LocalDate oldEnd = TODAY.plusDays(18);
+        long home = finiteHousehold(oldEnd);
+        long selected = addPeriodMember(home, resB, oldEnd);
+        var shorter = periodRequest(TODAY.plusDays(4));
+        assertThat(expect(POST, "/" + home + "/period-preview", periodRequest(TODAY.minusDays(20)), BAD_REQUEST)
+                .path("detail").asText()).as("HH11").contains("Ngày kết thúc");
+        JsonNode preview = previewPeriod(home, shorter);
+        assertThat(preview.path("shortening").asBoolean()).isTrue();
+        assertThat(preview.path("requiredMembers")).hasSize(2);
+
+        long vehicle = insert("""
+                INSERT INTO vehicles (household_id, registered_by_membership_id, license_plate, vehicle_type, registered_from, registered_until)
+                VALUES (?, ?, ?, 'MOTORBIKE', ?, ?)
+                """, home, selected, prefix + "V1", TODAY.minusDays(5), oldEnd);
+        assertThat(confirmPeriod(home, shorter, preview, CONFLICT).path("detail").asText())
+                .as("HH15 vehicle").contains("Đăng ký phương tiện #" + vehicle);
+        jdbc.update("UPDATE vehicles SET registered_until=? WHERE id=?", TODAY.plusDays(4), vehicle);
+        long lot = insert("INSERT INTO parking_lots (lot_code, vehicle_type, status) VALUES (?, 'MOTORBIKE', 'AVAILABLE')",
+                prefix + "-LOT");
+        lots.add(lot);
+        long rental = insert("""
+                INSERT INTO parking_rentals (parking_lot_id, vehicle_id, household_id, vehicle_type, starts_on, ends_on, status)
+                VALUES (?, ?, ?, 'MOTORBIKE', ?, ?, 'ACTIVE')
+                """, lot, vehicle, home, TODAY.minusDays(3), oldEnd);
+        assertThat(confirmPeriod(home, shorter, preview, CONFLICT).path("detail").asText())
+                .as("HH15 parking").contains("Hợp đồng đỗ xe #" + rental);
+        jdbc.update("UPDATE parking_rentals SET ends_on=? WHERE id=?", TODAY.plusDays(4), rental);
+        addPeriodMember(home, resC, oldEnd);
+        assertThat(confirmPeriod(home, shorter, preview, CONFLICT).path("detail").asText()).contains("xem trước lại");
+        JsonNode result = confirmPeriod(home, shorter, previewPeriod(home, shorter), OK);
+        assertThat(result.path("endDate").asText()).as("HH10").isEqualTo(TODAY.plusDays(4).toString());
+        assertThat(result.path("memberships").findValuesAsText("endDate"))
+                .containsExactly(TODAY.plusDays(4).toString(), TODAY.plusDays(4).toString(), TODAY.plusDays(4).toString());
+    }
+
+    @Test
+    void includesExtendedHomeInRecurringFeesAndPreservesInvoicesAndExistingBills() {
+        LocalDate nextPeriod = YearMonth.from(TODAY).plusMonths(1).atDay(1);
+        long home = expect(POST, "", createReq(aptA, prefix + "-FINITE", TODAY.withDayOfMonth(1),
+                nextPeriod, resA, true), CREATED).path("id").asLong();
+        long oldCampaign = serviceCampaign(TODAY.withDayOfMonth(1), "-OLD");
+        long nextCampaign = serviceCampaign(nextPeriod, "-NEW");
+        String fees = "/api/admin/fee-campaigns/";
+        JsonNode oldPreview = expect(GET, fees + oldCampaign + "/preview", null, OK);
+        JsonNode issued = expect(POST, fees + oldCampaign + "/issue",
+                Map.of("confirmationToken", oldPreview.path("confirmationToken").asText()), OK);
+        JsonNode oldBill = nodes(issued.path("results"))
+                .filter(row -> row.path("householdId").asLong() == home).findFirst().orElseThrow();
+        String billId = oldBill.path("billId").asText();
+        String invoices = "/api/admin/invoices";
+        JsonNode invoice = expect(POST, invoices,
+                Map.of("householdId", home, "apartmentId", aptA, "billIds", List.of(billId),
+                        "idempotencyKey", prefix + "-invoice"), OK);
+        String invoicePath = invoices + "/" + invoice.path("id").asText();
+        JsonNode before = expect(POST, invoicePath + "/issue", null, OK);
+        var oldBillRow = jdbc.queryForMap("SELECT * FROM bills WHERE id=?", billId);
+        assertThat(expect(GET, fees + nextCampaign + "/preview", null, OK).path("items").findValuesAsText("householdId"))
+                .doesNotContain(Long.toString(home));
+        var extension = periodRequest(nextPeriod.plusMonths(1));
+        extension.put("startDate", TODAY.withDayOfMonth(1));
+        confirmPeriod(home, extension, previewPeriod(home, extension), OK);
+        assertThat(expect(GET, invoicePath, null, OK)).as("HH13").isEqualTo(before);
+        assertThat(jdbc.queryForMap("SELECT * FROM bills WHERE id=?", billId)).isEqualTo(oldBillRow);
+        JsonNode nextPreview = expect(GET, fees + nextCampaign + "/preview", null, OK);
+        assertThat(nodes(nextPreview.path("items")).filter(item -> item.path("householdId").asLong() == home)
+                .findFirst().orElseThrow().path("amountDue").asLong()).as("HH14").isEqualTo(377500);
+        expect(POST, fees + nextCampaign + "/issue",
+                Map.of("confirmationToken", nextPreview.path("confirmationToken").asText()), OK);
+        assertThat(jdbc.queryForObject("SELECT amount_due FROM bills WHERE campaign_id=? AND household_id=?",
+                Long.class, nextCampaign, home)).isEqualTo(377500L);
     }
 
     @Test
@@ -383,6 +563,8 @@ class HouseholdHttpTests {
             assertThat(call(GET, "/residents", null, token).getStatusCode()).isEqualTo(FORBIDDEN);
             assertThat(call(POST, "", create, token).getStatusCode()).isEqualTo(FORBIDDEN);
             assertThat(call(PUT, "/1/end", Map.of("endDate", TODAY), token).getStatusCode()).isEqualTo(FORBIDDEN);
+            assertThat(call(POST, "/1/period-preview", periodRequest(TODAY.plusMonths(1)), token).getStatusCode())
+                    .isEqualTo(FORBIDDEN);
         }
 
         expect(GET, "/" + Long.MAX_VALUE, null, NOT_FOUND);
@@ -400,7 +582,8 @@ class HouseholdHttpTests {
     private ResponseEntity<JsonNode> call(HttpMethod method, String path, Object request, String token) {
         var headers = new HttpHeaders();
         if (token != null) headers.setBearerAuth(token);
-        var response = http.exchange(API + path, method, new HttpEntity<>(request, headers), String.class);
+        var response = http.exchange(path.startsWith("/api/") ? path : API + path,
+                method, new HttpEntity<>(request, headers), String.class);
         JsonNode body;
         try {
             body = response.getBody() == null ? null : json.readTree(response.getBody());
@@ -408,6 +591,48 @@ class HouseholdHttpTests {
             body = TextNode.valueOf(response.getBody());
         }
         return new ResponseEntity<>(body, response.getHeaders(), response.getStatusCode());
+    }
+
+    private long finiteHousehold(LocalDate end) {
+        return expect(POST, "", createReq(aptA, prefix + "-FINITE", TODAY.minusDays(20), end, resA, true), CREATED)
+                .path("id").asLong();
+    }
+
+    private long addPeriodMember(long home, long resident, LocalDate end) {
+        return nodes(expect(POST, "/" + home + "/memberships",
+                memberReq(resident, "Thành viên", false, true, TODAY.minusDays(10), end), CREATED).path("memberships"))
+                .filter(member -> member.path("residentId").asLong() == resident).findFirst().orElseThrow().path("id").asLong();
+    }
+
+    private Map<String, Object> periodRequest(LocalDate end) {
+        return updateReq(aptA, prefix + "-FINITE", "0900000000", TODAY.minusDays(20), end);
+    }
+
+    private JsonNode previewPeriod(long home, Map<String, Object> request) {
+        return expect(POST, "/" + home + "/period-preview", request, OK);
+    }
+
+    private JsonNode confirmPeriod(long home, Map<String, Object> request, JsonNode preview, HttpStatus status,
+                                  Long... selected) {
+        var payload = new LinkedHashMap<>(request);
+        payload.put("periodConfirmation", Map.of("revision", preview.path("revision").asText(),
+                "extendMemberIds", List.of(selected).stream().map(String::valueOf).toList()));
+        return expect(PUT, "/" + home, payload, status);
+    }
+
+    private JsonNode memberEnd(JsonNode home, long membershipId) {
+        return nodes(home.path("memberships")).filter(member -> member.path("id").asLong() == membershipId)
+                .findFirst().orElseThrow().path("endDate");
+    }
+
+    private long serviceCampaign(LocalDate month, String suffix) {
+        long campaign = insert("""
+                INSERT INTO fee_campaigns (fee_type_code, campaign_code, name, billing_month, starts_on, ends_on, due_date,
+                    obligation, calculation_basis, unit_price, status)
+                VALUES ('SERVICE', ?, 'Test lưu lịch sử', ?, ?, ?, ?, 'MANDATORY', 'AREA', 5000, 'OPEN')
+                """, prefix + suffix, month, month, month.plusDays(20), month.plusDays(25));
+        campaigns.add(campaign);
+        return campaign;
     }
 
     private static Map<String, Object> createReq(long aptId, String code, LocalDate start, LocalDate end,
