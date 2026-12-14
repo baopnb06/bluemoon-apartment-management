@@ -1,0 +1,11 @@
+﻿java version "17.0.12" 2024-07-16 LTS
+Java(TM) SE Runtime Environment Oracle GraalVM 17.0.12+8.1 (build 17.0.12+8-LTS-jvmci-23.0-b41)
+Java HotSpot(TM) 64-Bit Server VM Oracle GraalVM 17.0.12+8.1 (build 17.0.12+8-LTS-jvmci-23.0-b41, mixed mode, sharing)
+v22.17.0
+10.34.10
+Apache Maven 3.9.13 (39d686bd50d8e054301e3a68ad44781df6f80dda)
+Maven home: D:\apache-maven-3.9.13-bin\apache-maven-3.9.13
+Java version: 17.0.12, vendor: Oracle Corporation, runtime: C:\Users\Admin\.jdks\graalvm-jdk-17.0.12
+Default locale: en_US, platform encoding: Cp1252
+OS name: "windows 11", version: "10.0", arch: "amd64", family: "windows"
+158.0.8127.108

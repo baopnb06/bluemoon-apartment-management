@@ -1,0 +1,1174 @@
+[
+  {
+    "package": "com.google.zxing:core",
+    "version": "3.5.3",
+    "ids": []
+  },
+  {
+    "package": "org.springframework.boot:spring-boot",
+    "version": "3.4.3",
+    "ids": [
+      "GHSA-rc42-6c7j-7h5r",
+      "GHSA-wwpq-f5c3-7hvx"
+    ]
+  },
+  {
+    "package": "org.springframework.boot:spring-boot-autoconfigure",
+    "version": "3.4.3",
+    "ids": [
+      "GHSA-ggg2-9786-hwc8"
+    ]
+  },
+  {
+    "package": "ch.qos.logback:logback-classic",
+    "version": "1.5.16",
+    "ids": []
+  },
+  {
+    "package": "ch.qos.logback:logback-core",
+    "version": "1.5.16",
+    "ids": [
+      "GHSA-25qh-j22f-pwp8",
+      "GHSA-jhq6-gfmj-v8fx",
+      "GHSA-p47f-322f-whfh",
+      "GHSA-qqpg-mvqg-649v"
+    ]
+  },
+  {
+    "package": "org.apache.logging.log4j:log4j-to-slf4j",
+    "version": "2.24.3",
+    "ids": []
+  },
+  {
+    "package": "org.slf4j:jul-to-slf4j",
+    "version": "2.0.16",
+    "ids": []
+  },
+  {
+    "package": "jakarta.annotation:jakarta.annotation-api",
+    "version": "2.1.1",
+    "ids": []
+  },
+  {
+    "package": "org.yaml:snakeyaml",
+    "version": "2.3",
+    "ids": []
+  },
+  {
+    "package": "com.fasterxml.jackson.datatype:jackson-datatype-jdk8",
+    "version": "2.18.2",
+    "ids": []
+  },
+  {
+    "package": "com.fasterxml.jackson.module:jackson-module-parameter-names",
+    "version": "2.18.2",
+    "ids": []
+  },
+  {
+    "package": "org.apache.tomcat.embed:tomcat-embed-core",
+    "version": "10.1.36",
+    "ids": [
+      "GHSA-23hv-mwm6-g8jf",
+      "GHSA-25xr-qj8w-c4vf",
+      "GHSA-3p2h-wqq4-wf4h",
+      "GHSA-42wg-hm62-jcwg",
+      "GHSA-563x-q5rq-57qp",
+      "GHSA-5m62-pw8w-7w9f",
+      "GHSA-5mp6-jrq3-r938",
+      "GHSA-5v3h-fjv2-54fg",
+      "GHSA-7895-gffq-w6jq",
+      "GHSA-9m3c-qcxr-9x87",
+      "GHSA-9m89-8frq-c98c",
+      "GHSA-9xv2-5v5q-p794",
+      "GHSA-ff77-26x5-69cr",
+      "GHSA-fpj8-gq4v-p354",
+      "GHSA-fv25-8xcx-gqjc",
+      "GHSA-gcx9-497g-6cp6",
+      "GHSA-gqp3-2cvr-x8m3",
+      "GHSA-gx5v-xp9w-j4cg",
+      "GHSA-h2fw-rfh5-95r3",
+      "GHSA-h3gc-qfqq-6h8f",
+      "GHSA-h3x4-894j-xpx5",
+      "GHSA-h6fc-48rj-7qqh",
+      "GHSA-h792-v28v-ppgr",
+      "GHSA-hgrr-935x-pq79",
+      "GHSA-mgp5-rv84-w37q",
+      "GHSA-mqg3-r7h5-24x4",
+      "GHSA-r29c-68gh-xp6x",
+      "GHSA-rv64-5gf8-9qq8",
+      "GHSA-vfww-5hm6-hx2j",
+      "GHSA-wc4r-xq3c-5cf3",
+      "GHSA-wmwf-9ccg-fff5",
+      "GHSA-wr62-c79q-cv37",
+      "GHSA-x4m4-345f-5h5g"
+    ]
+  },
+  {
+    "package": "org.apache.tomcat.embed:tomcat-embed-websocket",
+    "version": "10.1.36",
+    "ids": []
+  },
+  {
+    "package": "org.springframework:spring-web",
+    "version": "6.2.3",
+    "ids": [
+      "GHSA-549f-4rpc-3rw9",
+      "GHSA-6r3c-xf4w-jxjm",
+      "GHSA-7m2p-62gw-p8qq"
+    ]
+  },
+  {
+    "package": "org.springframework:spring-beans",
+    "version": "6.2.3",
+    "ids": []
+  },
+  {
+    "package": "io.micrometer:micrometer-observation",
+    "version": "1.14.4",
+    "ids": []
+  },
+  {
+    "package": "io.micrometer:micrometer-commons",
+    "version": "1.14.4",
+    "ids": []
+  },
+  {
+    "package": "org.springframework:spring-webmvc",
+    "version": "6.2.3",
+    "ids": [
+      "GHSA-3chg-m5w7-qfv5",
+      "GHSA-4773-3jfm-qmx3",
+      "GHSA-6hcq-hmm3-jj3c",
+      "GHSA-6p4f-wcwh-5vvm",
+      "GHSA-72pg-x5f8-j25j",
+      "GHSA-957g-f97v-vppc",
+      "GHSA-cjpg-rgq5-fr37",
+      "GHSA-h3qp-gqrc-q736",
+      "GHSA-j9f9-w8pj-32f8",
+      "GHSA-mq64-j8f9-9gcj",
+      "GHSA-pc63-qcmh-9cmg",
+      "GHSA-r936-gwx5-v52f",
+      "GHSA-wg35-8jpf-2xv3",
+      "GHSA-x23c-287f-qqv5"
+    ]
+  },
+  {
+    "package": "org.springframework:spring-context",
+    "version": "6.2.3",
+    "ids": [
+      "GHSA-4wp7-92pw-q264"
+    ]
+  },
+  {
+    "package": "org.springframework:spring-expression",
+    "version": "6.2.3",
+    "ids": [
+      "GHSA-9f52-rjqv-25qv",
+      "GHSA-r5w3-xv2f-j59q",
+      "GHSA-wxpp-56q6-5pcg"
+    ]
+  },
+  {
+    "package": "jakarta.xml.bind:jakarta.xml.bind-api",
+    "version": "4.0.2",
+    "ids": []
+  },
+  {
+    "package": "jakarta.activation:jakarta.activation-api",
+    "version": "2.1.3",
+    "ids": []
+  },
+  {
+    "package": "net.bytebuddy:byte-buddy",
+    "version": "1.15.11",
+    "ids": []
+  },
+  {
+    "package": "org.springframework:spring-core",
+    "version": "6.2.3",
+    "ids": [
+      "GHSA-659m-px2c-25wj",
+      "GHSA-jmp9-x22r-554x"
+    ]
+  },
+  {
+    "package": "org.springframework:spring-jcl",
+    "version": "6.2.3",
+    "ids": []
+  },
+  {
+    "package": "com.zaxxer:HikariCP",
+    "version": "5.1.0",
+    "ids": []
+  },
+  {
+    "package": "org.springframework:spring-jdbc",
+    "version": "6.2.3",
+    "ids": []
+  },
+  {
+    "package": "org.hibernate.orm:hibernate-core",
+    "version": "6.6.8.Final",
+    "ids": []
+  },
+  {
+    "package": "jakarta.persistence:jakarta.persistence-api",
+    "version": "3.1.0",
+    "ids": []
+  },
+  {
+    "package": "jakarta.transaction:jakarta.transaction-api",
+    "version": "2.0.1",
+    "ids": []
+  },
+  {
+    "package": "org.jboss.logging:jboss-logging",
+    "version": "3.6.1.Final",
+    "ids": []
+  },
+  {
+    "package": "org.hibernate.common:hibernate-commons-annotations",
+    "version": "7.0.3.Final",
+    "ids": []
+  },
+  {
+    "package": "io.smallrye:jandex",
+    "version": "3.2.0",
+    "ids": []
+  },
+  {
+    "package": "com.fasterxml:classmate",
+    "version": "1.7.0",
+    "ids": []
+  },
+  {
+    "package": "org.glassfish.jaxb:jaxb-runtime",
+    "version": "4.0.5",
+    "ids": []
+  },
+  {
+    "package": "org.glassfish.jaxb:jaxb-core",
+    "version": "4.0.5",
+    "ids": []
+  },
+  {
+    "package": "org.glassfish.jaxb:txw2",
+    "version": "4.0.5",
+    "ids": []
+  },
+  {
+    "package": "com.sun.istack:istack-commons-runtime",
+    "version": "4.1.2",
+    "ids": []
+  },
+  {
+    "package": "jakarta.inject:jakarta.inject-api",
+    "version": "2.0.1",
+    "ids": []
+  },
+  {
+    "package": "org.antlr:antlr4-runtime",
+    "version": "4.13.0",
+    "ids": []
+  },
+  {
+    "package": "org.springframework.data:spring-data-jpa",
+    "version": "3.4.3",
+    "ids": []
+  },
+  {
+    "package": "org.springframework.data:spring-data-commons",
+    "version": "3.4.3",
+    "ids": [
+      "GHSA-5m4m-73w9-8433",
+      "GHSA-5vpf-xvv7-c8vh",
+      "GHSA-88fw-v6x4-3f58",
+      "GHSA-9fw2-h3hf-293r"
+    ]
+  },
+  {
+    "package": "org.springframework:spring-orm",
+    "version": "6.2.3",
+    "ids": []
+  },
+  {
+    "package": "org.springframework:spring-tx",
+    "version": "6.2.3",
+    "ids": []
+  },
+  {
+    "package": "org.springframework:spring-aspects",
+    "version": "6.2.3",
+    "ids": []
+  },
+  {
+    "package": "org.aspectj:aspectjweaver",
+    "version": "1.9.22.1",
+    "ids": []
+  },
+  {
+    "package": "io.lettuce:lettuce-core",
+    "version": "6.4.2.RELEASE",
+    "ids": []
+  },
+  {
+    "package": "io.netty:netty-common",
+    "version": "4.1.118.Final",
+    "ids": []
+  },
+  {
+    "package": "io.projectreactor:reactor-core",
+    "version": "3.7.3",
+    "ids": []
+  },
+  {
+    "package": "org.reactivestreams:reactive-streams",
+    "version": "1.0.4",
+    "ids": []
+  },
+  {
+    "package": "org.springframework.data:spring-data-redis",
+    "version": "3.4.3",
+    "ids": []
+  },
+  {
+    "package": "org.springframework.data:spring-data-keyvalue",
+    "version": "3.4.3",
+    "ids": [
+      "GHSA-xg2j-3hj6-pc24"
+    ]
+  },
+  {
+    "package": "org.springframework:spring-oxm",
+    "version": "6.2.3",
+    "ids": []
+  },
+  {
+    "package": "com.mysql:mysql-connector-j",
+    "version": "9.1.0",
+    "ids": []
+  },
+  {
+    "package": "org.flywaydb:flyway-core",
+    "version": "10.20.1",
+    "ids": []
+  },
+  {
+    "package": "com.fasterxml.jackson.dataformat:jackson-dataformat-toml",
+    "version": "2.18.2",
+    "ids": []
+  },
+  {
+    "package": "com.fasterxml.jackson.core:jackson-core",
+    "version": "2.18.2",
+    "ids": [
+      "GHSA-72hv-8253-57qq",
+      "GHSA-7hhh-6rmp-j9qf",
+      "GHSA-p6pp-m3f8-5c89",
+      "GHSA-r7wm-3cxj-wff9"
+    ]
+  },
+  {
+    "package": "com.fasterxml.jackson.datatype:jackson-datatype-jsr310",
+    "version": "2.18.2",
+    "ids": []
+  },
+  {
+    "package": "com.fasterxml.jackson.core:jackson-annotations",
+    "version": "2.18.2",
+    "ids": []
+  },
+  {
+    "package": "org.flywaydb:flyway-mysql",
+    "version": "10.20.1",
+    "ids": []
+  },
+  {
+    "package": "io.jsonwebtoken:jjwt-api",
+    "version": "0.12.3",
+    "ids": []
+  },
+  {
+    "package": "com.github.ben-manes.caffeine:caffeine",
+    "version": "3.1.6",
+    "ids": []
+  },
+  {
+    "package": "org.checkerframework:checker-qual",
+    "version": "3.33.0",
+    "ids": []
+  },
+  {
+    "package": "com.google.errorprone:error_prone_annotations",
+    "version": "2.18.0",
+    "ids": []
+  },
+  {
+    "package": "io.jsonwebtoken:jjwt-impl",
+    "version": "0.12.3",
+    "ids": []
+  },
+  {
+    "package": "io.jsonwebtoken:jjwt-jackson",
+    "version": "0.12.3",
+    "ids": []
+  },
+  {
+    "package": "com.fasterxml.jackson.core:jackson-databind",
+    "version": "2.18.2",
+    "ids": [
+      "GHSA-3pjw-73gf-8qr5",
+      "GHSA-5gvw-p9qm-jgwh",
+      "GHSA-5jmj-h7xm-6q6v",
+      "GHSA-cxp5-3px4-pw24",
+      "GHSA-gx83-3vf8-gh7j",
+      "GHSA-hgj6-7826-r7m5",
+      "GHSA-j3rv-43j4-c7qm",
+      "GHSA-mhm7-754m-9p8w",
+      "GHSA-q4xh-88c3-wmh7",
+      "GHSA-rmj7-2vxq-3g9f",
+      "GHSA-vvgp-rfg2-7rr6",
+      "GHSA-wjgm-6hv5-3cvf",
+      "GHSA-wv8q-qhhj-9h54"
+    ]
+  },
+  {
+    "package": "jakarta.validation:jakarta.validation-api",
+    "version": "3.0.2",
+    "ids": []
+  },
+  {
+    "package": "org.apache.tomcat.embed:tomcat-embed-el",
+    "version": "10.1.36",
+    "ids": []
+  },
+  {
+    "package": "org.hibernate.validator:hibernate-validator",
+    "version": "8.0.2.Final",
+    "ids": []
+  },
+  {
+    "package": "org.thymeleaf:thymeleaf-spring6",
+    "version": "3.1.3.RELEASE",
+    "ids": [
+      "GHSA-c9ph-gxww-7744",
+      "GHSA-r4v4-5mwr-2fwr",
+      "GHSA-xjw8-8c5c-9r79"
+    ]
+  },
+  {
+    "package": "org.thymeleaf:thymeleaf",
+    "version": "3.1.3.RELEASE",
+    "ids": [
+      "GHSA-c9ph-gxww-7744",
+      "GHSA-r4v4-5mwr-2fwr",
+      "GHSA-xjw8-8c5c-9r79"
+    ]
+  },
+  {
+    "package": "org.attoparser:attoparser",
+    "version": "2.0.7.RELEASE",
+    "ids": []
+  },
+  {
+    "package": "org.unbescape:unbescape",
+    "version": "1.1.6.RELEASE",
+    "ids": []
+  },
+  {
+    "package": "org.springframework:spring-aop",
+    "version": "6.2.3",
+    "ids": []
+  },
+  {
+    "package": "org.springframework.security:spring-security-config",
+    "version": "6.4.3",
+    "ids": []
+  },
+  {
+    "package": "org.springframework.security:spring-security-core",
+    "version": "6.4.3",
+    "ids": [
+      "GHSA-8v5q-rhf3-jphm",
+      "GHSA-9pp5-9c7g-4r83",
+      "GHSA-hh3m-g4qj-4835",
+      "GHSA-vxf7-qj7q-83fh",
+      "GHSA-x2wq-9x2f-fhj7"
+    ]
+  },
+  {
+    "package": "org.springframework.security:spring-security-crypto",
+    "version": "6.4.3",
+    "ids": [
+      "GHSA-mg83-c7gq-rv5c"
+    ]
+  },
+  {
+    "package": "org.springframework.security:spring-security-web",
+    "version": "6.4.3",
+    "ids": [
+      "GHSA-293q-567p-wmwq",
+      "GHSA-mf92-479x-3373"
+    ]
+  },
+  {
+    "package": "org.springframework:spring-context-support",
+    "version": "6.2.3",
+    "ids": []
+  },
+  {
+    "package": "org.eclipse.angus:jakarta.mail",
+    "version": "2.0.3",
+    "ids": []
+  },
+  {
+    "package": "org.eclipse.angus:angus-activation",
+    "version": "2.0.2",
+    "ids": []
+  },
+  {
+    "package": "org.passay:passay",
+    "version": "1.6.6",
+    "ids": []
+  },
+  {
+    "package": "com.itextpdf:itextpdf",
+    "version": "5.5.13.3",
+    "ids": []
+  },
+  {
+    "package": "fr.opensagres.xdocreport:fr.opensagres.poi.xwpf.converter.pdf",
+    "version": "2.0.4",
+    "ids": []
+  },
+  {
+    "package": "fr.opensagres.xdocreport:fr.opensagres.poi.xwpf.converter.core",
+    "version": "2.0.4",
+    "ids": []
+  },
+  {
+    "package": "org.apache.poi:poi-ooxml",
+    "version": "5.2.0",
+    "ids": [
+      "GHSA-gmg8-593g-7mv3"
+    ]
+  },
+  {
+    "package": "org.apache.poi:poi",
+    "version": "5.2.0",
+    "ids": []
+  },
+  {
+    "package": "org.apache.commons:commons-math3",
+    "version": "3.6.1",
+    "ids": []
+  },
+  {
+    "package": "com.zaxxer:SparseBitSet",
+    "version": "1.2",
+    "ids": []
+  },
+  {
+    "package": "org.apache.xmlbeans:xmlbeans",
+    "version": "5.0.3",
+    "ids": []
+  },
+  {
+    "package": "org.apache.commons:commons-compress",
+    "version": "1.21",
+    "ids": [
+      "GHSA-4265-ccf5-phj5",
+      "GHSA-4g9r-vxhx-9pgx"
+    ]
+  },
+  {
+    "package": "commons-io:commons-io",
+    "version": "2.11.0",
+    "ids": [
+      "GHSA-78wr-2p64-hpwj"
+    ]
+  },
+  {
+    "package": "com.github.virtuald:curvesapi",
+    "version": "1.06",
+    "ids": []
+  },
+  {
+    "package": "org.apache.logging.log4j:log4j-api",
+    "version": "2.24.3",
+    "ids": [
+      "GHSA-qv9r-c865-cp47"
+    ]
+  },
+  {
+    "package": "org.apache.commons:commons-collections4",
+    "version": "4.4",
+    "ids": []
+  },
+  {
+    "package": "org.apache.poi:poi-ooxml-full",
+    "version": "5.2.0",
+    "ids": []
+  },
+  {
+    "package": "org.apache.logging.log4j:log4j-core",
+    "version": "2.24.3",
+    "ids": [
+      "GHSA-3pxv-7cmr-fjr4",
+      "GHSA-445c-vh5m-36rj",
+      "GHSA-6hg6-v5c8-fphq",
+      "GHSA-h383-gmxw-35v2",
+      "GHSA-vc5p-v9hr-52mj"
+    ]
+  },
+  {
+    "package": "fr.opensagres.xdocreport:fr.opensagres.xdocreport.itext.extension",
+    "version": "2.0.4",
+    "ids": []
+  },
+  {
+    "package": "com.lowagie:itext",
+    "version": "2.1.7",
+    "ids": [
+      "GHSA-86p9-x5pw-94qx"
+    ]
+  },
+  {
+    "package": "org.thymeleaf.extras:thymeleaf-extras-springsecurity6",
+    "version": "3.1.3.RELEASE",
+    "ids": []
+  },
+  {
+    "package": "org.slf4j:slf4j-api",
+    "version": "2.0.16",
+    "ids": []
+  },
+  {
+    "package": "com.google.firebase:firebase-admin",
+    "version": "9.4.3",
+    "ids": []
+  },
+  {
+    "package": "com.google.api-client:google-api-client",
+    "version": "2.7.1",
+    "ids": []
+  },
+  {
+    "package": "commons-codec:commons-codec",
+    "version": "1.17.2",
+    "ids": []
+  },
+  {
+    "package": "com.google.oauth-client:google-oauth-client",
+    "version": "1.36.0",
+    "ids": []
+  },
+  {
+    "package": "com.google.auth:google-auth-library-credentials",
+    "version": "1.30.0",
+    "ids": []
+  },
+  {
+    "package": "com.google.http-client:google-http-client-gson",
+    "version": "1.45.2",
+    "ids": []
+  },
+  {
+    "package": "com.google.http-client:google-http-client-apache-v2",
+    "version": "1.45.2",
+    "ids": []
+  },
+  {
+    "package": "org.apache.httpcomponents:httpcore",
+    "version": "4.4.16",
+    "ids": []
+  },
+  {
+    "package": "org.apache.httpcomponents:httpclient",
+    "version": "4.5.14",
+    "ids": []
+  },
+  {
+    "package": "commons-logging:commons-logging",
+    "version": "1.2",
+    "ids": []
+  },
+  {
+    "package": "com.google.api-client:google-api-client-gson",
+    "version": "2.7.1",
+    "ids": []
+  },
+  {
+    "package": "com.google.http-client:google-http-client",
+    "version": "1.45.3",
+    "ids": []
+  },
+  {
+    "package": "com.google.code.findbugs:jsr305",
+    "version": "3.0.2",
+    "ids": []
+  },
+  {
+    "package": "com.google.j2objc:j2objc-annotations",
+    "version": "3.0.0",
+    "ids": []
+  },
+  {
+    "package": "io.grpc:grpc-context",
+    "version": "1.69.0",
+    "ids": []
+  },
+  {
+    "package": "io.opencensus:opencensus-api",
+    "version": "0.31.1",
+    "ids": []
+  },
+  {
+    "package": "io.opencensus:opencensus-contrib-http-util",
+    "version": "0.31.1",
+    "ids": []
+  },
+  {
+    "package": "com.google.api:api-common",
+    "version": "2.42.0",
+    "ids": []
+  },
+  {
+    "package": "com.google.auto.value:auto-value-annotations",
+    "version": "1.11.0",
+    "ids": []
+  },
+  {
+    "package": "javax.annotation:javax.annotation-api",
+    "version": "1.3.2",
+    "ids": []
+  },
+  {
+    "package": "com.google.auth:google-auth-library-oauth2-http",
+    "version": "1.30.1",
+    "ids": []
+  },
+  {
+    "package": "com.google.cloud:google-cloud-storage",
+    "version": "2.46.0",
+    "ids": []
+  },
+  {
+    "package": "com.google.guava:failureaccess",
+    "version": "1.0.2",
+    "ids": []
+  },
+  {
+    "package": "com.google.guava:listenablefuture",
+    "version": "9999.0-empty-to-avoid-conflict-with-guava",
+    "ids": []
+  },
+  {
+    "package": "com.google.http-client:google-http-client-jackson2",
+    "version": "1.45.3",
+    "ids": []
+  },
+  {
+    "package": "com.google.apis:google-api-services-storage",
+    "version": "v1-rev20241206-2.0.0",
+    "ids": []
+  },
+  {
+    "package": "com.google.code.gson:gson",
+    "version": "2.11.0",
+    "ids": []
+  },
+  {
+    "package": "com.google.cloud:google-cloud-core",
+    "version": "2.49.0",
+    "ids": []
+  },
+  {
+    "package": "com.google.cloud:google-cloud-core-http",
+    "version": "2.49.0",
+    "ids": []
+  },
+  {
+    "package": "com.google.http-client:google-http-client-appengine",
+    "version": "1.45.3",
+    "ids": []
+  },
+  {
+    "package": "com.google.api:gax-httpjson",
+    "version": "2.59.0",
+    "ids": []
+  },
+  {
+    "package": "com.google.cloud:google-cloud-core-grpc",
+    "version": "2.49.0",
+    "ids": []
+  },
+  {
+    "package": "com.google.api:gax",
+    "version": "2.59.0",
+    "ids": []
+  },
+  {
+    "package": "com.google.api:gax-grpc",
+    "version": "2.59.0",
+    "ids": []
+  },
+  {
+    "package": "io.grpc:grpc-inprocess",
+    "version": "1.69.0",
+    "ids": []
+  },
+  {
+    "package": "io.grpc:grpc-alts",
+    "version": "1.69.0",
+    "ids": []
+  },
+  {
+    "package": "io.grpc:grpc-grpclb",
+    "version": "1.69.0",
+    "ids": []
+  },
+  {
+    "package": "org.conscrypt:conscrypt-openjdk-uber",
+    "version": "2.5.2",
+    "ids": []
+  },
+  {
+    "package": "io.grpc:grpc-auth",
+    "version": "1.69.0",
+    "ids": []
+  },
+  {
+    "package": "com.google.api.grpc:proto-google-iam-v1",
+    "version": "1.45.0",
+    "ids": []
+  },
+  {
+    "package": "com.google.protobuf:protobuf-java",
+    "version": "3.25.5",
+    "ids": []
+  },
+  {
+    "package": "com.google.protobuf:protobuf-java-util",
+    "version": "3.25.5",
+    "ids": []
+  },
+  {
+    "package": "io.grpc:grpc-core",
+    "version": "1.69.0",
+    "ids": []
+  },
+  {
+    "package": "com.google.android:annotations",
+    "version": "4.1.1.4",
+    "ids": []
+  },
+  {
+    "package": "org.codehaus.mojo:animal-sniffer-annotations",
+    "version": "1.24",
+    "ids": []
+  },
+  {
+    "package": "io.perfmark:perfmark-api",
+    "version": "0.27.0",
+    "ids": []
+  },
+  {
+    "package": "io.grpc:grpc-protobuf",
+    "version": "1.69.0",
+    "ids": []
+  },
+  {
+    "package": "io.grpc:grpc-protobuf-lite",
+    "version": "1.69.0",
+    "ids": []
+  },
+  {
+    "package": "com.google.api.grpc:proto-google-common-protos",
+    "version": "2.50.0",
+    "ids": []
+  },
+  {
+    "package": "org.threeten:threetenbp",
+    "version": "1.7.0",
+    "ids": []
+  },
+  {
+    "package": "com.google.api.grpc:proto-google-cloud-storage-v2",
+    "version": "2.46.0-beta",
+    "ids": []
+  },
+  {
+    "package": "com.google.api.grpc:grpc-google-cloud-storage-v2",
+    "version": "2.46.0-beta",
+    "ids": []
+  },
+  {
+    "package": "com.google.api.grpc:gapic-google-cloud-storage-v2",
+    "version": "2.46.0-beta",
+    "ids": []
+  },
+  {
+    "package": "io.opentelemetry:opentelemetry-sdk",
+    "version": "1.43.0",
+    "ids": []
+  },
+  {
+    "package": "io.opentelemetry:opentelemetry-sdk-trace",
+    "version": "1.43.0",
+    "ids": []
+  },
+  {
+    "package": "io.opentelemetry:opentelemetry-sdk-logs",
+    "version": "1.43.0",
+    "ids": []
+  },
+  {
+    "package": "io.grpc:grpc-opentelemetry",
+    "version": "1.69.0",
+    "ids": []
+  },
+  {
+    "package": "io.opentelemetry:opentelemetry-api",
+    "version": "1.43.0",
+    "ids": [
+      "GHSA-ccrj-gw8r-854m",
+      "GHSA-rcgg-9c38-7xpx"
+    ]
+  },
+  {
+    "package": "io.opentelemetry:opentelemetry-context",
+    "version": "1.43.0",
+    "ids": []
+  },
+  {
+    "package": "io.opentelemetry:opentelemetry-sdk-metrics",
+    "version": "1.43.0",
+    "ids": []
+  },
+  {
+    "package": "io.opentelemetry:opentelemetry-api-incubator",
+    "version": "1.45.0-alpha",
+    "ids": []
+  },
+  {
+    "package": "io.opentelemetry:opentelemetry-sdk-common",
+    "version": "1.43.0",
+    "ids": []
+  },
+  {
+    "package": "io.opentelemetry:opentelemetry-sdk-extension-autoconfigure-spi",
+    "version": "1.43.0",
+    "ids": []
+  },
+  {
+    "package": "io.opentelemetry.semconv:opentelemetry-semconv",
+    "version": "1.27.0-alpha",
+    "ids": []
+  },
+  {
+    "package": "com.google.cloud.opentelemetry:exporter-metrics",
+    "version": "0.33.0",
+    "ids": []
+  },
+  {
+    "package": "com.google.cloud:google-cloud-monitoring",
+    "version": "3.52.0",
+    "ids": []
+  },
+  {
+    "package": "com.google.api.grpc:proto-google-cloud-monitoring-v3",
+    "version": "3.52.0",
+    "ids": []
+  },
+  {
+    "package": "com.google.cloud.opentelemetry:shared-resourcemapping",
+    "version": "0.33.0",
+    "ids": []
+  },
+  {
+    "package": "io.opentelemetry.contrib:opentelemetry-gcp-resources",
+    "version": "1.37.0-alpha",
+    "ids": []
+  },
+  {
+    "package": "com.google.cloud.opentelemetry:detector-resources-support",
+    "version": "0.33.0",
+    "ids": []
+  },
+  {
+    "package": "io.grpc:grpc-api",
+    "version": "1.69.0",
+    "ids": []
+  },
+  {
+    "package": "io.grpc:grpc-netty-shaded",
+    "version": "1.69.0",
+    "ids": [
+      "GHSA-prj3-ccx8-p6x4"
+    ]
+  },
+  {
+    "package": "io.grpc:grpc-util",
+    "version": "1.69.0",
+    "ids": []
+  },
+  {
+    "package": "io.grpc:grpc-stub",
+    "version": "1.69.0",
+    "ids": []
+  },
+  {
+    "package": "io.grpc:grpc-googleapis",
+    "version": "1.69.0",
+    "ids": []
+  },
+  {
+    "package": "io.grpc:grpc-xds",
+    "version": "1.69.0",
+    "ids": []
+  },
+  {
+    "package": "io.grpc:grpc-services",
+    "version": "1.69.0",
+    "ids": []
+  },
+  {
+    "package": "com.google.re2j:re2j",
+    "version": "1.7",
+    "ids": []
+  },
+  {
+    "package": "io.grpc:grpc-rls",
+    "version": "1.69.0",
+    "ids": []
+  },
+  {
+    "package": "com.google.cloud:google-cloud-firestore",
+    "version": "3.30.2",
+    "ids": []
+  },
+  {
+    "package": "com.google.api.grpc:proto-google-cloud-firestore-v1",
+    "version": "3.30.2",
+    "ids": []
+  },
+  {
+    "package": "com.google.cloud:proto-google-cloud-firestore-bundle-v1",
+    "version": "3.30.2",
+    "ids": []
+  },
+  {
+    "package": "io.opentelemetry.instrumentation:opentelemetry-grpc-1.6",
+    "version": "2.1.0-alpha",
+    "ids": []
+  },
+  {
+    "package": "io.opentelemetry.instrumentation:opentelemetry-instrumentation-api",
+    "version": "2.1.0",
+    "ids": []
+  },
+  {
+    "package": "io.opentelemetry:opentelemetry-extension-incubator",
+    "version": "1.35.0-alpha",
+    "ids": []
+  },
+  {
+    "package": "io.opentelemetry.instrumentation:opentelemetry-instrumentation-api-incubator",
+    "version": "2.1.0-alpha",
+    "ids": []
+  },
+  {
+    "package": "com.google.guava:guava",
+    "version": "33.3.1-jre",
+    "ids": [
+      "GHSA-xxph-c9ww-hj94"
+    ]
+  },
+  {
+    "package": "io.netty:netty-codec-http",
+    "version": "4.1.118.Final",
+    "ids": [
+      "GHSA-38f8-5428-x5cv",
+      "GHSA-4mp9-239f-g9hg",
+      "GHSA-57rv-r2g8-2cj3",
+      "GHSA-6cqp-g7gg-8hr5",
+      "GHSA-6jqx-86gh-f27w",
+      "GHSA-84h7-rjj3-6jx4",
+      "GHSA-8c42-7qj2-3j46",
+      "GHSA-f6hv-jmp6-3vwv",
+      "GHSA-fghv-69vj-qj49",
+      "GHSA-gcjf-9mgh-3p7g",
+      "GHSA-hvcg-qmg6-jm4c",
+      "GHSA-jppx-w49h-x2qq",
+      "GHSA-m4cv-j2px-7723",
+      "GHSA-mvh2-crg5-v77c",
+      "GHSA-pwqr-wmgm-9rr8",
+      "GHSA-q4f6-jm68-57ww",
+      "GHSA-v8h7-rr48-vmmv",
+      "GHSA-xxqh-mfjm-7mv9"
+    ]
+  },
+  {
+    "package": "io.netty:netty-buffer",
+    "version": "4.1.118.Final",
+    "ids": []
+  },
+  {
+    "package": "io.netty:netty-codec",
+    "version": "4.1.118.Final",
+    "ids": [
+      "GHSA-3p8m-j85q-pgmj",
+      "GHSA-558v-64gr-wgg4",
+      "GHSA-mj4r-2hfc-f8p6"
+    ]
+  },
+  {
+    "package": "io.netty:netty-handler",
+    "version": "4.1.118.Final",
+    "ids": [
+      "GHSA-3qp7-7mw8-wx86",
+      "GHSA-c4c3-7fpv-j4q5",
+      "GHSA-c653-97m9-rcg9",
+      "GHSA-fccg-mwvh-qqg4",
+      "GHSA-x4gw-5cx5-pgmh"
+    ]
+  },
+  {
+    "package": "io.netty:netty-resolver",
+    "version": "4.1.118.Final",
+    "ids": []
+  },
+  {
+    "package": "io.netty:netty-transport-native-unix-common",
+    "version": "4.1.118.Final",
+    "ids": []
+  },
+  {
+    "package": "io.netty:netty-transport",
+    "version": "4.1.118.Final",
+    "ids": []
+  },
+  {
+    "package": "org.apache.httpcomponents.client5:httpclient5",
+    "version": "5.4.2",
+    "ids": [
+      "GHSA-73m2-qfq3-56cx",
+      "GHSA-hjcp-jmpx-g3qm"
+    ]
+  },
+  {
+    "package": "org.apache.httpcomponents.core5:httpcore5",
+    "version": "5.3.3",
+    "ids": [
+      "GHSA-hf6x-8p5f-cgmf"
+    ]
+  },
+  {
+    "package": "org.apache.httpcomponents.core5:httpcore5-h2",
+    "version": "5.3.3",
+    "ids": [
+      "GHSA-v3jc-474w-2wm6"
+    ]
+  }
+]

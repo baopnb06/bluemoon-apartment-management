@@ -1,0 +1,1196 @@
+﻿[
+    {
+        "Class":  "com.example.demo.AccountAdministrationHttpTests",
+        "Name":  "residentCanOnlySeeOwnProfileAndAuthorizedApartment",
+        "Seconds":  "2.445",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.AccountAdministrationHttpTests",
+        "Name":  "adminSearchUsesSafeDtoAndRoutesEnforceAuthenticationAndRole",
+        "Seconds":  "0.242",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.AccountAdministrationHttpTests",
+        "Name":  "statusChangesKeepLinksAndRejectPreviouslyIssuedTokenWhileDisabled",
+        "Seconds":  "0.447",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.AccountAdministrationHttpTests",
+        "Name":  "roleChangesRequireConfiguredAdminAndInvalidBatchIsAtomic",
+        "Seconds":  "0.33",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.AccountAdministrationHttpTests",
+        "Name":  "createsOnlyCredentialsForAnExistingResidentAndRejectsDuplicateLinks",
+        "Seconds":  "0.522",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.AccountAdministrationHttpTests",
+        "Name":  "currentV3MembershipOverridesLegacyApartmentLink",
+        "Seconds":  "0.222",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.ApartmentChargeHttpTests",
+        "Name":  "cancelsAndReissuesWithoutDuplicatingDebtOrChangingHistoricalLines",
+        "Seconds":  "3.009",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.ApartmentChargeHttpTests",
+        "Name":  "validatesRequiredFieldsAmountDateAndTargetAndRejectsResidents",
+        "Seconds":  "0.776",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.ApartmentChargeHttpTests",
+        "Name":  "issuesOneSnapshotOnConcurrentRetryAndFlowsThroughInvoiceLedgerAndPortal",
+        "Seconds":  "0.858",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.ApartmentChargeHttpTests",
+        "Name":  "rollsBackBillAndNoticeThenAllowsSameRequestToSucceed",
+        "Seconds":  "0.339",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.ApartmentChargeHttpTests",
+        "Name":  "createsAndOpensManualCampaignsAtomicallyAndSeparatesInternalHistory",
+        "Seconds":  "0.97",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.AuthenticationSecurityRegressionTests",
+        "Name":  "expiredAndInvalidSignatureTokensAreRejectedEvenWithMatchingAccountClaims",
+        "Seconds":  "0.281",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.AuthenticationSecurityRegressionTests",
+        "Name":  "corsAllowsConfiguredOriginForPreflightButStillRequiresAuthentication",
+        "Seconds":  "0.269",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.AuthenticationSecurityRegressionTests",
+        "Name":  "disabledAccountLosesAccessWithAnAlreadyIssuedToken",
+        "Seconds":  "0.542",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.AuthenticationSecurityRegressionTests",
+        "Name":  "corsRejectsForeignOriginAndUnconfiguredMethod",
+        "Seconds":  "0.172",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.AuthenticationSecurityRegressionTests",
+        "Name":  "adminAccountListContainsTheFixtureWithoutCredentialFields",
+        "Seconds":  "0.204",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.AuthenticationSecurityRegressionTests",
+        "Name":  "requestsAndTokenRoleCannotGrantAdminPermissionsAndLoginDoesNotCreateCookieAuth",
+        "Seconds":  "0.601",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.AuthenticationSecurityRegressionTests",
+        "Name":  "adminEndpointsRejectAnonymousAndResidentButAcceptAdmin(String)[1]",
+        "Seconds":  "0.209",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.AuthenticationSecurityRegressionTests",
+        "Name":  "adminEndpointsRejectAnonymousAndResidentButAcceptAdmin(String)[2]",
+        "Seconds":  "0.191",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.AuthenticationSecurityRegressionTests",
+        "Name":  "adminEndpointsRejectAnonymousAndResidentButAcceptAdmin(String)[3]",
+        "Seconds":  "0.187",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.AuthenticationSecurityRegressionTests",
+        "Name":  "adminEndpointsRejectAnonymousAndResidentButAcceptAdmin(String)[4]",
+        "Seconds":  "0.183",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.AuthenticationSecurityRegressionTests",
+        "Name":  "adminEndpointsRejectAnonymousAndResidentButAcceptAdmin(String)[5]",
+        "Seconds":  "0.187",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.AuthenticationSecurityRegressionTests",
+        "Name":  "adminEndpointsRejectAnonymousAndResidentButAcceptAdmin(String)[6]",
+        "Seconds":  "0.216",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.AuthenticationSecurityRegressionTests",
+        "Name":  "adminEndpointsRejectAnonymousAndResidentButAcceptAdmin(String)[7]",
+        "Seconds":  "0.193",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.AuthenticationSecurityRegressionTests",
+        "Name":  "adminEndpointsRejectAnonymousAndResidentButAcceptAdmin(String)[8]",
+        "Seconds":  "0.204",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.AuthenticationSecurityRegressionTests",
+        "Name":  "adminEndpointsRejectAnonymousAndResidentButAcceptAdmin(String)[9]",
+        "Seconds":  "0.207",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.AuthenticationSecurityRegressionTests",
+        "Name":  "adminEndpointsRejectAnonymousAndResidentButAcceptAdmin(String)[10]",
+        "Seconds":  "0.235",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.BulkOperationsHttpTests",
+        "Name":  "createsResidentsVehiclesAndLotsWithRowErrorsAndNoSideEffects",
+        "Seconds":  "0.0",
+        "Status":  "NOT RUN"
+    },
+    {
+        "Class":  "com.example.demo.BulkOperationsHttpTests",
+        "Name":  "createsAtomicChargesAndInvoicesAndSettlesThroughDemoQr",
+        "Seconds":  "0.0",
+        "Status":  "NOT RUN"
+    },
+    {
+        "Class":  "com.example.demo.BulkOperationsHttpTests",
+        "Name":  "validatesApartmentAndRoomBatchesAndSerializesRoomCapacity",
+        "Seconds":  "0.0",
+        "Status":  "NOT RUN"
+    },
+    {
+        "Class":  "com.example.demo.BusinessDatabaseTests",
+        "Name":  "billingSnapshotsAndPaymentsRespectDatabaseConstraints",
+        "Seconds":  "0.156",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.BusinessDatabaseTests",
+        "Name":  "residenceAndVehicleKeepHistoryAndRejectDuplicateOpenRecords",
+        "Seconds":  "0.078",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.BusinessDatabaseTests",
+        "Name":  "legacyBillingAndNotificationActionsRemainCompatible",
+        "Seconds":  "0.153",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.controller.FeeControllerMockMvcTests",
+        "Name":  "serializesCampaignIdAsStringAndValidatesBillingMonthQuery",
+        "Seconds":  "0.364",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.controller.FeeControllerMockMvcTests",
+        "Name":  "listsFeeTypesAndMapsConflictToProblemDetail",
+        "Seconds":  "0.039",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.DemoApplicationTests",
+        "Name":  "contextLoads",
+        "Seconds":  "0.017",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.DemoQrHttpTests",
+        "Name":  "generatesLinkQrAndSettlesExactlyOnceForTheAuthorizedResident",
+        "Seconds":  "0.0",
+        "Status":  "NOT RUN"
+    },
+    {
+        "Class":  "com.example.demo.DemoQrHttpTests",
+        "Name":  "recordsVoluntaryQrOnlyOnConfirmationAndCountsReceiptsOnce",
+        "Seconds":  "0.0",
+        "Status":  "NOT RUN"
+    },
+    {
+        "Class":  "com.example.demo.Fee05IntegrationTests",
+        "Name":  "adminBillsApiListsV3BillsWithFiltersAndRejectsLegacyWrites",
+        "Seconds":  "0.243",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.Fee05IntegrationTests",
+        "Name":  "endToEndNotificationsDeduplicationIndependentReadAtAndCrossHouseholdIdor",
+        "Seconds":  "0.666",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.HouseholdHttpTests",
+        "Name":  "crudSearchFilterAndApartmentIntervalRules",
+        "Seconds":  "0.639",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.HouseholdHttpTests",
+        "Name":  "downstreamReferencesBlockInvalidHouseholdOrMemberShrinkage",
+        "Seconds":  "0.492",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.HouseholdHttpTests",
+        "Name":  "concurrentApartmentCreateAndPrimaryResidenceSerializeCleanly",
+        "Seconds":  "0.257",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.HouseholdHttpTests",
+        "Name":  "movesOccupancyThroughEndAndCreateAndGuardsLegacyVacantUpdate",
+        "Seconds":  "0.259",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.HouseholdHttpTests",
+        "Name":  "rejectsApartmentOverlapAndRollsBackWhenSelectedResidentHasAnotherPrimaryHome",
+        "Seconds":  "0.52",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.HouseholdHttpTests",
+        "Name":  "existingSystemMembershipRemainsInHistoryButIsNotCountedOrEditable",
+        "Seconds":  "0.206",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.HouseholdHttpTests",
+        "Name":  "previewsShorteningAndChecksParkingAndStaleMembershipsBeforeSaving",
+        "Seconds":  "0.641",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.HouseholdHttpTests",
+        "Name":  "preservesMovedOutMembersSeparateDatesAndPriorHeadStage",
+        "Seconds":  "0.564",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.HouseholdHttpTests",
+        "Name":  "membershipRulesPrimaryResidenceAndAtomicHeadTransfer",
+        "Seconds":  "0.437",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.HouseholdHttpTests",
+        "Name":  "extendsForOneMonthSixMonthsAndIndefinitelyWithRequiredHeadAndSelectedMembers",
+        "Seconds":  "0.681",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.HouseholdHttpTests",
+        "Name":  "includesExtendedHomeInRecurringFeesAndPreservesInvoicesAndExistingBills",
+        "Seconds":  "0.58",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.HouseholdHttpTests",
+        "Name":  "enforcesAdminAuthorizationAndValidationErrors",
+        "Seconds":  "0.258",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.LoginHttpTests",
+        "Name":  "validCredentialsReturnSignedToken(String, String)[1]",
+        "Seconds":  "0.591",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.LoginHttpTests",
+        "Name":  "validCredentialsReturnSignedToken(String, String)[2]",
+        "Seconds":  "0.413",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.LoginHttpTests",
+        "Name":  "invalidRequestIsBadRequest(String)[1]",
+        "Seconds":  "0.158",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.LoginHttpTests",
+        "Name":  "invalidRequestIsBadRequest(String)[2]",
+        "Seconds":  "0.16",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.LoginHttpTests",
+        "Name":  "invalidRequestIsBadRequest(String)[3]",
+        "Seconds":  "0.154",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.LoginHttpTests",
+        "Name":  "invalidRequestIsBadRequest(String)[4]",
+        "Seconds":  "0.149",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.LoginHttpTests",
+        "Name":  "authenticationServiceFailureReturnsSafeServerError",
+        "Seconds":  "0.146",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.LoginHttpTests",
+        "Name":  "invalidAndExpiredTokensDoNotAuthenticate",
+        "Seconds":  "0.13",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.LoginHttpTests",
+        "Name":  "invalidCredentialsReturnSameSafeResponse(String, String)[1]",
+        "Seconds":  "0.36",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.LoginHttpTests",
+        "Name":  "invalidCredentialsReturnSameSafeResponse(String, String)[2]",
+        "Seconds":  "0.413",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.LoginHttpTests",
+        "Name":  "invalidCredentialsReturnSameSafeResponse(String, String)[3]",
+        "Seconds":  "0.39",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.ParkingFeeHttpTests",
+        "Name":  "usesHalfOpenIntervalsAndCountsRegistrationOnceRegardlessOfRentalStatus",
+        "Seconds":  "0.354",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.ParkingFeeHttpTests",
+        "Name":  "keepsHistoricalPriceAndSettlesInvoiceAtTheIssuedAmount",
+        "Seconds":  "0.382",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.ParkingFeeHttpTests",
+        "Name":  "issuesBothTypesAtFixedPricesEvenWhenLegacyCampaignPricesDiffer",
+        "Seconds":  "0.409",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.ParkingFeeHttpTests",
+        "Name":  "concurrentIssuanceCreatesOneBillAndRejectsDraftCampaign",
+        "Seconds":  "0.228",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.ParkingFeeHttpTests",
+        "Name":  "blocksRegistrationTransferAcrossAnIssuedCutoffAndPreservesSnapshot",
+        "Seconds":  "0.147",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.ParkingFeeHttpTests",
+        "Name":  "transferAtCutoffCountsOnlyNewHouseholdAndDeduplicatesOverlappingLegacyPlate",
+        "Seconds":  "0.092",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.ParkingFeeHttpTests",
+        "Name":  "groupsMotorbikesCarsAndMixedHouseholdsAndDoesNotCreateBills",
+        "Seconds":  "0.225",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.ParkingFeeHttpTests",
+        "Name":  "decemberAndJanuaryRegistrationCutoffMatrix",
+        "Seconds":  "0.926",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.ParkingFeeHttpTests",
+        "Name":  "previewsEmptyMonthAndOmitsHouseholdWithoutVehicles",
+        "Seconds":  "0.049",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.ParkingFeeHttpTests",
+        "Name":  "validatesMonthAndRequiresAnActiveAdmin",
+        "Seconds":  "0.13",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.ParkingFeeHttpTests",
+        "Name":  "reproducesDecemberInvoiceEligibilityBeforeAndAfterIssuance",
+        "Seconds":  "0.187",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.ParkingHttpTests",
+        "Name":  "transitionsExplicitlyAndKeepsCancelledAndEndedRows",
+        "Seconds":  "0.69",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.ParkingHttpTests",
+        "Name":  "validatesRentalReferencesTypeAndEverySourceInterval",
+        "Seconds":  "0.513",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.ParkingHttpTests",
+        "Name":  "serializesParkingWithVehicleEndAndTakingLotOutOfService",
+        "Seconds":  "0.58",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.ParkingHttpTests",
+        "Name":  "rejectsFiniteAndOpenOverlapOnSlotOrVehicleAndAllowsAdjacentIntervals",
+        "Seconds":  "0.353",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.ParkingHttpTests",
+        "Name":  "serializesConcurrentFiniteReservationsForEitherSharedResource",
+        "Seconds":  "0.692",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.ParkingHttpTests",
+        "Name":  "managesLotsAndPreservesIdentityAfterHistory",
+        "Seconds":  "0.414",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.ParkingHttpTests",
+        "Name":  "protectsAllEndpointsAndSupportsExistingCors",
+        "Seconds":  "0.358",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.ParkingHttpTests",
+        "Name":  "availabilityAndSearchUseHalfOpenIntervalsIncludingReservations",
+        "Seconds":  "0.263",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.Res02HttpTests",
+        "Name":  "apartmentAndRoomCrudValidationAndConsistency",
+        "Seconds":  "0.269",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.Res02HttpTests",
+        "Name":  "rejectsInvalidRoomCountsCodesAndConcurrentRoomOverfillAndDeletesAtomically",
+        "Seconds":  "0.559",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.Res02HttpTests",
+        "Name":  "residentCrudMembershipLookupAndDeleteProtection",
+        "Seconds":  "0.28",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.Res02HttpTests",
+        "Name":  "enforcesAdminAuthorization",
+        "Seconds":  "0.044",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.Res02HttpTests",
+        "Name":  "legacyResidentLinkIsPreservedAndExcludedFromCurrentResidence",
+        "Seconds":  "0.158",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.Res02HttpTests",
+        "Name":  "unifiedListAndFilterPreserveUnknownApartmentType",
+        "Seconds":  "0.081",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.Res02HttpTests",
+        "Name":  "deletesAnUnreferencedApartmentAndRefreshesFilteredTotals",
+        "Seconds":  "0.082",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.Res02HttpTests",
+        "Name":  "normalizesResidentInputAndRejectsInvalidNamesPhonesAndFractionalYears",
+        "Seconds":  "0.165",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.Res03HttpTests",
+        "Name":  "testsTemporaryStayHouseholdTransferAndDownstreamVehicleBlocking",
+        "Seconds":  "0.29",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.Res03HttpTests",
+        "Name":  "enforcesAdminAuthorization",
+        "Seconds":  "0.022",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.Res03HttpTests",
+        "Name":  "recordsTemporaryAbsenceRelationshipChangeAndMoveOutAtomically",
+        "Seconds":  "0.273",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.Res04HttpTests",
+        "Name":  "createsAllSupportedTypesAndPreservesVietnameseAndServerOwnership",
+        "Seconds":  "0.294",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.Res04HttpTests",
+        "Name":  "adminReceivesAndRespondsAndBothListsReflectFilters",
+        "Seconds":  "0.224",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.Res04HttpTests",
+        "Name":  "residentSubmitOwnRequestCrossUserBlockedAndAdminReviewWhitelist",
+        "Seconds":  "0.135",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.Res04HttpTests",
+        "Name":  "concurrentRetriesCreateOneRecordAndNewKeysCanSendMoreRequests",
+        "Seconds":  "0.201",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.Res04HttpTests",
+        "Name":  "validatesInputAndRejectsUnauthenticatedOrUnlinkedAccounts",
+        "Seconds":  "0.152",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.Res05HttpTests",
+        "Name":  "enforcesAdminAuthorizationAndReturnsStatistics",
+        "Seconds":  "0.132",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.ResAuth02IntegrationTests",
+        "Name":  "adminManagedResidentEmailVerifiesCleanlyWithAuth02AndInvalidatesPendingOtpOnEmailChange",
+        "Seconds":  "0.915",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.SchemaFreezeTests",
+        "Name":  "invoiceGroupsBillsAndAllowsOnlyOneSuccessfulSettlement",
+        "Seconds":  "0.065",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.SchemaFreezeTests",
+        "Name":  "parkingAndResidentRequestKeepContextAndState",
+        "Seconds":  "0.051",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.SchemaFreezeTests",
+        "Name":  "multipleNamedFundsAndPayersUseTheSameLedger",
+        "Seconds":  "0.041",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.SchemaFreezeTests",
+        "Name":  "registeredIdentityAndYearOnlyProfileRespectConstraints",
+        "Seconds":  "0.137",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.SensitiveAuthenticationLoggingTests",
+        "Name":  "rejectedJwtDoesNotLogTokenOrParserDetails(CapturedOutput)",
+        "Seconds":  "0.111",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.SensitiveAuthenticationLoggingTests",
+        "Name":  "resendingOtpDoesNotLogSessionIdEmailOrCode(CapturedOutput)",
+        "Seconds":  "0.313",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.service.AccountProfileHttpTests",
+        "Name":  "changePasswordChecksCurrentPasswordAndInvalidatesAllPreviousTokens(CapturedOutput)",
+        "Seconds":  "1.135",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.service.AccountProfileHttpTests",
+        "Name":  "smtpFailureKeepsTheExistingPasswordAndToken(CapturedOutput)",
+        "Seconds":  "0.442",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.service.AccountProfileHttpTests",
+        "Name":  "profileAndRenameUseOnlyTheAuthenticatedAccount",
+        "Seconds":  "1.321",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.service.AccountProfileHttpTests",
+        "Name":  "recoveryRechecksEmailAndCredentialSnapshot",
+        "Seconds":  "1.091",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.service.AccountProfileHttpTests",
+        "Name":  "recoveryIsGenericAndBoundToTheAccountAndItsEmail(CapturedOutput)",
+        "Seconds":  "0.902",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.service.AccountProfileHttpTests",
+        "Name":  "simultaneousResetRequestsCanOnlyUseACodeOnce",
+        "Seconds":  "0.537",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.service.AccountProfileHttpTests",
+        "Name":  "otpExpiryAttemptAndResendLimitsAreEnforced",
+        "Seconds":  "1.268",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.service.BillIssuanceConcurrencyTests",
+        "Name":  "simultaneousRequestsForSameCampaignHouseholdCreateExactlyOneBill",
+        "Seconds":  "0.118",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.service.BillIssuanceServiceTests",
+        "Name":  "rejectsNonOpenCampaignForNewBill",
+        "Seconds":  "0.766",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.service.BillIssuanceServiceTests",
+        "Name":  "rejectsSameSourceKeyWithDifferentPayloadWithConflict",
+        "Seconds":  "0.004",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.service.BillIssuanceServiceTests",
+        "Name":  "issuesAreaBillWithHalfUpRoundingAndSnapshots",
+        "Seconds":  "0.007",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.service.BillIssuanceServiceTests",
+        "Name":  "rejectsMismatchedFormulaOrInvalidAreaScale",
+        "Seconds":  "0.006",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.service.BillIssuanceServiceTests",
+        "Name":  "roundsHalfUpOnHalfVndBoundary",
+        "Seconds":  "0.004",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.service.BillIssuanceServiceTests",
+        "Name":  "returnsExistingOnIdempotentRetryWithIdenticalPayload",
+        "Seconds":  "0.003",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.service.BillIssuanceServiceTests",
+        "Name":  "rejectsDuplicateCampaignHouseholdWithDifferentSourceKey",
+        "Seconds":  "0.005",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.service.BillIssuanceServiceTests",
+        "Name":  "resolvesUniqueConstraintRaceToExistingWhenPayloadMatches",
+        "Seconds":  "0.007",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.service.BillIssuanceServiceTests",
+        "Name":  "linksUtilityChargeAtomicallyOnProviderAmountBill",
+        "Seconds":  "0.006",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.service.DemoPaymentLinksTests",
+        "Name":  "randomTokensBindOnlyToTheirInvoiceAndExpire",
+        "Seconds":  "0.006",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.service.DemoQrSettingsTests",
+        "Name":  "verifiesTheDatabaseUsedByTheCurrentConnection",
+        "Seconds":  "0.366",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.service.DemoQrSettingsTests",
+        "Name":  "permitsAnExplicitLocalTestDatabaseAndBlocksBankConfigurationAndLedger",
+        "Seconds":  "0.009",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.service.DemoQrSettingsTests",
+        "Name":  "refusesDemoWithoutItsProfileDatabaseAccountAndExclusiveMode",
+        "Seconds":  "0.001",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.service.DemoQrSettingsTests",
+        "Name":  "realModeRejectsDemoConfirmationBeforeAccessingAnyData",
+        "Seconds":  "0.002",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.service.FeeCampaignIssuanceRollbackTests",
+        "Name":  "rollsBackFirstBillWhenSecondIssuanceFails",
+        "Seconds":  "0.109",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.service.FeeCampaignIssuanceServiceTests",
+        "Name":  "excludesAreaThatCannotBeStoredWithoutRoundingItSilently",
+        "Seconds":  "0.007",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.service.FeeCampaignIssuanceServiceTests",
+        "Name":  "excludesApartmentsWithoutAnEffectiveHousehold",
+        "Seconds":  "0.002",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.service.FeeCampaignIssuanceServiceTests",
+        "Name":  "previewsBothAreaChargesForEffectiveHouseholdEvenWhenApartmentIsMarkedVacant",
+        "Seconds":  "0.006",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.service.FeeCampaignIssuanceServiceTests",
+        "Name":  "previewsEffectiveHouseholdWithRoundedAmountAndStableSourceKey",
+        "Seconds":  "0.004",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.service.FeeContributionServiceIntegrationTests",
+        "Name":  "batchRollsBackAllNewParticipantsIfOneHouseholdIsMissing",
+        "Seconds":  "0.097",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.service.FeeContributionServiceIntegrationTests",
+        "Name":  "refusesNewParticipantWhenCampaignIsClosed",
+        "Seconds":  "0.081",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.service.FeeContributionServiceIntegrationTests",
+        "Name":  "addsMultipleParticipantsAndRetryReturnsExistingWithoutCreatingDebt",
+        "Seconds":  "0.152",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.service.FeeContributionServiceIntegrationTests",
+        "Name":  "recordsPositiveOpenContributionsOncePerKeyWithoutCreatingDebt",
+        "Seconds":  "0.264",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.service.FeeStatisticsServiceTests",
+        "Name":  "paidInvoiceIsCountedOnceAndAllocatedByBillWhileDebtIsMandatoryOnly",
+        "Seconds":  "0.011",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.service.FeeStatisticsServiceTests",
+        "Name":  "legacyPaidWithoutLedgerIsSeparateAndRefundedPaymentIsNotCollected",
+        "Seconds":  "0.001",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.service.FeeTypeAndCampaignServiceTests",
+        "Name":  "createCampaignStoresFirstDayOfMonthAndRequiresExplicitPrice",
+        "Seconds":  "0.12",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.service.FeeTypeAndCampaignServiceTests",
+        "Name":  "areaFeePricesFollowPublishedServiceAndManagementRanges",
+        "Seconds":  "0.004",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.service.FeeTypeAndCampaignServiceTests",
+        "Name":  "openCampaignLocksPricingAndProtectsIssuedBillsOnTransition",
+        "Seconds":  "0.007",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.service.FeeTypeAndCampaignServiceTests",
+        "Name":  "feeTypeValidatesDefinitionAndRejectsDuplicates",
+        "Seconds":  "0.005",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.service.InvoiceServiceIntegrationTests",
+        "Name":  "rejectsRetryThatChangesInvoiceDescriptionOrDueDate",
+        "Seconds":  "0.18",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.service.InvoiceServiceIntegrationTests",
+        "Name":  "computesInvoiceTotalAndRejectsMixedHouseholdsVoluntaryAndAlreadyAssignedBills",
+        "Seconds":  "0.163",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.service.InvoiceServiceIntegrationTests",
+        "Name":  "rollsBackInvoiceWhenChildBillAssignmentFails",
+        "Seconds":  "0.097",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.service.InvoiceServiceIntegrationTests",
+        "Name":  "simultaneousRequestsForSameBillSetReturnOneInvoice",
+        "Seconds":  "0.16",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.service.NotificationAndResidentPortalTests",
+        "Name":  "markAsReadUpdatesReadAtIndependentlyAndBlocksOtherResidents",
+        "Seconds":  "0.53",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.service.NotificationAndResidentPortalTests",
+        "Name":  "mockMvcReturnsNotificationFeedAndRejectsAdminWithoutResidentOnPortal",
+        "Seconds":  "0.016",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.service.NotificationAndResidentPortalTests",
+        "Name":  "blocksCrossHouseholdIdorOnBillInvoicePaymentAndFilter",
+        "Seconds":  "0.005",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.service.NotificationAndResidentPortalTests",
+        "Name":  "notifyBillIssuedCreatesPendingNotificationsPerResidentAndDeduplicatesRetries",
+        "Seconds":  "0.005",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.service.NotificationAndResidentPortalTests",
+        "Name":  "invoiceCancellationNotifiesResidentsAndExcludesSystemProfile",
+        "Seconds":  "0.003",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.service.OtpMailDeliveryTests",
+        "Name":  "missingCredentialsReturnUnavailableBeforeLookingUpTheAccount",
+        "Seconds":  "0.106",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.service.OtpMailDeliveryTests",
+        "Name":  "fullQueueReturnsUnavailableBeforeLookingUpTheAccount",
+        "Seconds":  "0.001",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.service.OtpMailDeliveryTests",
+        "Name":  "smtpUsesConfiguredSenderAndOnlyTheRequestedRecipient",
+        "Seconds":  "0.112",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.service.PaymentLedgerServiceTests",
+        "Name":  "sameIdempotencyKeyReturnsOriginalPayment",
+        "Seconds":  "0.004",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.service.PaymentLedgerServiceTests",
+        "Name":  "directVoluntaryBillCreatesPaidLedgerEntry",
+        "Seconds":  "0.003",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.service.PaymentLedgerServiceTests",
+        "Name":  "voluntaryPayersUseThePaymentDateAndExcludeSystemProfile",
+        "Seconds":  "0.127",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.service.PaymentLedgerServiceTests",
+        "Name":  "rejectsNonAdminAndMismatchedAmountWithoutChangingBill",
+        "Seconds":  "0.003",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.service.PaymentLedgerServiceTests",
+        "Name":  "rejectsNewPaymentsFromSystemProfileBeforeChangingLedger",
+        "Seconds":  "0.003",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.service.PaymentLedgerServiceTests",
+        "Name":  "mandatoryInvoicePaysInvoiceAndEveryLockedBill",
+        "Seconds":  "0.005",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.service.PaymentLedgerServiceTests",
+        "Name":  "refusesQrWithoutProviderVerification",
+        "Seconds":  "0.002",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.service.RegistrationOtpTests",
+        "Name":  "concurrentVerificationConsumesOnlyOnce",
+        "Seconds":  "0.01",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.service.RegistrationOtpTests",
+        "Name":  "mailFailureDoesNotActivateCode",
+        "Seconds":  "0.004",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.service.RegistrationOtpTests",
+        "Name":  "codeBelongsToOneChallengeAndCanBeUsedOnlyOnce",
+        "Seconds":  "0.006",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.service.RegistrationOtpTests",
+        "Name":  "capsFailedAttemptsAndResendsByRecipient",
+        "Seconds":  "0.03",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.service.RegistrationOtpTests",
+        "Name":  "codeExpiresAtFiveMinutes",
+        "Seconds":  "0.004",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.service.ResidentRegistrationHttpTests",
+        "Name":  "concurrentSessionsCannotCreateTwoAccountsForOneResident",
+        "Seconds":  "0.886",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.service.ResidentRegistrationHttpTests",
+        "Name":  "concurrentSessionsCannotClaimSameUsernameForDifferentResidents",
+        "Seconds":  "0.6",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.service.ResidentRegistrationHttpTests",
+        "Name":  "registersExistingProfileAndUsesOnlyItsEmailAndUserRole(CapturedOutput)",
+        "Seconds":  "0.435",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.service.ResidentRegistrationHttpTests",
+        "Name":  "smtpFailureDoesNotExposeIdentityOrActivateTheCode(CapturedOutput)",
+        "Seconds":  "0.32",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.service.ResidentRegistrationHttpTests",
+        "Name":  "rejectsOldChallengeAfterProfileEmailChangesOrAccountIsLinked",
+        "Seconds":  "0.717",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.service.ResidentRegistrationHttpTests",
+        "Name":  "rejectsLegacyUsernameAndInvalidRequest",
+        "Seconds":  "0.397",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.service.ResidentRegistrationHttpTests",
+        "Name":  "identityOutcomesHaveSameResponsesAndOnlyEligibleProfileReceivesMail",
+        "Seconds":  "0.789",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.service.VietQrServiceTests",
+        "Name":  "requiresOneUnambiguousReference",
+        "Seconds":  "0.004",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.service.VietQrServiceTests",
+        "Name":  "rejectsNonPayableInvoices(InvoiceStatus)[1]",
+        "Seconds":  "0.002",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.service.VietQrServiceTests",
+        "Name":  "rejectsNonPayableInvoices(InvoiceStatus)[2]",
+        "Seconds":  "0.001",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.service.VietQrServiceTests",
+        "Name":  "rejectsNonPayableInvoices(InvoiceStatus)[3]",
+        "Seconds":  "0.001",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.service.VietQrServiceTests",
+        "Name":  "pngDecodesIntoExpectedNapasFieldsAndCrc",
+        "Seconds":  "0.226",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.service.VietQrServiceTests",
+        "Name":  "rejectsMissingConfigurationAndDisabledPayments",
+        "Seconds":  "0.002",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.UtilityChargeHttpTests",
+        "Name":  "requiresAdminForLookupReadAndMutation",
+        "Seconds":  "0.112",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.UtilityChargeHttpTests",
+        "Name":  "uniqueKeyRejectsSequentialAndConcurrentDuplicateEntries",
+        "Seconds":  "0.097",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.UtilityChargeHttpTests",
+        "Name":  "locksIssuedChargeAndPreservesExistingLinkedBill",
+        "Seconds":  "0.162",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.UtilityChargeHttpTests",
+        "Name":  "rejectsInvalidAmountsContextAndRequests",
+        "Seconds":  "0.314",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.UtilityChargeHttpTests",
+        "Name":  "concurrentIssueReturnsOneCreatedAndOneExistingWithTheSameBill",
+        "Seconds":  "0.126",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.UtilityChargeHttpTests",
+        "Name":  "keepsExplicitHouseholdWhenApartmentChangesHandsMidMonth",
+        "Seconds":  "0.112",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.UtilityChargeHttpTests",
+        "Name":  "managesDraftAndKeepsExactAmountMonthAndLocalTime",
+        "Seconds":  "0.107",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.UtilityChargeHttpTests",
+        "Name":  "rollsBackCreatedBillAndUtilityLinkWhenLinkWriteFails",
+        "Seconds":  "0.095",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.UtilityChargeHttpTests",
+        "Name":  "filtersAndPaginatesAndAggregatesAmountsAcrossAllMatchingPages",
+        "Seconds":  "0.285",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.UtilityChargeHttpTests",
+        "Name":  "rejectsMissingDraftWrongAndStaleCampaignOrAmount",
+        "Seconds":  "0.16",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.UtilityChargeHttpTests",
+        "Name":  "batchIssuesEligibleRowsAndExplainsFailuresAndRetriesPerRow",
+        "Seconds":  "0.205",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.UtilityChargeHttpTests",
+        "Name":  "issuesElectricityWaterAndInternetUsingProviderAmountsAndProtectsLinkedCharges",
+        "Seconds":  "0.439",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.VehicleHttpTests",
+        "Name":  "changesOnlyFutureRegistrantAndPreservesEndedHistory",
+        "Seconds":  "0.383",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.VehicleHttpTests",
+        "Name":  "requiresAdminOnReadsWritesAndLookupsAndReturnsMissingVehicle",
+        "Seconds":  "0.214",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.VehicleHttpTests",
+        "Name":  "invalidRequestsLeaveNoRegistration",
+        "Seconds":  "0.237",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.VehicleHttpTests",
+        "Name":  "concurrentFiniteRequestsOnAnEmptyPlateCannotOverlapAcrossHouseholds",
+        "Seconds":  "0.337",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.VehicleHttpTests",
+        "Name":  "acceptsAdjacentIntervalsAndRejectsFiniteAndOpenOverlapAcrossHouseholds",
+        "Seconds":  "0.182",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.VehicleHttpTests",
+        "Name":  "adminCanNormalizeSearchFilterAndReadStatusBoundaries",
+        "Seconds":  "0.297",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.VehicleHttpTests",
+        "Name":  "endingChecksActiveReservedAndHistoricalParkingBoundaries",
+        "Seconds":  "0.165",
+        "Status":  "PASS"
+    }
+]

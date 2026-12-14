@@ -15,10 +15,11 @@ export function PasswordInput({
   className,
   disabled,
   ref,
-  visibilityLabels = { hide: 'Hide password', show: 'Show password' },
+  visibilityLabels = { hide: 'Ẩn mật khẩu', show: 'Hiện mật khẩu' },
   ...props
 }: PasswordInputProps) {
   const [showPassword, setShowPassword] = React.useState(false)
+  const visibilityLabel = showPassword ? visibilityLabels.hide : visibilityLabels.show
 
   return (
     <div className={cn('relative rounded-md', className)}>
@@ -34,13 +35,13 @@ export function PasswordInput({
         size='icon'
         variant='ghost'
         disabled={disabled}
+        aria-label={visibilityLabel}
+        aria-controls={props.id}
+        title={visibilityLabel}
         className='absolute inset-e-1 top-1/2 h-6 w-6 -translate-y-1/2 rounded-md text-muted-foreground'
         onClick={() => setShowPassword((prev) => !prev)}
       >
-        {showPassword ? <Eye size={18} /> : <EyeOff size={18} />}
-        <span className='sr-only'>
-          {showPassword ? visibilityLabels.hide : visibilityLabels.show}
-        </span>
+        {showPassword ? <Eye size={18} aria-hidden /> : <EyeOff size={18} aria-hidden />}
       </Button>
     </div>
   )

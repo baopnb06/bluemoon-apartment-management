@@ -133,7 +133,7 @@ public class AdminApartmentRoomService {
         Apartment apartment = new Apartment();
         apartment.setApartmentNumber(aptNum);
         apartment.setRoomNumber(Integer.toString(roomCount));
-        apartment.setFloor(request.floor());
+        apartment.setFloor(request.floor().intValueExact());
         apartment.setArea(BulkRows.field("area", () -> BusinessInput.area(request.area())).doubleValue());
         apartment.setStatus(request.status());
         apartment.setType(request.type());
@@ -177,7 +177,7 @@ public class AdminApartmentRoomService {
 
         apartment.setApartmentNumber(aptNum);
         apartment.setRoomNumber(Integer.toString(roomCount));
-        apartment.setFloor(request.floor());
+        apartment.setFloor(request.floor().intValueExact());
         apartment.setArea(area.doubleValue());
         apartment.setStatus(request.status());
         apartment.setType(request.type());

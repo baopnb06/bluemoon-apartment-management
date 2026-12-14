@@ -4,6 +4,7 @@ import { businessFetch } from '@/bluemoon/api-core';
 
 
 import { Button, FormControl, FormHelperText, FormLabel, Heading, Input, Stack, Text, useToast } from '@/bluemoon/ui';
+import { PasswordInput } from '@/components/password-input';
 import { useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from '@/bluemoon/navigation';
 import DefaultAuth from '@/bluemoon/auth-frame';
@@ -89,14 +90,14 @@ export default function VerifyForgotPassword() {
             value={otp} onChange={e => setOtp(e.target.value)} />
         </FormControl>
         <FormControl isRequired>
-          <FormLabel>Mật khẩu mới</FormLabel>
-          <Input type="password" autoComplete="new-password" minLength={8} maxLength={16}
+          <FormLabel htmlFor="recovery-password">Mật khẩu mới</FormLabel>
+          <PasswordInput id="recovery-password" required autoComplete="new-password" minLength={8} maxLength={16}
             value={newPassword} onChange={e => setNewPassword(e.target.value)} />
           <FormHelperText>Dùng 8–16 ký tự, gồm chữ hoa, chữ thường, số và ký tự đặc biệt. Tránh dấu cách và chuỗi ký tự liên tiếp.</FormHelperText>
         </FormControl>
         <FormControl isRequired>
-          <FormLabel>Xác nhận mật khẩu mới</FormLabel>
-          <Input type="password" autoComplete="new-password" minLength={8} maxLength={16}
+          <FormLabel htmlFor="recovery-password-confirmation">Xác nhận mật khẩu mới</FormLabel>
+          <PasswordInput id="recovery-password-confirmation" required autoComplete="new-password" minLength={8} maxLength={16}
             value={confirmation} onChange={e => setConfirmation(e.target.value)} />
         </FormControl>
         {error && <Text role="alert" color="red.500">{error}</Text>}

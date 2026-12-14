@@ -4,6 +4,7 @@ import {
 } from '@/bluemoon/ui';
 import { useState } from 'react';
 import { codes } from '@/bluemoon/utils/businessInput';
+import { PasswordInput } from '@/components/password-input';
 
 export default function AccountEditModal({ action, username, onClose, onSubmit, busy, error }) {
   const [name, setName] = useState(username ?? '');
@@ -31,8 +32,8 @@ export default function AccountEditModal({ action, username, onClose, onSubmit, 
         <ModalBody>
           <Stack spacing="4">
             <FormControl isRequired>
-              <FormLabel>Mật khẩu hiện tại</FormLabel>
-              <Input type="password" autoComplete="current-password" maxLength={255}
+              <FormLabel htmlFor="account-current-password">Mật khẩu hiện tại</FormLabel>
+              <PasswordInput id="account-current-password" required autoComplete="current-password" maxLength={255}
                 value={currentPassword} onChange={e => setCurrentPassword(e.target.value)} />
             </FormControl>
             {usernameChange ? (
@@ -45,8 +46,8 @@ export default function AccountEditModal({ action, username, onClose, onSubmit, 
               </FormControl>
             ) : (
               <FormControl isRequired>
-                <FormLabel>Mật khẩu mới</FormLabel>
-                <Input type="password" autoComplete="new-password" minLength={8} maxLength={16}
+                <FormLabel htmlFor="account-new-password">Mật khẩu mới</FormLabel>
+                <PasswordInput id="account-new-password" required autoComplete="new-password" minLength={8} maxLength={16}
                   value={newPassword} onChange={e => setNewPassword(e.target.value)} />
                 <FormHelperText>Dùng 8–16 ký tự, có chữ hoa, chữ thường, số và ký tự đặc biệt. Tránh khoảng trắng và chuỗi liên tiếp.</FormHelperText>
               </FormControl>

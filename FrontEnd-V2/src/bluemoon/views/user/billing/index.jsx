@@ -65,12 +65,14 @@ export default function ResidentBillingPortal({ initialTab = 0, page = 'billing'
     queryKey: ['business', '/user/billing/overview', selectedHouseholdId ? { householdId: selectedHouseholdId } : undefined],
     queryFn: ({ signal }) => fetchResidentBillingOverview(selectedHouseholdId, signal),
     refetchOnMount: 'always',
+    refetchInterval: (query) => query.state.fetchStatus === 'idle' ? 4000 : false,
+    refetchIntervalInBackground: false,
   });
   const overview = billing.data;
   const loading = billing.isPending;
   const error = billing.isError
     ? extractApiError(billing.error, 'Kh?ng th? t?i th?ng tin kho?n thu v? th?ng b?o c?a c? d?n.') : '';
-  const refresh = billing.refetch;
+  const refresh = () => billing.refetch({ cancelRefetch: false });
   const [markingId, setMarkingId] = useState(null);
   const [markingAll, setMarkingAll] = useState(false);
 
@@ -81,7 +83,9 @@ export default function ResidentBillingPortal({ initialTab = 0, page = 'billing'
     queryFn: ({ signal }) => fetchResidentInvoice(invoiceId, signal),
     enabled: invoiceId != null,
   });
-  const activeInvoice = invoiceDetail.data;
+  const activeInvoice = invoiceDetail.data && (
+    overview?.invoices?.find((entry) => String(entry.id) === String(invoiceId)) ?? invoiceDetail.data
+  );
   const availability = useQuery({
     queryKey: ['business', '/user/billing/demo-contributions'],
     queryFn: ({ signal }) => fetchDemoContributionAvailability(signal),
@@ -90,7 +94,7 @@ export default function ResidentBillingPortal({ initialTab = 0, page = 'billing'
   const [qrCampaign, setQrCampaign] = useState(null);
   const refreshBilling = useCallback(() => queryClient.invalidateQueries({
     queryKey: ['business', '/user/billing/overview'],
-  }), [queryClient]);
+  }, { cancelRefetch: false }), [queryClient]);
 
   const onContributionSettled = useCallback((status) => {
     setQrCampaign(null);

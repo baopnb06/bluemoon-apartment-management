@@ -1,5 +1,6 @@
 import { readBusinessJson } from '@/bluemoon/json';
 import { businessFetch } from '@/bluemoon/api-core';
+import { PasswordInput } from '@/components/password-input';
 /*!
   _   _  ___  ____  ___ ________  _   _   _   _ ___   
  | | | |/ _ \|  _ \|_ _|__  / _ \| \ | | | | | |_ _| 
@@ -104,8 +105,8 @@ export default function SignUp() {
               autoComplete="email" maxLength={255} />
           </FormControl>
           <FormControl isRequired>
-            <FormLabel>Mật khẩu</FormLabel>
-            <Input type="password" value={password} onChange={(event) => setPassword(event.target.value)}
+            <FormLabel htmlFor="registration-password">Mật khẩu</FormLabel>
+            <PasswordInput id="registration-password" required value={password} onChange={(event) => setPassword(event.target.value)}
               autoComplete="new-password" minLength={8} maxLength={16} />
             <Text fontSize="sm" mt="2">Dùng 8–16 ký tự, có chữ hoa, chữ thường, số và ký tự đặc biệt.</Text>
           </FormControl>
