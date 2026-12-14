@@ -10,7 +10,7 @@ export const batchLimit = 100;
 
 export { requestKey as bulkKey } from 'utils/requestKey';
 
-export function BulkDialog({ title, endpoint, payload, onClose, onSaved, children, previewContent, actionLabel = 'Lưu tất cả' }) {
+export function BulkDialog({ title, endpoint, payload, onClose, onSaved, children, previewContent, validate, actionLabel = 'Lưu tất cả' }) {
   const toast = useToast();
   const inFlight = useRef(false);
   const [busy, setBusy] = useState(false);
@@ -25,6 +25,12 @@ export function BulkDialog({ title, endpoint, payload, onClose, onSaved, childre
 
   async function send(preview) {
     if (inFlight.current) return;
+    const fieldErrors = validate?.() ?? [];
+    if (fieldErrors.length) {
+      setError('Vui lòng kiểm tra các dòng có lỗi.');
+      setErrors(fieldErrors);
+      return;
+    }
     inFlight.current = true;
     setBusy(true);
     setError('');
@@ -128,7 +134,14 @@ export function BulkEntryDialog({ title, endpoint, fields, initial = {}, generat
     }));
     setRows([...current, ...generated]);
   }
-  return <BulkDialog {...{ title, endpoint, onClose, onSaved }} payload={rows.length ? payload : null}>
+  function validate() {
+    return rows.flatMap((row, index) => fields.flatMap((field) => {
+      const message = field.validate?.(row[field.key]);
+      return message ? [{ row: index + 1, field: field.key, message }] : [];
+    }));
+  }
+
+  return <BulkDialog {...{ title, endpoint, onClose, onSaved, validate }} payload={rows.length ? payload : null}>
     {(errors) => <>
       {summary}
       {commonFields.length > 0 && <Stack bg="blackAlpha.50" p={3} borderRadius="md">

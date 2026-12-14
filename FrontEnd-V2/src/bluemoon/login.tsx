@@ -50,7 +50,7 @@ export default function Login() {
           <Label htmlFor="password">Mật khẩu</Label>
           <Link to="/auth/forgot-password" className="bm-link text-sm">Quên mật khẩu?</Link>
         </div>
-        <PasswordInput id="password" autoComplete="current-password" visibilityLabels={{ hide: '?n m?t kh?u', show: 'Hi?n m?t kh?u' }}
+        <PasswordInput id="password" autoComplete="current-password"
           className="[&_input]:h-11 [&_input]:pr-10" aria-invalid={Boolean(form.formState.errors.password)} {...form.register('password')} />
         {form.formState.errors.password && <p role="alert" className="text-sm text-destructive">{form.formState.errors.password.message}</p>}
       </div>

@@ -9,6 +9,7 @@ import { ResidentFormDialog } from '@/bluemoon/views/admin/residents/ResidentPro
 import { codes, validPassword } from '@/bluemoon/utils/businessInput';
 import api from '@/bluemoon/api';
 import { errorMessage, residentStatuses } from '@/bluemoon/views/admin/residents/residentDisplay';
+import { PasswordInput } from '@/components/password-input';
 
 export default function UserModal({ isOpen, onClose, mode, userData, canManageAdmins, onSubmit, error }) {
   if (!isOpen) return null;
@@ -78,9 +79,10 @@ function AccountDialog({ onClose, mode, userData, canManageAdmins, onSubmit, err
                 <Input name="name" autoComplete="off" value={form.name} onChange={change} />
                 <FormErrorMessage>Nhập tên đăng nhập gồm chữ, số, dấu chấm, gạch ngang hoặc gạch dưới.</FormErrorMessage>
               </FormControl>
-              <FormControl id="account-password" isRequired isInvalid={attempted && !passwordValid}>
+              <FormControl id="admin-account-password" isRequired isInvalid={attempted && !passwordValid}>
                 <FormLabel>Mật khẩu</FormLabel>
-                <Input name="password" type="password" autoComplete="new-password" value={form.password} onChange={change} />
+                <PasswordInput id="admin-account-password" name="password" required autoComplete="new-password"
+                  aria-invalid={attempted && !passwordValid} value={form.password} onChange={change} />
                 <FormErrorMessage>Dùng 8–16 ký tự, có chữ hoa, chữ thường, số và ký tự đặc biệt. Tránh khoảng trắng.</FormErrorMessage>
               </FormControl>
             </> : <SimpleGrid columns={{ base: 1, sm: 2 }} spacing={3}>

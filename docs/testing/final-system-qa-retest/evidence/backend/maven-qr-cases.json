@@ -1,0 +1,32 @@
+﻿[
+    {
+        "Class":  "com.example.demo.BulkOperationsHttpTests",
+        "Name":  "createsResidentsVehiclesAndLotsWithRowErrorsAndNoSideEffects",
+        "Seconds":  "6.295",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.BulkOperationsHttpTests",
+        "Name":  "createsAtomicChargesAndInvoicesAndSettlesThroughDemoQr",
+        "Seconds":  "3.5",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.BulkOperationsHttpTests",
+        "Name":  "validatesApartmentAndRoomBatchesAndSerializesRoomCapacity",
+        "Seconds":  "0.659",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.DemoQrHttpTests",
+        "Name":  "generatesLinkQrAndSettlesExactlyOnceForTheAuthorizedResident",
+        "Seconds":  "3.528",
+        "Status":  "PASS"
+    },
+    {
+        "Class":  "com.example.demo.DemoQrHttpTests",
+        "Name":  "recordsVoluntaryQrOnlyOnConfirmationAndCountsReceiptsOnce",
+        "Seconds":  "3.13",
+        "Status":  "PASS"
+    }
+]

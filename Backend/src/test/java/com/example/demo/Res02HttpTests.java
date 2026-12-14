@@ -83,6 +83,45 @@ class Res02HttpTests {
     }
 
     @Test
+    void validatesBuildingFloorOnCreateUpdateAndBulk() {
+        HttpHeaders admin = authHeaders("ADMIN");
+        var request = new LinkedHashMap<String, Object>(Map.of("apartmentNumber", prefix + "FLOOR",
+                "roomNumber", "2", "floor", 30, "area", 80, "status", "VACANT"));
+        var created = http.exchange(APT_API, POST, new HttpEntity<>(request, admin), JsonNode.class);
+        assertThat(created.getStatusCode()).isEqualTo(CREATED);
+        long id = created.getBody().path("id").asLong();
+        createdApartments.add(id);
+        assertThat(created.getBody().path("floor").asInt()).isEqualTo(30);
+
+        for (Object invalid : List.of(31, 0, 29.5, "29.5")) {
+            request.put("apartmentNumber", prefix + "INVALID");
+            request.put("floor", invalid);
+            var createError = http.exchange(APT_API, POST, new HttpEntity<>(request, admin), JsonNode.class);
+            assertThat(createError.getStatusCode()).isEqualTo(BAD_REQUEST);
+            assertThat(createError.getBody().path("detail").asText()).contains("tầng");
+            request.put("apartmentNumber", prefix + "FLOOR");
+            var updateError = http.exchange(APT_API + "/" + id, PUT, new HttpEntity<>(request, admin), JsonNode.class);
+            assertThat(updateError.getStatusCode()).isEqualTo(BAD_REQUEST);
+        }
+
+        assertThat(jdbc.queryForObject("SELECT floor FROM apartments WHERE id = ?", Integer.class, id)).isEqualTo(30);
+        String validCode = prefix + "VALID";
+        String invalidCode = prefix + "INVALID";
+        request.put("apartmentNumber", validCode);
+        request.put("floor", "1");
+        var invalidRow = new LinkedHashMap<>(request);
+        invalidRow.put("apartmentNumber", invalidCode);
+        invalidRow.put("floor", "31");
+        var bulk = http.exchange("/api/admin/bulk/apartments", POST,
+                new HttpEntity<>(Map.of("rows", List.of(request, invalidRow)), admin), JsonNode.class);
+        assertThat(bulk.getStatusCode()).isEqualTo(BAD_REQUEST);
+        assertThat(bulk.getBody().path("errors").get(0).path("row").asInt()).isEqualTo(2);
+        assertThat(bulk.getBody().path("errors").get(0).path("field").asText()).isEqualTo("floor");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM apartments WHERE apartment_number IN (?, ?)",
+                Integer.class, validCode, invalidCode)).isZero();
+    }
+
+    @Test
     void rejectsInvalidRoomCountsCodesAndConcurrentRoomOverfillAndDeletesAtomically() throws Exception {
         HttpHeaders admin = authHeaders("ADMIN");
         var request = new LinkedHashMap<String, Object>(Map.of("apartmentNumber", prefix + "A",

@@ -18,35 +18,40 @@ describe('PasswordInput', () => {
     )
 
     const passwordInput = getByPlaceholder('password')
-    const showPasswordButton = getByRole('button', { name: /show password/i })
+    const showPasswordButton = getByRole('button', { name: 'Hiện mật khẩu' })
 
     await expect.element(passwordInput).toBeInTheDocument()
     await expect.element(passwordInput).toHaveAttribute('type', 'password')
     await expect.element(showPasswordButton).toBeVisible()
   })
 
-  it('toggles the password visibility when the show password button is clicked', async () => {
+  it('localizes the password visibility toggle and supports keyboard activation', async () => {
     const { getByPlaceholder, getByRole } = await render(
       <PasswordInput placeholder='password' />
     )
 
     const passwordInput = getByPlaceholder('password')
-    const showPasswordButton = getByRole('button', { name: /show password/i })
+    const showPasswordButton = getByRole('button', { name: 'Hiện mật khẩu' })
 
     await expect.element(passwordInput).toHaveAttribute('type', 'password')
     await expect.element(showPasswordButton).toBeInTheDocument()
 
-    await userEvent.click(showPasswordButton)
+    await expect.element(showPasswordButton).toHaveAttribute('aria-label', 'Hiện mật khẩu')
+    await expect.element(showPasswordButton).toHaveAttribute('title', 'Hiện mật khẩu')
+    await userEvent.click(passwordInput)
+    await userEvent.tab()
+    await userEvent.keyboard('{Space}')
 
     await expect.element(passwordInput).toHaveAttribute('type', 'text')
-    const hidePasswordButton = getByRole('button', { name: /hide password/i })
+    const hidePasswordButton = getByRole('button', { name: 'Ẩn mật khẩu' })
     await expect.element(hidePasswordButton).toBeInTheDocument()
 
-    await userEvent.click(hidePasswordButton)
+    await expect.element(hidePasswordButton).toHaveAttribute('title', 'Ẩn mật khẩu')
+    await userEvent.keyboard('{Enter}')
 
     await expect.element(passwordInput).toHaveAttribute('type', 'password')
     await expect
-      .element(getByRole('button', { name: /show password/i }))
+      .element(getByRole('button', { name: 'Hiện mật khẩu' }))
       .toBeInTheDocument()
   })
 
@@ -56,7 +61,7 @@ describe('PasswordInput', () => {
     )
 
     const passwordInput = getByPlaceholder('password')
-    const showPasswordButton = getByRole('button', { name: /show password/i })
+    const showPasswordButton = getByRole('button', { name: 'Hiện mật khẩu' })
     await expect.element(showPasswordButton).toBeDisabled()
     await expect.element(passwordInput).toBeDisabled()
   })

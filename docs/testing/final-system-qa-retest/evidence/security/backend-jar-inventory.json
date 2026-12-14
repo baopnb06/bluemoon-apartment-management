@@ -1,0 +1,997 @@
+﻿[
+    {
+        "name":  "com.google.zxing:core",
+        "version":  "3.5.3",
+        "jar":  "core-3.5.3.jar"
+    },
+    {
+        "name":  "org.springframework.boot:spring-boot",
+        "version":  "3.4.3",
+        "jar":  "spring-boot-3.4.3.jar"
+    },
+    {
+        "name":  "org.springframework.boot:spring-boot-autoconfigure",
+        "version":  "3.4.3",
+        "jar":  "spring-boot-autoconfigure-3.4.3.jar"
+    },
+    {
+        "name":  "ch.qos.logback:logback-classic",
+        "version":  "1.5.16",
+        "jar":  "logback-classic-1.5.16.jar"
+    },
+    {
+        "name":  "ch.qos.logback:logback-core",
+        "version":  "1.5.16",
+        "jar":  "logback-core-1.5.16.jar"
+    },
+    {
+        "name":  "org.apache.logging.log4j:log4j-to-slf4j",
+        "version":  "2.24.3",
+        "jar":  "log4j-to-slf4j-2.24.3.jar"
+    },
+    {
+        "name":  "org.slf4j:jul-to-slf4j",
+        "version":  "2.0.16",
+        "jar":  "jul-to-slf4j-2.0.16.jar"
+    },
+    {
+        "name":  "jakarta.annotation:jakarta.annotation-api",
+        "version":  "2.1.1",
+        "jar":  "jakarta.annotation-api-2.1.1.jar"
+    },
+    {
+        "name":  "org.yaml:snakeyaml",
+        "version":  "2.3",
+        "jar":  "snakeyaml-2.3.jar"
+    },
+    {
+        "name":  "com.fasterxml.jackson.datatype:jackson-datatype-jdk8",
+        "version":  "2.18.2",
+        "jar":  "jackson-datatype-jdk8-2.18.2.jar"
+    },
+    {
+        "name":  "com.fasterxml.jackson.module:jackson-module-parameter-names",
+        "version":  "2.18.2",
+        "jar":  "jackson-module-parameter-names-2.18.2.jar"
+    },
+    {
+        "name":  "org.apache.tomcat.embed:tomcat-embed-core",
+        "version":  "10.1.36",
+        "jar":  "tomcat-embed-core-10.1.36.jar"
+    },
+    {
+        "name":  "org.apache.tomcat.embed:tomcat-embed-websocket",
+        "version":  "10.1.36",
+        "jar":  "tomcat-embed-websocket-10.1.36.jar"
+    },
+    {
+        "name":  "org.springframework:spring-web",
+        "version":  "6.2.3",
+        "jar":  "spring-web-6.2.3.jar"
+    },
+    {
+        "name":  "org.springframework:spring-beans",
+        "version":  "6.2.3",
+        "jar":  "spring-beans-6.2.3.jar"
+    },
+    {
+        "name":  "io.micrometer:micrometer-observation",
+        "version":  "1.14.4",
+        "jar":  "micrometer-observation-1.14.4.jar"
+    },
+    {
+        "name":  "io.micrometer:micrometer-commons",
+        "version":  "1.14.4",
+        "jar":  "micrometer-commons-1.14.4.jar"
+    },
+    {
+        "name":  "org.springframework:spring-webmvc",
+        "version":  "6.2.3",
+        "jar":  "spring-webmvc-6.2.3.jar"
+    },
+    {
+        "name":  "org.springframework:spring-context",
+        "version":  "6.2.3",
+        "jar":  "spring-context-6.2.3.jar"
+    },
+    {
+        "name":  "org.springframework:spring-expression",
+        "version":  "6.2.3",
+        "jar":  "spring-expression-6.2.3.jar"
+    },
+    {
+        "name":  "jakarta.xml.bind:jakarta.xml.bind-api",
+        "version":  "4.0.2",
+        "jar":  "jakarta.xml.bind-api-4.0.2.jar"
+    },
+    {
+        "name":  "jakarta.activation:jakarta.activation-api",
+        "version":  "2.1.3",
+        "jar":  "jakarta.activation-api-2.1.3.jar"
+    },
+    {
+        "name":  "net.bytebuddy:byte-buddy",
+        "version":  "1.15.11",
+        "jar":  "byte-buddy-1.15.11.jar"
+    },
+    {
+        "name":  "org.springframework:spring-core",
+        "version":  "6.2.3",
+        "jar":  "spring-core-6.2.3.jar"
+    },
+    {
+        "name":  "org.springframework:spring-jcl",
+        "version":  "6.2.3",
+        "jar":  "spring-jcl-6.2.3.jar"
+    },
+    {
+        "name":  "com.zaxxer:HikariCP",
+        "version":  "5.1.0",
+        "jar":  "HikariCP-5.1.0.jar"
+    },
+    {
+        "name":  "org.springframework:spring-jdbc",
+        "version":  "6.2.3",
+        "jar":  "spring-jdbc-6.2.3.jar"
+    },
+    {
+        "name":  "org.hibernate.orm:hibernate-core",
+        "version":  "6.6.8.Final",
+        "jar":  "hibernate-core-6.6.8.Final.jar"
+    },
+    {
+        "name":  "jakarta.persistence:jakarta.persistence-api",
+        "version":  "3.1.0",
+        "jar":  "jakarta.persistence-api-3.1.0.jar"
+    },
+    {
+        "name":  "jakarta.transaction:jakarta.transaction-api",
+        "version":  "2.0.1",
+        "jar":  "jakarta.transaction-api-2.0.1.jar"
+    },
+    {
+        "name":  "org.jboss.logging:jboss-logging",
+        "version":  "3.6.1.Final",
+        "jar":  "jboss-logging-3.6.1.Final.jar"
+    },
+    {
+        "name":  "org.hibernate.common:hibernate-commons-annotations",
+        "version":  "7.0.3.Final",
+        "jar":  "hibernate-commons-annotations-7.0.3.Final.jar"
+    },
+    {
+        "name":  "io.smallrye:jandex",
+        "version":  "3.2.0",
+        "jar":  "jandex-3.2.0.jar"
+    },
+    {
+        "name":  "com.fasterxml:classmate",
+        "version":  "1.7.0",
+        "jar":  "classmate-1.7.0.jar"
+    },
+    {
+        "name":  "org.glassfish.jaxb:jaxb-runtime",
+        "version":  "4.0.5",
+        "jar":  "jaxb-runtime-4.0.5.jar"
+    },
+    {
+        "name":  "org.glassfish.jaxb:jaxb-core",
+        "version":  "4.0.5",
+        "jar":  "jaxb-core-4.0.5.jar"
+    },
+    {
+        "name":  "org.glassfish.jaxb:txw2",
+        "version":  "4.0.5",
+        "jar":  "txw2-4.0.5.jar"
+    },
+    {
+        "name":  "com.sun.istack:istack-commons-runtime",
+        "version":  "4.1.2",
+        "jar":  "istack-commons-runtime-4.1.2.jar"
+    },
+    {
+        "name":  "jakarta.inject:jakarta.inject-api",
+        "version":  "2.0.1",
+        "jar":  "jakarta.inject-api-2.0.1.jar"
+    },
+    {
+        "name":  "org.antlr:antlr4-runtime",
+        "version":  "4.13.0",
+        "jar":  "antlr4-runtime-4.13.0.jar"
+    },
+    {
+        "name":  "org.springframework.data:spring-data-jpa",
+        "version":  "3.4.3",
+        "jar":  "spring-data-jpa-3.4.3.jar"
+    },
+    {
+        "name":  "org.springframework.data:spring-data-commons",
+        "version":  "3.4.3",
+        "jar":  "spring-data-commons-3.4.3.jar"
+    },
+    {
+        "name":  "org.springframework:spring-orm",
+        "version":  "6.2.3",
+        "jar":  "spring-orm-6.2.3.jar"
+    },
+    {
+        "name":  "org.springframework:spring-tx",
+        "version":  "6.2.3",
+        "jar":  "spring-tx-6.2.3.jar"
+    },
+    {
+        "name":  "org.springframework:spring-aspects",
+        "version":  "6.2.3",
+        "jar":  "spring-aspects-6.2.3.jar"
+    },
+    {
+        "name":  "org.aspectj:aspectjweaver",
+        "version":  "1.9.22.1",
+        "jar":  "aspectjweaver-1.9.22.1.jar"
+    },
+    {
+        "name":  "io.lettuce:lettuce-core",
+        "version":  "6.4.2.RELEASE",
+        "jar":  "lettuce-core-6.4.2.RELEASE.jar"
+    },
+    {
+        "name":  "io.netty:netty-common",
+        "version":  "4.1.118.Final",
+        "jar":  "netty-common-4.1.118.Final.jar"
+    },
+    {
+        "name":  "io.projectreactor:reactor-core",
+        "version":  "3.7.3",
+        "jar":  "reactor-core-3.7.3.jar"
+    },
+    {
+        "name":  "org.reactivestreams:reactive-streams",
+        "version":  "1.0.4",
+        "jar":  "reactive-streams-1.0.4.jar"
+    },
+    {
+        "name":  "org.springframework.data:spring-data-redis",
+        "version":  "3.4.3",
+        "jar":  "spring-data-redis-3.4.3.jar"
+    },
+    {
+        "name":  "org.springframework.data:spring-data-keyvalue",
+        "version":  "3.4.3",
+        "jar":  "spring-data-keyvalue-3.4.3.jar"
+    },
+    {
+        "name":  "org.springframework:spring-oxm",
+        "version":  "6.2.3",
+        "jar":  "spring-oxm-6.2.3.jar"
+    },
+    {
+        "name":  "com.mysql:mysql-connector-j",
+        "version":  "9.1.0",
+        "jar":  "mysql-connector-j-9.1.0.jar"
+    },
+    {
+        "name":  "org.flywaydb:flyway-core",
+        "version":  "10.20.1",
+        "jar":  "flyway-core-10.20.1.jar"
+    },
+    {
+        "name":  "com.fasterxml.jackson.dataformat:jackson-dataformat-toml",
+        "version":  "2.18.2",
+        "jar":  "jackson-dataformat-toml-2.18.2.jar"
+    },
+    {
+        "name":  "com.fasterxml.jackson.core:jackson-core",
+        "version":  "2.18.2",
+        "jar":  "jackson-core-2.18.2.jar"
+    },
+    {
+        "name":  "com.fasterxml.jackson.datatype:jackson-datatype-jsr310",
+        "version":  "2.18.2",
+        "jar":  "jackson-datatype-jsr310-2.18.2.jar"
+    },
+    {
+        "name":  "com.fasterxml.jackson.core:jackson-annotations",
+        "version":  "2.18.2",
+        "jar":  "jackson-annotations-2.18.2.jar"
+    },
+    {
+        "name":  "org.flywaydb:flyway-mysql",
+        "version":  "10.20.1",
+        "jar":  "flyway-mysql-10.20.1.jar"
+    },
+    {
+        "name":  "io.jsonwebtoken:jjwt-api",
+        "version":  "0.12.3",
+        "jar":  "jjwt-api-0.12.3.jar"
+    },
+    {
+        "name":  "com.github.ben-manes.caffeine:caffeine",
+        "version":  "3.1.6",
+        "jar":  "caffeine-3.1.6.jar"
+    },
+    {
+        "name":  "org.checkerframework:checker-qual",
+        "version":  "3.33.0",
+        "jar":  "checker-qual-3.33.0.jar"
+    },
+    {
+        "name":  "com.google.errorprone:error_prone_annotations",
+        "version":  "2.18.0",
+        "jar":  "error_prone_annotations-2.18.0.jar"
+    },
+    {
+        "name":  "io.jsonwebtoken:jjwt-impl",
+        "version":  "0.12.3",
+        "jar":  "jjwt-impl-0.12.3.jar"
+    },
+    {
+        "name":  "io.jsonwebtoken:jjwt-jackson",
+        "version":  "0.12.3",
+        "jar":  "jjwt-jackson-0.12.3.jar"
+    },
+    {
+        "name":  "com.fasterxml.jackson.core:jackson-databind",
+        "version":  "2.18.2",
+        "jar":  "jackson-databind-2.18.2.jar"
+    },
+    {
+        "name":  "jakarta.validation:jakarta.validation-api",
+        "version":  "3.0.2",
+        "jar":  "jakarta.validation-api-3.0.2.jar"
+    },
+    {
+        "name":  "org.apache.tomcat.embed:tomcat-embed-el",
+        "version":  "10.1.36",
+        "jar":  "tomcat-embed-el-10.1.36.jar"
+    },
+    {
+        "name":  "org.hibernate.validator:hibernate-validator",
+        "version":  "8.0.2.Final",
+        "jar":  "hibernate-validator-8.0.2.Final.jar"
+    },
+    {
+        "name":  "org.thymeleaf:thymeleaf-spring6",
+        "version":  "3.1.3.RELEASE",
+        "jar":  "thymeleaf-spring6-3.1.3.RELEASE.jar"
+    },
+    {
+        "name":  "org.thymeleaf:thymeleaf",
+        "version":  "3.1.3.RELEASE",
+        "jar":  "thymeleaf-3.1.3.RELEASE.jar"
+    },
+    {
+        "name":  "org.attoparser:attoparser",
+        "version":  "2.0.7.RELEASE",
+        "jar":  "attoparser-2.0.7.RELEASE.jar"
+    },
+    {
+        "name":  "org.unbescape:unbescape",
+        "version":  "1.1.6.RELEASE",
+        "jar":  "unbescape-1.1.6.RELEASE.jar"
+    },
+    {
+        "name":  "org.springframework:spring-aop",
+        "version":  "6.2.3",
+        "jar":  "spring-aop-6.2.3.jar"
+    },
+    {
+        "name":  "org.springframework.security:spring-security-config",
+        "version":  "6.4.3",
+        "jar":  "spring-security-config-6.4.3.jar"
+    },
+    {
+        "name":  "org.springframework.security:spring-security-core",
+        "version":  "6.4.3",
+        "jar":  "spring-security-core-6.4.3.jar"
+    },
+    {
+        "name":  "org.springframework.security:spring-security-crypto",
+        "version":  "6.4.3",
+        "jar":  "spring-security-crypto-6.4.3.jar"
+    },
+    {
+        "name":  "org.springframework.security:spring-security-web",
+        "version":  "6.4.3",
+        "jar":  "spring-security-web-6.4.3.jar"
+    },
+    {
+        "name":  "org.springframework:spring-context-support",
+        "version":  "6.2.3",
+        "jar":  "spring-context-support-6.2.3.jar"
+    },
+    {
+        "name":  "org.eclipse.angus:jakarta.mail",
+        "version":  "2.0.3",
+        "jar":  "jakarta.mail-2.0.3.jar"
+    },
+    {
+        "name":  "org.eclipse.angus:angus-activation",
+        "version":  "2.0.2",
+        "jar":  "angus-activation-2.0.2.jar"
+    },
+    {
+        "name":  "org.passay:passay",
+        "version":  "1.6.6",
+        "jar":  "passay-1.6.6.jar"
+    },
+    {
+        "name":  "com.itextpdf:itextpdf",
+        "version":  "5.5.13.3",
+        "jar":  "itextpdf-5.5.13.3.jar"
+    },
+    {
+        "name":  "fr.opensagres.xdocreport:fr.opensagres.poi.xwpf.converter.pdf",
+        "version":  "2.0.4",
+        "jar":  "fr.opensagres.poi.xwpf.converter.pdf-2.0.4.jar"
+    },
+    {
+        "name":  "fr.opensagres.xdocreport:fr.opensagres.poi.xwpf.converter.core",
+        "version":  "2.0.4",
+        "jar":  "fr.opensagres.poi.xwpf.converter.core-2.0.4.jar"
+    },
+    {
+        "name":  "org.apache.poi:poi-ooxml",
+        "version":  "5.2.0",
+        "jar":  "poi-ooxml-5.2.0.jar"
+    },
+    {
+        "name":  "org.apache.poi:poi",
+        "version":  "5.2.0",
+        "jar":  "poi-5.2.0.jar"
+    },
+    {
+        "name":  "org.apache.commons:commons-math3",
+        "version":  "3.6.1",
+        "jar":  "commons-math3-3.6.1.jar"
+    },
+    {
+        "name":  "com.zaxxer:SparseBitSet",
+        "version":  "1.2",
+        "jar":  "SparseBitSet-1.2.jar"
+    },
+    {
+        "name":  "org.apache.xmlbeans:xmlbeans",
+        "version":  "5.0.3",
+        "jar":  "xmlbeans-5.0.3.jar"
+    },
+    {
+        "name":  "org.apache.commons:commons-compress",
+        "version":  "1.21",
+        "jar":  "commons-compress-1.21.jar"
+    },
+    {
+        "name":  "commons-io:commons-io",
+        "version":  "2.11.0",
+        "jar":  "commons-io-2.11.0.jar"
+    },
+    {
+        "name":  "com.github.virtuald:curvesapi",
+        "version":  "1.06",
+        "jar":  "curvesapi-1.06.jar"
+    },
+    {
+        "name":  "org.apache.logging.log4j:log4j-api",
+        "version":  "2.24.3",
+        "jar":  "log4j-api-2.24.3.jar"
+    },
+    {
+        "name":  "org.apache.commons:commons-collections4",
+        "version":  "4.4",
+        "jar":  "commons-collections4-4.4.jar"
+    },
+    {
+        "name":  "org.apache.poi:poi-ooxml-full",
+        "version":  "5.2.0",
+        "jar":  "poi-ooxml-full-5.2.0.jar"
+    },
+    {
+        "name":  "org.apache.logging.log4j:log4j-core",
+        "version":  "2.24.3",
+        "jar":  "log4j-core-2.24.3.jar"
+    },
+    {
+        "name":  "fr.opensagres.xdocreport:fr.opensagres.xdocreport.itext.extension",
+        "version":  "2.0.4",
+        "jar":  "fr.opensagres.xdocreport.itext.extension-2.0.4.jar"
+    },
+    {
+        "name":  "com.lowagie:itext",
+        "version":  "2.1.7",
+        "jar":  "itext-2.1.7.jar"
+    },
+    {
+        "name":  "org.thymeleaf.extras:thymeleaf-extras-springsecurity6",
+        "version":  "3.1.3.RELEASE",
+        "jar":  "thymeleaf-extras-springsecurity6-3.1.3.RELEASE.jar"
+    },
+    {
+        "name":  "org.slf4j:slf4j-api",
+        "version":  "2.0.16",
+        "jar":  "slf4j-api-2.0.16.jar"
+    },
+    {
+        "name":  "com.google.firebase:firebase-admin",
+        "version":  "9.4.3",
+        "jar":  "firebase-admin-9.4.3.jar"
+    },
+    {
+        "name":  "com.google.api-client:google-api-client",
+        "version":  "2.7.1",
+        "jar":  "google-api-client-2.7.1.jar"
+    },
+    {
+        "name":  "commons-codec:commons-codec",
+        "version":  "1.17.2",
+        "jar":  "commons-codec-1.17.2.jar"
+    },
+    {
+        "name":  "com.google.oauth-client:google-oauth-client",
+        "version":  "1.36.0",
+        "jar":  "google-oauth-client-1.36.0.jar"
+    },
+    {
+        "name":  "com.google.auth:google-auth-library-credentials",
+        "version":  "1.30.0",
+        "jar":  "google-auth-library-credentials-1.30.0.jar"
+    },
+    {
+        "name":  "com.google.http-client:google-http-client-gson",
+        "version":  "1.45.2",
+        "jar":  "google-http-client-gson-1.45.2.jar"
+    },
+    {
+        "name":  "com.google.http-client:google-http-client-apache-v2",
+        "version":  "1.45.2",
+        "jar":  "google-http-client-apache-v2-1.45.2.jar"
+    },
+    {
+        "name":  "org.apache.httpcomponents:httpcore",
+        "version":  "4.4.16",
+        "jar":  "httpcore-4.4.16.jar"
+    },
+    {
+        "name":  "org.apache.httpcomponents:httpclient",
+        "version":  "4.5.14",
+        "jar":  "httpclient-4.5.14.jar"
+    },
+    {
+        "name":  "commons-logging:commons-logging",
+        "version":  "1.2",
+        "jar":  "commons-logging-1.2.jar"
+    },
+    {
+        "name":  "com.google.api-client:google-api-client-gson",
+        "version":  "2.7.1",
+        "jar":  "google-api-client-gson-2.7.1.jar"
+    },
+    {
+        "name":  "com.google.http-client:google-http-client",
+        "version":  "1.45.3",
+        "jar":  "google-http-client-1.45.3.jar"
+    },
+    {
+        "name":  "com.google.code.findbugs:jsr305",
+        "version":  "3.0.2",
+        "jar":  "jsr305-3.0.2.jar"
+    },
+    {
+        "name":  "com.google.j2objc:j2objc-annotations",
+        "version":  "3.0.0",
+        "jar":  "j2objc-annotations-3.0.0.jar"
+    },
+    {
+        "name":  "io.grpc:grpc-context",
+        "version":  "1.69.0",
+        "jar":  "grpc-context-1.69.0.jar"
+    },
+    {
+        "name":  "io.opencensus:opencensus-api",
+        "version":  "0.31.1",
+        "jar":  "opencensus-api-0.31.1.jar"
+    },
+    {
+        "name":  "io.opencensus:opencensus-contrib-http-util",
+        "version":  "0.31.1",
+        "jar":  "opencensus-contrib-http-util-0.31.1.jar"
+    },
+    {
+        "name":  "com.google.api:api-common",
+        "version":  "2.42.0",
+        "jar":  "api-common-2.42.0.jar"
+    },
+    {
+        "name":  "com.google.auto.value:auto-value-annotations",
+        "version":  "1.11.0",
+        "jar":  "auto-value-annotations-1.11.0.jar"
+    },
+    {
+        "name":  "javax.annotation:javax.annotation-api",
+        "version":  "1.3.2",
+        "jar":  "javax.annotation-api-1.3.2.jar"
+    },
+    {
+        "name":  "com.google.auth:google-auth-library-oauth2-http",
+        "version":  "1.30.1",
+        "jar":  "google-auth-library-oauth2-http-1.30.1.jar"
+    },
+    {
+        "name":  "com.google.cloud:google-cloud-storage",
+        "version":  "2.46.0",
+        "jar":  "google-cloud-storage-2.46.0.jar"
+    },
+    {
+        "name":  "com.google.guava:failureaccess",
+        "version":  "1.0.2",
+        "jar":  "failureaccess-1.0.2.jar"
+    },
+    {
+        "name":  "com.google.guava:listenablefuture",
+        "version":  "9999.0-empty-to-avoid-conflict-with-guava",
+        "jar":  "listenablefuture-9999.0-empty-to-avoid-conflict-with-guava.jar"
+    },
+    {
+        "name":  "com.google.http-client:google-http-client-jackson2",
+        "version":  "1.45.3",
+        "jar":  "google-http-client-jackson2-1.45.3.jar"
+    },
+    {
+        "name":  "com.google.apis:google-api-services-storage",
+        "version":  "v1-rev20241206-2.0.0",
+        "jar":  "google-api-services-storage-v1-rev20241206-2.0.0.jar"
+    },
+    {
+        "name":  "com.google.code.gson:gson",
+        "version":  "2.11.0",
+        "jar":  "gson-2.11.0.jar"
+    },
+    {
+        "name":  "com.google.cloud:google-cloud-core",
+        "version":  "2.49.0",
+        "jar":  "google-cloud-core-2.49.0.jar"
+    },
+    {
+        "name":  "com.google.cloud:google-cloud-core-http",
+        "version":  "2.49.0",
+        "jar":  "google-cloud-core-http-2.49.0.jar"
+    },
+    {
+        "name":  "com.google.http-client:google-http-client-appengine",
+        "version":  "1.45.3",
+        "jar":  "google-http-client-appengine-1.45.3.jar"
+    },
+    {
+        "name":  "com.google.api:gax-httpjson",
+        "version":  "2.59.0",
+        "jar":  "gax-httpjson-2.59.0.jar"
+    },
+    {
+        "name":  "com.google.cloud:google-cloud-core-grpc",
+        "version":  "2.49.0",
+        "jar":  "google-cloud-core-grpc-2.49.0.jar"
+    },
+    {
+        "name":  "com.google.api:gax",
+        "version":  "2.59.0",
+        "jar":  "gax-2.59.0.jar"
+    },
+    {
+        "name":  "com.google.api:gax-grpc",
+        "version":  "2.59.0",
+        "jar":  "gax-grpc-2.59.0.jar"
+    },
+    {
+        "name":  "io.grpc:grpc-inprocess",
+        "version":  "1.69.0",
+        "jar":  "grpc-inprocess-1.69.0.jar"
+    },
+    {
+        "name":  "io.grpc:grpc-alts",
+        "version":  "1.69.0",
+        "jar":  "grpc-alts-1.69.0.jar"
+    },
+    {
+        "name":  "io.grpc:grpc-grpclb",
+        "version":  "1.69.0",
+        "jar":  "grpc-grpclb-1.69.0.jar"
+    },
+    {
+        "name":  "org.conscrypt:conscrypt-openjdk-uber",
+        "version":  "2.5.2",
+        "jar":  "conscrypt-openjdk-uber-2.5.2.jar"
+    },
+    {
+        "name":  "io.grpc:grpc-auth",
+        "version":  "1.69.0",
+        "jar":  "grpc-auth-1.69.0.jar"
+    },
+    {
+        "name":  "com.google.api.grpc:proto-google-iam-v1",
+        "version":  "1.45.0",
+        "jar":  "proto-google-iam-v1-1.45.0.jar"
+    },
+    {
+        "name":  "com.google.protobuf:protobuf-java",
+        "version":  "3.25.5",
+        "jar":  "protobuf-java-3.25.5.jar"
+    },
+    {
+        "name":  "com.google.protobuf:protobuf-java-util",
+        "version":  "3.25.5",
+        "jar":  "protobuf-java-util-3.25.5.jar"
+    },
+    {
+        "name":  "io.grpc:grpc-core",
+        "version":  "1.69.0",
+        "jar":  "grpc-core-1.69.0.jar"
+    },
+    {
+        "name":  "com.google.android:annotations",
+        "version":  "4.1.1.4",
+        "jar":  "annotations-4.1.1.4.jar"
+    },
+    {
+        "name":  "org.codehaus.mojo:animal-sniffer-annotations",
+        "version":  "1.24",
+        "jar":  "animal-sniffer-annotations-1.24.jar"
+    },
+    {
+        "name":  "io.perfmark:perfmark-api",
+        "version":  "0.27.0",
+        "jar":  "perfmark-api-0.27.0.jar"
+    },
+    {
+        "name":  "io.grpc:grpc-protobuf",
+        "version":  "1.69.0",
+        "jar":  "grpc-protobuf-1.69.0.jar"
+    },
+    {
+        "name":  "io.grpc:grpc-protobuf-lite",
+        "version":  "1.69.0",
+        "jar":  "grpc-protobuf-lite-1.69.0.jar"
+    },
+    {
+        "name":  "com.google.api.grpc:proto-google-common-protos",
+        "version":  "2.50.0",
+        "jar":  "proto-google-common-protos-2.50.0.jar"
+    },
+    {
+        "name":  "org.threeten:threetenbp",
+        "version":  "1.7.0",
+        "jar":  "threetenbp-1.7.0.jar"
+    },
+    {
+        "name":  "com.google.api.grpc:proto-google-cloud-storage-v2",
+        "version":  "2.46.0-beta",
+        "jar":  "proto-google-cloud-storage-v2-2.46.0-beta.jar"
+    },
+    {
+        "name":  "com.google.api.grpc:grpc-google-cloud-storage-v2",
+        "version":  "2.46.0-beta",
+        "jar":  "grpc-google-cloud-storage-v2-2.46.0-beta.jar"
+    },
+    {
+        "name":  "com.google.api.grpc:gapic-google-cloud-storage-v2",
+        "version":  "2.46.0-beta",
+        "jar":  "gapic-google-cloud-storage-v2-2.46.0-beta.jar"
+    },
+    {
+        "name":  "io.opentelemetry:opentelemetry-sdk",
+        "version":  "1.43.0",
+        "jar":  "opentelemetry-sdk-1.43.0.jar"
+    },
+    {
+        "name":  "io.opentelemetry:opentelemetry-sdk-trace",
+        "version":  "1.43.0",
+        "jar":  "opentelemetry-sdk-trace-1.43.0.jar"
+    },
+    {
+        "name":  "io.opentelemetry:opentelemetry-sdk-logs",
+        "version":  "1.43.0",
+        "jar":  "opentelemetry-sdk-logs-1.43.0.jar"
+    },
+    {
+        "name":  "io.grpc:grpc-opentelemetry",
+        "version":  "1.69.0",
+        "jar":  "grpc-opentelemetry-1.69.0.jar"
+    },
+    {
+        "name":  "io.opentelemetry:opentelemetry-api",
+        "version":  "1.43.0",
+        "jar":  "opentelemetry-api-1.43.0.jar"
+    },
+    {
+        "name":  "io.opentelemetry:opentelemetry-context",
+        "version":  "1.43.0",
+        "jar":  "opentelemetry-context-1.43.0.jar"
+    },
+    {
+        "name":  "io.opentelemetry:opentelemetry-sdk-metrics",
+        "version":  "1.43.0",
+        "jar":  "opentelemetry-sdk-metrics-1.43.0.jar"
+    },
+    {
+        "name":  "io.opentelemetry:opentelemetry-api-incubator",
+        "version":  "1.45.0-alpha",
+        "jar":  "opentelemetry-api-incubator-1.45.0-alpha.jar"
+    },
+    {
+        "name":  "io.opentelemetry:opentelemetry-sdk-common",
+        "version":  "1.43.0",
+        "jar":  "opentelemetry-sdk-common-1.43.0.jar"
+    },
+    {
+        "name":  "io.opentelemetry:opentelemetry-sdk-extension-autoconfigure-spi",
+        "version":  "1.43.0",
+        "jar":  "opentelemetry-sdk-extension-autoconfigure-spi-1.43.0.jar"
+    },
+    {
+        "name":  "io.opentelemetry.semconv:opentelemetry-semconv",
+        "version":  "1.27.0-alpha",
+        "jar":  "opentelemetry-semconv-1.27.0-alpha.jar"
+    },
+    {
+        "name":  "com.google.cloud.opentelemetry:exporter-metrics",
+        "version":  "0.33.0",
+        "jar":  "exporter-metrics-0.33.0.jar"
+    },
+    {
+        "name":  "com.google.cloud:google-cloud-monitoring",
+        "version":  "3.52.0",
+        "jar":  "google-cloud-monitoring-3.52.0.jar"
+    },
+    {
+        "name":  "com.google.api.grpc:proto-google-cloud-monitoring-v3",
+        "version":  "3.52.0",
+        "jar":  "proto-google-cloud-monitoring-v3-3.52.0.jar"
+    },
+    {
+        "name":  "com.google.cloud.opentelemetry:shared-resourcemapping",
+        "version":  "0.33.0",
+        "jar":  "shared-resourcemapping-0.33.0.jar"
+    },
+    {
+        "name":  "io.opentelemetry.contrib:opentelemetry-gcp-resources",
+        "version":  "1.37.0-alpha",
+        "jar":  "opentelemetry-gcp-resources-1.37.0-alpha.jar"
+    },
+    {
+        "name":  "com.google.cloud.opentelemetry:detector-resources-support",
+        "version":  "0.33.0",
+        "jar":  "detector-resources-support-0.33.0.jar"
+    },
+    {
+        "name":  "io.grpc:grpc-api",
+        "version":  "1.69.0",
+        "jar":  "grpc-api-1.69.0.jar"
+    },
+    {
+        "name":  "io.grpc:grpc-netty-shaded",
+        "version":  "1.69.0",
+        "jar":  "grpc-netty-shaded-1.69.0.jar"
+    },
+    {
+        "name":  "io.grpc:grpc-util",
+        "version":  "1.69.0",
+        "jar":  "grpc-util-1.69.0.jar"
+    },
+    {
+        "name":  "io.grpc:grpc-stub",
+        "version":  "1.69.0",
+        "jar":  "grpc-stub-1.69.0.jar"
+    },
+    {
+        "name":  "io.grpc:grpc-googleapis",
+        "version":  "1.69.0",
+        "jar":  "grpc-googleapis-1.69.0.jar"
+    },
+    {
+        "name":  "io.grpc:grpc-xds",
+        "version":  "1.69.0",
+        "jar":  "grpc-xds-1.69.0.jar"
+    },
+    {
+        "name":  "io.grpc:grpc-services",
+        "version":  "1.69.0",
+        "jar":  "grpc-services-1.69.0.jar"
+    },
+    {
+        "name":  "com.google.re2j:re2j",
+        "version":  "1.7",
+        "jar":  "re2j-1.7.jar"
+    },
+    {
+        "name":  "io.grpc:grpc-rls",
+        "version":  "1.69.0",
+        "jar":  "grpc-rls-1.69.0.jar"
+    },
+    {
+        "name":  "com.google.cloud:google-cloud-firestore",
+        "version":  "3.30.2",
+        "jar":  "google-cloud-firestore-3.30.2.jar"
+    },
+    {
+        "name":  "com.google.api.grpc:proto-google-cloud-firestore-v1",
+        "version":  "3.30.2",
+        "jar":  "proto-google-cloud-firestore-v1-3.30.2.jar"
+    },
+    {
+        "name":  "com.google.cloud:proto-google-cloud-firestore-bundle-v1",
+        "version":  "3.30.2",
+        "jar":  "proto-google-cloud-firestore-bundle-v1-3.30.2.jar"
+    },
+    {
+        "name":  "io.opentelemetry.instrumentation:opentelemetry-grpc-1.6",
+        "version":  "2.1.0-alpha",
+        "jar":  "opentelemetry-grpc-1.6-2.1.0-alpha.jar"
+    },
+    {
+        "name":  "io.opentelemetry.instrumentation:opentelemetry-instrumentation-api",
+        "version":  "2.1.0",
+        "jar":  "opentelemetry-instrumentation-api-2.1.0.jar"
+    },
+    {
+        "name":  "io.opentelemetry:opentelemetry-extension-incubator",
+        "version":  "1.35.0-alpha",
+        "jar":  "opentelemetry-extension-incubator-1.35.0-alpha.jar"
+    },
+    {
+        "name":  "io.opentelemetry.instrumentation:opentelemetry-instrumentation-api-incubator",
+        "version":  "2.1.0-alpha",
+        "jar":  "opentelemetry-instrumentation-api-incubator-2.1.0-alpha.jar"
+    },
+    {
+        "name":  "com.google.guava:guava",
+        "version":  "33.3.1-jre",
+        "jar":  "guava-33.3.1-jre.jar"
+    },
+    {
+        "name":  "io.netty:netty-codec-http",
+        "version":  "4.1.118.Final",
+        "jar":  "netty-codec-http-4.1.118.Final.jar"
+    },
+    {
+        "name":  "io.netty:netty-buffer",
+        "version":  "4.1.118.Final",
+        "jar":  "netty-buffer-4.1.118.Final.jar"
+    },
+    {
+        "name":  "io.netty:netty-codec",
+        "version":  "4.1.118.Final",
+        "jar":  "netty-codec-4.1.118.Final.jar"
+    },
+    {
+        "name":  "io.netty:netty-handler",
+        "version":  "4.1.118.Final",
+        "jar":  "netty-handler-4.1.118.Final.jar"
+    },
+    {
+        "name":  "io.netty:netty-resolver",
+        "version":  "4.1.118.Final",
+        "jar":  "netty-resolver-4.1.118.Final.jar"
+    },
+    {
+        "name":  "io.netty:netty-transport-native-unix-common",
+        "version":  "4.1.118.Final",
+        "jar":  "netty-transport-native-unix-common-4.1.118.Final.jar"
+    },
+    {
+        "name":  "io.netty:netty-transport",
+        "version":  "4.1.118.Final",
+        "jar":  "netty-transport-4.1.118.Final.jar"
+    },
+    {
+        "name":  "org.apache.httpcomponents.client5:httpclient5",
+        "version":  "5.4.2",
+        "jar":  "httpclient5-5.4.2.jar"
+    },
+    {
+        "name":  "org.apache.httpcomponents.core5:httpcore5",
+        "version":  "5.3.3",
+        "jar":  "httpcore5-5.3.3.jar"
+    },
+    {
+        "name":  "org.apache.httpcomponents.core5:httpcore5-h2",
+        "version":  "5.3.3",
+        "jar":  "httpcore5-h2-5.3.3.jar"
+    }
+]
