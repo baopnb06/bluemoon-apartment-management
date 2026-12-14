@@ -9,7 +9,7 @@ import api from 'services/apiConfig';
 import Pager from 'views/admin/residents/Pager';
 import usePagedList from 'views/admin/residents/usePagedList';
 import { apartmentStatuses, apartmentTypes, errorMessage } from 'views/admin/residents/residentDisplay';
-import { codes, validArea, validCount } from 'utils/businessInput';
+import { apartmentFloorError, codes, validArea, validCount } from 'utils/businessInput';
 import { BulkEntryDialog } from 'components/bulk/BulkDialog';
 
 const endpoint = '/admin/apartments';
@@ -21,7 +21,7 @@ const relationships = { SPOUSE: 'Vợ/chồng', CHILD: 'Con', PARENT: 'Cha/mẹ'
 const areaText = (value) => value == null ? 'Chưa khai báo' : `${Number(value).toLocaleString('vi-VN')} m²`;
 const apartmentFields = [
   { key: 'apartmentNumber', label: 'Mã căn hộ' },
-  { key: 'floor', label: 'Tầng', inputMode: 'numeric', common: true },
+  { key: 'floor', label: 'Tầng', inputMode: 'numeric', common: true, validate: apartmentFloorError },
   { key: 'type', label: 'Loại căn hộ', options: apartmentTypes, common: true },
   { key: 'area', label: 'Diện tích (m²)', inputMode: 'decimal' },
   { key: 'roomNumber', label: 'Số phòng', inputMode: 'numeric' },
@@ -52,7 +52,8 @@ function ApartmentFormDialog({ initial, onClose, onSaved }) {
       validation.apartmentNumber = 'Mã căn hộ chỉ gồm chữ, số và dấu gạch ngang phân cách.';
     }
     if (!validCount(form.roomNumber)) validation.roomNumber = 'Nhập số phòng nguyên không âm trong giới hạn cho phép.';
-    if (!validCount(form.floor, 1)) validation.floor = 'Nhập số tầng nguyên dương.';
+    const floorError = apartmentFloorError(form.floor);
+    if (floorError) validation.floor = floorError;
     if (!validArea(form.area, 1)) validation.area = 'Nhập diện tích từ 1 đến 99.999.999,99 m², tối đa hai chữ số thập phân.';
     setFields(validation);
     if (Object.keys(validation).length) return;

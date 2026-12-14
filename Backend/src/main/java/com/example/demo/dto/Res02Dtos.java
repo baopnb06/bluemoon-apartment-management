@@ -4,6 +4,7 @@ import com.example.demo.enums.ApartmentStatus;
 import com.example.demo.enums.ApartmentType;
 import com.example.demo.enums.ResidentStatus;
 import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -17,6 +18,8 @@ import java.util.List;
 
 public final class Res02Dtos {
     private Res02Dtos() {}
+
+    private static final String FLOOR_RANGE_MESSAGE = "Số tầng phải nằm trong khoảng từ 1 đến 30.";
 
     public record PageResult<T>(List<T> items, int page, int totalPages, long totalElements) {}
 
@@ -97,15 +100,21 @@ public final class Res02Dtos {
             @Size(max = 50, message = "Số phòng hiển thị tối đa 50 ký tự")
             String roomNumber,
             @NotNull(message = "Tầng không được để trống")
-            @Min(value = 1, message = "Tầng phải >= 1")
-            Integer floor,
+            @Min(value = 1, message = FLOOR_RANGE_MESSAGE)
+            @Max(value = 30, message = FLOOR_RANGE_MESSAGE)
+            @Digits(integer = 2, fraction = 0, message = "Số tầng phải là số nguyên từ 1 đến 30.")
+            BigDecimal floor,
             @NotNull(message = "Diện tích không được để trống")
             @DecimalMin(value = "1.0", message = "Diện tích phải >= 1.0 m2")
             BigDecimal area,
             @NotNull(message = "Trạng thái căn hộ không được để trống")
             ApartmentStatus status,
             ApartmentType type
-    ) {}
+    ) {
+        public ApartmentRequest {
+            if (floor != null) floor = floor.stripTrailingZeros();
+        }
+    }
 
     public record ResidentMembershipSummary(
             Long membershipId,

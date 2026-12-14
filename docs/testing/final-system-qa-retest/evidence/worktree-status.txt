@@ -1,0 +1,39 @@
+﻿## fix/final-qa
+ M Backend/src/main/java/com/example/demo/dto/Res02Dtos.java
+ M Backend/src/main/java/com/example/demo/service/AdminApartmentRoomService.java
+ M Backend/src/test/java/com/example/demo/Res02HttpTests.java
+ M FrontEnd-V2/src/bluemoon/components/bulk/BulkDialog.jsx
+ M FrontEnd-V2/src/bluemoon/login.tsx
+ M FrontEnd-V2/src/bluemoon/utils/businessInput.js
+ M FrontEnd-V2/src/bluemoon/views/admin/apartment/ApartmentRoomsPanel.jsx
+ M FrontEnd-V2/src/bluemoon/views/admin/user/UserModal.jsx
+ M FrontEnd-V2/src/bluemoon/views/auth/signUp/index.jsx
+ M FrontEnd-V2/src/bluemoon/views/auth/verifyForgot/index.jsx
+ M FrontEnd-V2/src/bluemoon/views/user/billing/index.jsx
+ M FrontEnd-V2/src/bluemoon/views/user/profile/components/ChangePassModal.jsx
+ M FrontEnd-V2/src/components/password-input.test.tsx
+ M FrontEnd-V2/src/components/password-input.tsx
+ M FrontEnd/src/components/bulk/BulkDialog.jsx
+ M FrontEnd/src/utils/businessInput.js
+ M FrontEnd/src/views/admin/apartment/ApartmentRoomsPanel.jsx
+?? docs/testing/final-system-qa-retest/
+?? docs/testing/final-system-qa/
+ .../main/java/com/example/demo/dto/Res02Dtos.java  | 15 +++++++--
+ .../demo/service/AdminApartmentRoomService.java    |  4 +--
+ .../test/java/com/example/demo/Res02HttpTests.java | 39 ++++++++++++++++++++++
+ .../src/bluemoon/components/bulk/BulkDialog.jsx    | 17 ++++++++--
+ FrontEnd-V2/src/bluemoon/login.tsx                 |  2 +-
+ FrontEnd-V2/src/bluemoon/utils/businessInput.js    |  3 ++
+ .../views/admin/apartment/ApartmentRoomsPanel.jsx  |  7 ++--
+ .../src/bluemoon/views/admin/user/UserModal.jsx    |  6 ++--
+ .../src/bluemoon/views/auth/signUp/index.jsx       |  5 +--
+ .../src/bluemoon/views/auth/verifyForgot/index.jsx |  9 ++---
+ .../src/bluemoon/views/user/billing/index.jsx      | 10 ++++--
+ .../user/profile/components/ChangePassModal.jsx    |  9 ++---
+ FrontEnd-V2/src/components/password-input.test.tsx | 21 +++++++-----
+ FrontEnd-V2/src/components/password-input.tsx      | 11 +++---
+ FrontEnd/src/components/bulk/BulkDialog.jsx        | 17 ++++++++--
+ FrontEnd/src/utils/businessInput.js                |  3 ++
+ .../views/admin/apartment/ApartmentRoomsPanel.jsx  |  7 ++--
+ 17 files changed, 141 insertions(+), 44 deletions(-)
+28ce37f4fc3e7b75fda9d32fb42d8be6fa26adf9

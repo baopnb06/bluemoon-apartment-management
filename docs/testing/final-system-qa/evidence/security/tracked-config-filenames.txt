@@ -1,0 +1,5 @@
+﻿Backend/.env.example
+Backend/src/main/resources/static/assets/extensions/@fortawesome/fontawesome-free/svgs/solid/user-secret.svg
+FrontEnd-V2/.env.example
+FrontEnd/.env.example
+mysql/.env.example

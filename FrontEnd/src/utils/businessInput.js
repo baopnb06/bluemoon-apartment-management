@@ -22,6 +22,9 @@ export const codes = {
 export const validCount = (value, min = 0, max = 2147483647) =>
   /^[0-9]+$/.test(String(value).trim()) && Number(value) >= min && Number(value) <= max;
 
+export const apartmentFloorError = (value) =>
+  validCount(value, 1, 30) ? '' : 'Số tầng phải là số nguyên từ 1 đến 30.';
+
 export const validArea = (value, min) =>
   /^[0-9]+(?:\.[0-9]{1,2})?$/.test(String(value).trim()) && Number(value) >= min && Number(value) <= 99999999.99;
 

@@ -93,7 +93,7 @@ public class ResidentBillingService {
         List<ResidentBillView> billViews = loadBills(context, allowedHouseholdIds);
         List<ResidentInvoiceView> invoiceViews = loadInvoices(allowedHouseholdIds);
         List<ResidentPaymentView> paymentViews = loadPayments(context.residentId(), allowedHouseholdIds);
-        List<VoluntaryCampaignView> voluntaryViews = campaigns
+        List<VoluntaryCampaignView> voluntaryViews = allowedHouseholdIds.isEmpty() ? List.of() : campaigns
                 .findByObligationAndStatusOrderByBillingMonthDescIdDesc(FeeObligation.VOLUNTARY, FeeCampaignStatus.OPEN)
                 .stream()
                 .map(ResidentBillingService::toVoluntaryView)
@@ -143,7 +143,11 @@ public class ResidentBillingService {
 
     @Transactional(readOnly = true)
     public ResidentInvoiceView getInvoice(AccountPrincipal principal, long invoiceId) {
-        return invoiceView(requireOwnedInvoice(principal, invoiceId));
+        Invoice invoice = requireOwnedInvoice(principal, invoiceId);
+        if (invoice.getStatus() == InvoiceStatus.DRAFT) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Hóa đơn chưa được phát hành.");
+        }
+        return invoiceView(invoice);
     }
 
     ResidentInvoiceView invoiceView(Invoice invoice) {
@@ -259,7 +263,9 @@ public class ResidentBillingService {
         if (householdIds.isEmpty()) {
             return List.of();
         }
-        List<Invoice> rows = invoices.findByHouseholdIdInOrderByCreatedAtDescIdDesc(householdIds);
+        List<Invoice> rows = invoices.findByHouseholdIdInOrderByCreatedAtDescIdDesc(householdIds).stream()
+                .filter(invoice -> invoice.getStatus() != InvoiceStatus.DRAFT)
+                .toList();
         return toInvoiceViews(rows);
     }
 
