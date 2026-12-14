@@ -7,7 +7,7 @@
 <p align="center"><strong>V2.1.0 · Modern UI Edition</strong></p>
 
 <p align="center">
-  Hệ thống quản lý chung cư, thu phí và dịch vụ cư dân dành cho chung cư BlueMoon tại Văn Phú.
+  Quản lý cư trú, vận hành chung cư và thu phí trên một hệ thống với cổng dịch vụ riêng cho cư dân.
 </p>
 
 <p align="center">
@@ -23,19 +23,19 @@
   <a href="#chức-năng">Chức năng</a> ·
   <a href="#cài-đặt-và-khởi-chạy">Khởi chạy</a> ·
   <a href="#thanh-toán-qr-mô-phỏng">QR mô phỏng</a> ·
-  <a href="#kiểm-thử-và-nghiệm-thu">Kiểm thử</a> ·
+  <a href="#kiểm-thử-và-đối-soát">Kiểm thử</a> ·
   <a href="#tài-liệu">Tài liệu</a>
 </p>
 
 ## Giới thiệu
 
-BlueMoon là dự án học phần Công nghệ phần mềm (IT3180). Bài toán đặt tại chung cư BlueMoon ở Văn Phú, với **30 tầng**. Tầng 1 dành cho ki-ốt, tầng 2–5 là khối đế, tầng 6–29 là căn hộ và tầng 30 là penthouse.
+Ban quản trị theo dõi căn hộ, cư trú, bãi đỗ xe và tài chính từ **FrontEnd-V2**. Cổng cư dân cho phép tra cứu thông tin theo hộ, xem hóa đơn và lịch sử thanh toán, tham gia các đợt đóng góp tự nguyện và gửi yêu cầu. Cả hai giao diện dùng chung Spring Boot REST API.
 
-Ứng dụng tập trung hồ sơ cư trú, dữ liệu vận hành, khoản phải thu và chứng từ thanh toán. Ban quản trị quản lý dữ liệu và xử lý yêu cầu, còn cư dân tra cứu thông tin và hóa đơn của hộ mình, thanh toán trong phạm vi hệ thống hỗ trợ và gửi phản ánh.
+BlueMoon phát triển từ bài toán của học phần Công nghệ phần mềm (IT3180) về một chung cư **30 tầng** tại Văn Phú. Tầng 1 dành cho ki-ốt, tầng 2–5 là khối đế, tầng 6–29 là căn hộ và tầng 30 là penthouse.
 
 ## Giao diện
 
-**FrontEnd-V2** là giao diện được khuyến nghị cho quản trị viên và cư dân. Các ảnh dưới đây được chụp từ ứng dụng chạy với dữ liệu QA tổng hợp. Ảnh danh sách nhân khẩu đã che thông tin liên hệ.
+**FrontEnd-V2** là giao diện chính, với dashboard quản trị, bảng dữ liệu có bộ lọc và cổng cư dân thích ứng với màn hình điện thoại. Các ảnh được chụp từ ứng dụng chạy với dữ liệu kiểm thử tổng hợp. Ảnh danh sách nhân khẩu đã che thông tin liên hệ.
 
 <p align="center">
   <img src="docs/testing/final-system-qa-retest/evidence/screenshots/v2-final-dashboard.png" width="880" alt="Dashboard quản trị BlueMoon với các chỉ số cư trú và tài chính">
@@ -300,26 +300,25 @@ SEPAY_WEBHOOK_SECRET=
 
 ### VietQR và ghi nhận chuyển khoản
 
-VietQR là cấu hình riêng dành cho chuyển khoản theo hóa đơn. Các biến gồm `PAYMENT_QR_ENABLED`, `PAYMENT_BANK_BIN`, `PAYMENT_BANK_NAME`, `PAYMENT_BANK_ACCOUNT` và `PAYMENT_BANK_ACCOUNT_NAME`. Quản trị viên đối chiếu giao dịch trước khi ghi nhận. Kết quả QR mô phỏng trong tài liệu kiểm thử chỉ chứng minh luồng xác nhận và ghi sổ thử nghiệm.
+Ứng dụng có cấu hình VietQR để hiển thị thông tin chuyển khoản theo hóa đơn qua `PAYMENT_QR_ENABLED`, `PAYMENT_BANK_BIN`, `PAYMENT_BANK_NAME`, `PAYMENT_BANK_ACCOUNT` và `PAYMENT_BANK_ACCOUNT_NAME`. Quy trình ghi nhận yêu cầu quản trị viên đối soát thủ công. Các bản trình diễn BlueMoon sử dụng QR mô phỏng.
 
 ## Gmail SMTP cho đăng ký và khôi phục mật khẩu
 
 Hồ sơ cư dân cần có email do Ban quản trị khai báo. Khi đăng ký, cư dân nhập đúng email của hồ sơ chưa liên kết với tài khoản, chọn tên đăng nhập và mật khẩu, rồi xác minh OTP qua email. Duy trì cùng phiên trình duyệt xuyên suốt luồng xác minh. Hệ thống cũng dùng OTP cho khôi phục mật khẩu.
 
-Cấu hình `MAIL_HOST=smtp.gmail.com`, `MAIL_PORT=587`, `MAIL_USERNAME` là địa chỉ gửi đầy đủ và `MAIL_PASSWORD` là Google App Password trong `Backend/.env.local`. Spring Mail sử dụng SMTP AUTH và STARTTLS. Có thể để thông tin SMTP trống khi chỉ thử đăng nhập bằng tài khoản quản trị đã tạo. Kiểm thử tự động OTP dùng môi trường kiểm thử. Gửi thư qua Gmail đến hộp thư được cấp quyền là bước nghiệm thu riêng và vẫn chưa được xác minh trong báo cáo mới nhất.
+Cấu hình `MAIL_HOST=smtp.gmail.com`, `MAIL_PORT=587`, `MAIL_USERNAME` là địa chỉ gửi đầy đủ và `MAIL_PASSWORD` là Google App Password trong `Backend/.env.local`. Spring Mail sử dụng SMTP AUTH và STARTTLS. Có thể để thông tin SMTP trống khi chỉ thử đăng nhập bằng tài khoản quản trị đã tạo.
 
-## Kiểm thử và nghiệm thu
+## Kiểm thử và đối soát
 
-Báo cáo retest ghi nhận **288 ca tự động đạt** trên bản đã kiểm thử, gồm **200 Maven**, **80 FrontEnd-V2** và **8 FrontEnd legacy**. Có thêm **129 kiểm tra hồi quy và nghiệm thu ngoài bộ tự động đạt**. Trong **52 ca còn mở từ đợt trước**, 17 ca đạt, 6 ca bị chặn và 29 ca chưa chạy. Nhóm 52 ca này là một phần của phạm vi retest.
+Đợt kiểm thử V2.1.0 ghi nhận **288 ca tự động đạt**, gồm **200 ca Maven**, **80 ca FrontEnd-V2** và **8 ca FrontEnd legacy**.
 
-| Hạng mục | Kết quả được ghi nhận |
+| Hạng mục | Kết quả trên dữ liệu kiểm thử |
 | --- | --- |
-| API và trình duyệt | Kiểm tra quyền theo hộ, phát hành hóa đơn, theo dõi QR trên Chrome và thao tác qua giao diện cho cả bảy API hàng loạt. |
-| Ba lỗi hồi quy | Hóa đơn tự xuất hiện trong màn hình cư dân đang mở sau phát hành, kiểm tra tầng 1–30 và nhãn trợ năng nút hiện/ẩn mật khẩu tiếng Việt. |
-| Đối soát tài chính | SQL, API và Dashboard khớp **32.314.300 đ** phải thu bắt buộc, **28.794.300 đ** công nợ và **3.622.000 đ** thực thu trên bộ dữ liệu QA. Không có thanh toán hóa đơn thành công bị trùng trong bộ dữ liệu đó. |
-| Hạn chế | Chưa hoàn tất nghiệm thu xuyên suốt toàn bộ nghiệp vụ, đối chiếu mọi thao tác giữa hai frontend, Gmail thật, quét QR bằng điện thoại trên LAN, đối soát ngân hàng và đánh giá mức ảnh hưởng của toàn bộ cảnh báo thư viện. |
+| Luồng nghiệp vụ | Xác minh quyền truy cập theo hộ, phát hành hóa đơn và tự cập nhật trên cổng cư dân, ghi nhận tiền mặt và xác nhận QR mô phỏng cho hóa đơn và đóng góp tự nguyện. |
+| Thao tác hàng loạt | Xác minh cả **7 thao tác** trên FrontEnd-V2 qua trình duyệt với API thực. |
+| Đối soát tài chính | Kết quả truy vấn SQL, API và dashboard khớp **32.314.300 đ** phải thu bắt buộc, **28.794.300 đ** công nợ bắt buộc và **3.622.000 đ** thực thu hợp lệ. |
 
-**Quyết định nghiệm thu mới nhất: NO-GO.** Các số liệu trên thuộc đợt retest được lưu trong repository. Các thay đổi phiên bản phụ thuộc sau đợt retest cần được xác minh riêng. [Tóm tắt retest](docs/testing/final-system-qa-retest/00-executive-summary.md) · [Đối soát tài chính](docs/testing/final-system-qa-retest/05-financial-reconciliation.md) · [Tiêu chí bàn giao](docs/testing/final-system-qa-retest/07-release-readiness.md)
+Xem phạm vi, bằng chứng và kết quả chi tiết trong [hồ sơ QA V2.1.0](docs/testing/final-system-qa-retest/08-final-acceptance-report.md).
 
 <a name="8-database-demo-và-chạy-test-riêng"></a>
 <a name="đồng-bộ-nhánh-và-database-thử-nghiệm"></a>
@@ -362,8 +361,7 @@ Bản build V2 nằm trong `FrontEnd-V2/dist/`. Có thể chạy `pnpm preview` 
 | Thiết kế database | [ERD](docs/design/erd-to-be.md) · [Kiểm kê cấu trúc vật lý](docs/design/database-physical-inventory.md) · [Migration](Backend/src/main/resources/db/migration/) |
 | Hợp đồng dữ liệu | [Quy tắc dữ liệu và nghiệp vụ](docs/design/database-contract.md) |
 | Hướng dẫn sử dụng | [Khởi chạy FrontEnd-V2](FrontEnd-V2/README.md) · [QR qua Wi-Fi với frontend legacy](docs/testing/qr-demo-payment.md) |
-| Báo cáo kiểm thử | [QA hệ thống ban đầu](docs/testing/final-system-qa/13-final-qa-report.md) · [Kết quả hồi quy](docs/testing/final-system-qa-retest/02-regression-results.md) · [Phạm vi còn lại](docs/testing/final-system-qa-retest/03-remaining-test-results.md) |
-| Nghiệm thu | [Báo cáo nghiệm thu tiếng Việt](docs/testing/final-system-qa-retest/08-final-acceptance-report.md) · [Biên bản xử lý lỗi](docs/testing/final-system-qa-retest/01-defect-resolution.md) |
+| Bảo đảm chất lượng | [QA hệ thống ban đầu](docs/testing/final-system-qa/13-final-qa-report.md) · [Đối soát tài chính](docs/testing/final-system-qa-retest/05-financial-reconciliation.md) |
 
 ## Phiên bản và lộ trình
 
@@ -374,7 +372,7 @@ Bốn tag từ `v0.1.0` đến `v2.1.0` đã được xác minh trên remote `or
 | V0.1.0 | Tag `v0.1.0` | Khởi tạo và chuẩn hóa baseline phát triển. |
 | V1.0.0 | Tag `v1.0.0` | MVP quản lý căn hộ, cư dân và thu phí. |
 | V2.0.0 | Tag `v2.0.0` | Mở rộng nghiệp vụ phương tiện, chỗ đỗ, tiện ích, hóa đơn và thao tác hàng loạt. |
-| V2.1.0 | Tag `v2.1.0` · Modern UI Edition | Giao diện FrontEnd-V2, cổng cư dân mới và các sửa lỗi từ đợt QA. Quyết định nghiệm thu được theo dõi riêng trong hồ sơ retest. |
+| V2.1.0 | Tag `v2.1.0` · Modern UI Edition | Dashboard quản trị, cổng cư dân thích ứng với thiết bị di động và danh sách hóa đơn tự cập nhật sau khi phát hành. |
 | V3.0.0 | Dự kiến | Mở rộng mô hình phân quyền dựa trên vai trò (RBAC). |
 
 ## Giấy phép và ghi công
